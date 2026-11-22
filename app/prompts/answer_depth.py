@@ -87,16 +87,17 @@ BUDGETS: dict[str, Budget] = {
 # The order of the content messages, per depth. Simple answers have one.
 _STRUCTURE = {
     NORMAL: ("the direct answer to their concern, warmly and in plain words; then the chart fact behind it and "
-             "what it means for them; then, if it helps, one practical suggestion"),
+             "what it means for them; then, if it helps, what they can do about it"),
     DETAILED: ("(1) the direct answer: the main thing their chart shows for this question, in warm, simple words — "
-               "not a greeting; (2) what that means in their everyday life — the human side, no new placement; "
+               "not a greeting; (2) what that means for this person in the situation they asked about — in plain words, no new placement, "
+               "no stock lead-in; "
                "(3) one supporting chart factor, or the running period when it matters for this question — leave "
-               "this message out if it adds nothing new; (4) practical guidance — one or two concrete things they "
-               "can do or be careful about"),
+               "this message out if it adds nothing new; (4) what they can do or watch for, following from the "
+               "chart factor you named; leave out generic advice"),
     COMPLEX: ("(1) the direct answer: the main thing their chart shows for each part of the question, in warm, "
-              "simple words; (2) the most important chart factor and what it means in their everyday life; (3) one "
-              "more relevant chart factor, or the running period when timing matters; (4) practical guidance — "
-              "what they can do, what to consider, what to be careful about"),
+              "simple words; (2) the most important chart factor and what it means for this person; (3) one "
+              "more relevant chart factor, or the running period when timing matters; (4) what they "
+              "can do, what to consider, what to be careful about, only what follows from the chart"),
 }
 
 
@@ -173,12 +174,12 @@ def turn_length_note(depth: str, question: str | None = None) -> str:
     # "Answer length:" with a follow-up clause and a history clause, 175 and 143.
     if depth == DETAILED:
         return ("[Reply as FOUR short chat messages separated by blank lines, each ONE sentence of at most 25 "
-                "words: 1) the main thing their chart shows for this, 2) what it means in their daily life, 3) one "
-                "supporting chart factor — skip it if it adds nothing new, 4) one practical tip. Name at most two "
-                "chart factors in the whole reply.]")
+                "words: 1) the main thing their chart shows for this, 2) what it means for them, 3) one "
+                "supporting chart factor — skip it if it adds nothing new, 4) what they can do about it. "
+                "Start each message differently; name at most two chart factors in the whole reply.]")
     if depth == NORMAL:
         return ("[Reply as TWO or THREE short chat messages separated by blank lines, each ONE sentence of at most "
-                "25 words: the direct answer, the chart fact behind it, then one practical suggestion if it helps. "
+                "25 words: the direct answer, the chart fact behind it, then, if it helps, what they can do about it. "
                 "Name at most two chart factors in the whole reply.]")
     return (f"[Answer length: {budget.messages}, about {budget.words}, whatever the length of earlier replies. "
             f"Each message {MESSAGE_SIZE}, separated by a blank line; name at most two chart factors.]")

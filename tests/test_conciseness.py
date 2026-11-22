@@ -57,7 +57,7 @@ def test_the_length_line_reaches_the_prompt(kundli) -> None:
 
     system = build_system_prompt("career", kundli, RetrievalResult.unavailable("x"), chat_bubbles=True,
                                  response_style="english", length_line=length_line("detailed"))
-    assert "LENGTH FOR THIS ANSWER: FOUR messages" in system and "practical guidance" in system
+    assert "LENGTH FOR THIS ANSWER: FOUR messages" in system and "what they can do" in system
     assert system.index("LENGTH FOR THIS ANSWER") > system.index("HOW TO SHAPE THIS REPLY")
 
 
@@ -75,7 +75,7 @@ def test_the_length_is_restated_on_the_question_once_there_is_history(kundli) ->
                            response_style="english", length_note=note)
     # First turn too: a target only in the long system prompt was not followed (2026-11-19 audit).
     assert fresh[-1]["content"] == f"What about my career?\n\n{note}"
-    assert "daily life" in note and "practical tip" in note and "at most two chart factors" in note
+    assert "what it means for them" in note and "what they can do about it" in note and "at most two chart factors" in note
     history = [Message(role="user", content="What is my Dasha?", timestamp=0.0),
                Message(role="assistant", content="You are in Mercury Mahadasha. " * 20, timestamp=1.0)]
     later = build_messages("What about my career?", "career", kundli, retrieval, history, chat_bubbles=True,

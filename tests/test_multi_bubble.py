@@ -96,8 +96,8 @@ def test_advice_questions_are_asked_for_the_four_part_structure(question, intent
     depth = classify_depth(question, intent)
     line = length_line(depth, question)
     assert depth == "detailed" and "FOUR messages" in line
-    for part in ("direct answer", "everyday life", "one supporting chart factor", "leave this message out",
-                 "practical guidance"):
+    for part in ("direct answer", "for this person", "one supporting chart factor", "leave this message out",
+                 "what they can do"):
         assert part in line, part
 
 
@@ -376,7 +376,7 @@ def test_the_turn_note_enumerates_one_sentence_messages() -> None:
 
     detailed = turn_length_note("detailed", "How is my career?")
     assert "FOUR short chat messages" in detailed and "ONE sentence of at most 25 words" in detailed
-    assert "daily life" in detailed and "practical tip" in detailed and leaks_prompt(detailed)
+    assert "what it means for them" in detailed and "what they can do about it" in detailed and leaks_prompt(detailed)
     assert "TWO or THREE short chat messages" in turn_length_note("normal", "What does my 10th lord say?")
 
 

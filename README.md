@@ -72,9 +72,13 @@ worker/       The API (the folder keeps its old name because the Cloudflare conf
 You need: a Render account (free), the existing Supabase project's connection string, the public URL of the deployed
 ai-core, and the provider keys you want testers to use.
 
-1. **Check the database (once).** *Already done for the Tredev Supabase project.* The migration only creates objects
-   inside the `playground` schema and never reads or changes any other table. It is safe to run again:
-   `DATABASE_URL='postgresql://…:5432/postgres' npm run migrate` prints `skip 0001_playground.sql` when up to date.
+1. **Apply migrations.** Nothing in `render.yaml`'s build or start command runs `worker/migrations/*.sql` — a new
+   migration file (e.g. `0002_reference_kundli_verification.sql`) never reaches the database on its own, it only
+   exists until someone runs it. Each time a migration is added, run it against the Supabase project before (or
+   right after) deploying:
+   `DATABASE_URL='postgresql://…:5432/postgres' npm run migrate` prints `skip <file>.sql` for anything already applied
+   and `applied <file>.sql` for anything new. It only creates objects inside the `playground` schema, never reads or
+   changes any other table, and is always safe to run again.
 2. **Make the admin password hash:** `npm run install:all`, then `npm run hash-password`. Keep the password somewhere
    safe; keep the printed `$argon2id$…` line for step 4.
 3. **Create the service.** In Render: *New → Blueprint*, pick the GitHub repo and the **`playground`** branch. Render reads

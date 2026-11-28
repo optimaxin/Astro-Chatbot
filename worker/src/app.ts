@@ -94,9 +94,12 @@ app.onError((err, c) => {
     if (isStaleConnection(err)) c.header(RETRY_HEADER, '1');
     return c.json({ detail: 'The database is temporarily unreachable. Please try again in a few seconds.' }, 503);
   }
-  // Log the error type only: messages can carry connection strings or provider details.
-  // Type and database error code only (e.g. 28P01 = wrong password): messages can carry connection strings.
-  console.error('unhandled error:', err instanceof Error ? err.name : 'unknown', dbCode(err));
+  // Type, route and Postgres error metadata only: messages/details can carry connection
+  // strings, provider details, or the values that tripped a constraint.
+  const pg = err as { schema_name?: string; table_name?: string; column_name?: string; constraint_name?: string } | null;
+  console.error('unhandled error:', err instanceof Error ? err.name : 'unknown', dbCode(err), c.req.method, c.req.path, {
+    schema: pg?.schema_name, relation: pg?.table_name, column: pg?.column_name, constraint: pg?.constraint_name,
+  });
   return c.json({ detail: 'Internal error.' }, 500);
 });
 

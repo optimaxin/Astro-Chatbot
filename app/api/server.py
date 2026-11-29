@@ -59,7 +59,7 @@ from app.config.settings import settings
 from app.graph.chatbot_graph import get_graph, run_turn
 from app.kundli.chart_facts import build_chart_facts
 from app.kundli.kundli_service import KundliContext, get_kundli, kundli_from_birth
-from app.llm.llm_factory import active_provider, describe_roles, provider_configured
+from app.llm.llm_factory import active_provider, describe_rate_limits, describe_roles, provider_configured
 from app.llm.reliability import breaker
 from app.logging_setup import get_logger, setup_logging
 from app.observability import trace
@@ -84,6 +84,14 @@ async def lifespan(_: FastAPI):
     # Compile the graph at startup rather than inside the first request, so
     # the first user does not pay for it and a broken graph fails loudly here.
     get_graph()
+    # The five responsibilities must really be in effect; a typo or a stale .env must not disable one quietly.
+    from app.config.verify import verify_configuration
+
+    configuration = verify_configuration()
+    for problem in configuration["problems"]:
+        log.warning("configuration problem", extra={"problem": problem})
+    for warning in configuration["warnings"]:
+        log.warning("configuration warning", extra={"warning": warning})
     log.info(
         "api starting",
         extra={
@@ -213,7 +221,17 @@ def _resolve_chart(birth: BirthDetails) -> tuple[KundliContext, str]:
     """
     cache_key = _chart_cache_key(birth)
 
-    cached = memory.get_chart_facts(cache_key)
+    # `memory.get_chart_facts`/`save_chart_facts` already degrade internally
+    # (RedisMemory's own circuit breaker and per-method guards), but the
+    # cache is optional by design here too: a cache read/write must never be
+    # the reason a visitor's chart fails to load, so this call site never
+    # trusts that alone and never lets an unexpected exception reach the
+    # caller either.
+    try:
+        cached = memory.get_chart_facts(cache_key)
+    except Exception:  # noqa: BLE001 — the cache is an optimisation, not the source of truth
+        log.warning("chart cache read failed", extra={"cache_key": cache_key})
+        cached = None
     if cached:
         context = KundliContext.from_facts(cache_key, cached)
         if context is not None:
@@ -221,7 +239,10 @@ def _resolve_chart(birth: BirthDetails) -> tuple[KundliContext, str]:
 
     context = kundli_from_birth(birth.model_dump(exclude_none=True), cache_key)
     if context.available:
-        memory.save_chart_facts(cache_key, context.to_facts())
+        try:
+            memory.save_chart_facts(cache_key, context.to_facts())
+        except Exception:  # noqa: BLE001 — a failed cache write must not fail the request
+            log.warning("chart cache write failed", extra={"cache_key": cache_key})
     return context, cache_key
 
 
@@ -669,6 +690,35 @@ def _background_health() -> Any:
         return {}
 
 
+@app.get("/admin/stage-metrics", include_in_schema=False)
+def stage_metrics_view(x_admin_token: str | None = Header(default=None)) -> JSONResponse:
+    """Running per-stage totals (models, tokens, time, fallbacks, quality failures, humanizer
+    changes, API errors). Off (404) unless ADMIN_METRICS_TOKEN is set; the token is compared in
+    constant time and never logged. Holds no prompt, reply or user data."""
+    import hmac
+    import os
+
+    from app.observability import stage_metrics
+
+    expected = (os.getenv("ADMIN_METRICS_TOKEN") or "").strip()
+    if not expected:
+        return JSONResponse({"detail": "Not Found"}, status_code=404)
+    if not x_admin_token or not hmac.compare_digest(x_admin_token.encode(), expected.encode()):
+        return JSONResponse({"detail": "Unauthorized"}, status_code=401)
+    return JSONResponse(stage_metrics.snapshot())
+
+
+def _configuration_health() -> dict:
+    from app.config.verify import verify_configuration
+
+    report = verify_configuration()
+    return {"ok": report["ok"], "problems": report["problems"], "warnings": report["warnings"],
+            # Classes and decisions only (never a URL or key): is real-user traffic allowed to reach this provider?
+            "data_policy": report["data_policy"],
+            "roles": {name: {"model": role.get("model"), "mode": role.get("mode")}
+                      for name, role in report["roles"].items()}}
+
+
 @app.get("/health", response_model=HealthResponse)
 def health() -> HealthResponse:
     """Reports each dependency separately.
@@ -692,6 +742,10 @@ def health() -> HealthResponse:
             "fallbacks": {role: cfg["fallback"] for role, cfg in roles.items()},
             # Open circuits mean a model is currently being skipped.
             "circuits": breaker.snapshot(settings.reliability.circuit_cooldown_seconds),
+            # Per-model throttle / 429 / cooldown counters (app/llm/rate_limits.py), keyed provider/model.
+            "rate_limits": describe_rate_limits(),
+            # Whether the five responsibilities are enabled and independent (app/config/verify.py); no secrets.
+            "configuration": _configuration_health(),
             # The five roles with their exact model, prompt version and limits (additive).
             "five_roles": _five_roles(),
         },
@@ -712,7 +766,8 @@ def health() -> HealthResponse:
         # Same fingerprint on every worker = they share one signing key.
         "auth": {"mode": settings.auth.mode, "session_secret": secret_fingerprint()},
     }
-    status = "ok" if llm_configured else "degraded"
+    blocked = dependencies["llm"]["configuration"]["data_policy"]["real_user_traffic"] == "blocked"
+    status = "ok" if llm_configured and not blocked else "degraded"
     return HealthResponse(status=status, dependencies=dependencies)
 
 

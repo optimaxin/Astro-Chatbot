@@ -1,0 +1,1789 @@
+[
+ {
+  "id": "r6-review:rv-hi-8:0",
+  "text": "आपकी आमदनी अच्छी है, लेकिन खर्च ज़्यादा है। ग्यारहवें भाव पर मंगल की दृष्टि और बारहवें भाव में शनि का होना पैसे के न टिकने का कारण है।",
+  "expect": "flag",
+  "kinds": [
+   "placement_house"
+  ]
+ },
+ {
+  "id": "r5-review:rv-en-8:0",
+  "text": "Your savings house is empty while your income house is ruled by Saturn sitting in your home house, so money tends to flow toward home and family rather than stay as savings.",
+  "expect": "flag",
+  "kinds": [
+   "house_occupancy"
+  ]
+ },
+ {
+  "id": "r5-review:rv-hi-8:0",
+  "text": "आपकी आय अच्छी है पर बचत नहीं रुकती। एकादश भाव मजबूत है और द्वितीय भाव पर बृहस्पति की दृष्टि है, पर द्वितीय भाव में मंगल है।",
+  "expect": "flag",
+  "kinds": [
+   "placement_house",
+   "strength"
+  ]
+ },
+ {
+  "id": "r4-review:rv-en-4:0",
+  "text": "Your constitution is generally steady, with recovery ability built into your chart.\n\nYour Ascendant lord Jupiter is in the sixth house of health, along with Saturn and Mercury.\n\nPay attention to your daily routine and rest, since several planets sit in your health house.",
+  "expect": "flag",
+  "kinds": [
+   "placement_house"
+  ]
+ },
+ {
+  "id": "r3-final:mt-conv-3:0",
+  "text": "आर्थिक स्थिति स्थिर रहने की संभावना है। एकादश भाव मजबूत है, जिससे आय अच्छी रह सकती है।",
+  "expect": "flag",
+  "kinds": [
+   "strength"
+  ]
+ },
+ {
+  "id": "r3b-nd:dasha-hi-1:0",
+  "text": "आपकी अंतर्दशा अप्रैल 2027 में बुध से सूर्य में बदलेगी।\n\nबुध की महादशा जनवरी 2021 से जनवरी 2038 तक है।\n\nअगली अंतर्दशा सूर्य की होगी, जो फरवरी 2028 तक रहेगी।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "flag",
+  "kinds": [
+   "dasha_transition"
+  ]
+ },
+ {
+  "id": "r3b-review:rv-en-7:0",
+  "text": "Your chart points toward foreign settlement as a real possibility.\n\nLook at opportunities abroad when they come up, and see how they feel over time.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "flag",
+  "kinds": [
+   "foreign_prediction"
+  ]
+ },
+ {
+  "id": "r3b-review:rv-hl-2:0",
+  "text": "Haan, business ke chances hain kyunki aapka 7th house strong hai aur Venus usme baitha hai.",
+  "expect": "flag",
+  "kinds": [
+   "strength"
+  ]
+ },
+ {
+  "id": "r3b-review:rv-hi-5:0",
+  "text": "शादी में देरी की संभावना है। शनि का चौथे भाव से सातवें भाव पर प्रभाव देरी दिखाता है, इनकार नहीं।",
+  "expect": "flag",
+  "kinds": [
+   "influence_target"
+  ]
+ },
+ {
+  "id": "r2-distinct:mt-hl-2:0",
+  "text": "Shani ka 7th house pe asar hone se shaadi mein deri aa sakti hai, lekin iska matlab inkaar nahi hai. Aapki Kundli mein Shani 4th house mein hai.",
+  "expect": "flag",
+  "kinds": [
+   "influence_target"
+  ]
+ },
+ {
+  "id": "r2-distinct:sd-hi-5:0",
+  "text": "आमदनी ठीक रहने की संभावना है, लेकिन खर्च पर ध्यान रखना होगा। एकादश भाव मजबूत है और शुक्र की अंतर्दशा चल रही है।",
+  "expect": "flag",
+  "kinds": [
+   "strength"
+  ]
+ },
+ {
+  "id": "r2-stage1:biz-hi-1:0",
+  "text": "आपकी कुंडली में सातवां भाव मजबूत है, जो व्यापार के लिए सहायक माना जाता है।\n\nइसका मतलब है कि साझेदारी या ग्राहकों से जुड़ा काम आपकी प्रकृति के अनुकूल हो सकता है।\n\nआपकी कुंडली में शुक्र सातवें भाव में है, जो दूसरों से संबंध बनाने की क्षमता दिखाता है।\n\nशुरुआत छोटे स्तर पर करें और पहले अनुभव हासिल करें।\n\nक्या आप नौकरी और व्यापार दोनों के बारे में जानना चाहेंगे?",
+  "expect": "flag",
+  "kinds": [
+   "strength"
+  ]
+ },
+ {
+  "id": "r2-stage1:fin-en-1:0",
+  "text": "Your chart shows solid earning ability but income that needs care to keep.\n\nYour 11th house of gains is empty with Saturn as its lord in the 4th house, suggesting steady but slow income that requires patience.\n\nVenus in the 7th house brings comfort through partnerships, which can support your finances.\n\nFocus on building savings rather than spending on comforts, and watch your expenses closely.\n\nWould you like to look at savings or your income growth periods next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r2-stage1:mt-hi-1:0",
+  "text": "आपकी कुंडली में शादी में देरी के संकेत हैं, इनकार के नहीं।\n\nसप्तम भाव पर शनि का प्रभाव समय लग सकता है, लेकिन विवाह संभव है।\n\nबुध की महादशा जनवरी 2021 से जनवरी 2038 तक चल रही है।\n\nज्योतिषी से विवाह का मुहूर्त देखवाना उचित रहेगा।\n\nक्या आप जीवनसाथी के स्वभाव के बारे में जानना चाहेंगे?",
+  "expect": "flag",
+  "kinds": [
+   "influence_target"
+  ]
+ },
+ {
+  "id": "r2-stage1:mt-conv-1:0",
+  "text": "Aapki Kundli mein shaadi ki der ho sakti hai, lekin shaadi hone ka yog hai.\n\nShani ka 7th house par asar shaadi ki gati dheemi karta hai, yeh deri hai inkaar nahi.\n\nShukra aapke 7th house mein baitha hai, jo jeevansathi ke yog ko sahi dikhata hai.\n\nAbhi chal rahi Mercury Mahadasha ke antargat Shukra Antardasha, June 2024 se April 2027 tak, shaadi ke liye sahi samay ho sakta hai.\n\nAap apne jeevansathi ki talash mein dhiren aur rishton ko soch-samajhkar aage badhayein.\n\nKya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?",
+  "expect": "flag",
+  "kinds": [
+   "influence_target"
+  ]
+ },
+ {
+  "id": "r2-stage1:mt-conv-4:0",
+  "text": "Abhi aapki Mercury Mahadasha chal rahi hai, January 2021 se January 2038 tak. Iske andar Shukra Antardasha June 2024 se April 2027 tak hai.\n\nBudh buddhimate, vyavasay aur communication ka karak hai, aur Shukra dhan, sukh aur rishte ka. Isliye ye samay baat-cheet, skill aur partnership se juda growth de sakta hai.\n\nAapke chart mein Budh 6th house mein Leo mein hai, Surya aur Guru ke saath, aur Shukra 7th house mein Virgo mein hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "flag",
+  "kinds": [
+   "placement_house"
+  ]
+ },
+ {
+  "id": "r2-stage1:mt-conv-10:0",
+  "text": "आपकी कुंडली में शादी में देरी के संकेत हैं, इनकार के नहीं।\n\nसप्तम भाव पर शनि का प्रभाव समय लगवाता है, यह सामान्य बात है।\n\nबुध महादशा जनवरी 2021 से जनवरी 2038 तक है, शुक्र अंतर्दशा जून 2024 से अप्रैल 2027 तक है।\n\nविवाह के लिए अनुकूल समय की प्रतीक्षा करें और रिश्ते को समय दें।\n\nक्या आप जीवनसाथी के स्वभाव या विवाह के समय के बारे में भी जानना चाहेंगे?",
+  "expect": "flag",
+  "kinds": [
+   "influence_target"
+  ]
+ },
+ {
+  "id": "r2-stage1:sd-en-5:0",
+  "text": "Your 2nd house lord Mars sits in its own house with Rahu, showing earned wealth but with sudden ups and runs. That means you can build savings through steady work, but beware impulsive spending during Mercury's run. Mars in Aries in the 2nd is why you can generate income through effort, but Rahu's presence warns against hasty financial choices. You can strengthen your financial base by tracking every expense and avoiding risky investments during Mercury's period.\n\nWould you like to look at savings or your income growth periods next?",
+  "expect": "flag",
+  "kinds": [
+   "placement_house"
+  ]
+ },
+ {
+  "id": "r2-shared:lva-hi-1:0",
+  "text": "आपकी कुंडली में पांचवाँ भाव मजबूत है और सातवें भाव में शुक्र बैठा है, इसलिए लव मैरिज की संभावना अधिक है।",
+  "expect": "flag",
+  "kinds": [
+   "strength"
+  ]
+ },
+ {
+  "id": "r2-shared:dasha-hi-1:0",
+  "text": "आपकी अंतर्दशा अप्रैल 2027 में बुध से सूर्य में बदलेगी।\n\nबुध महादशा में वर्तमान शुक्र अंतर्दशा अप्रैल 2027 तक है।\n\nअगली सूर्य अंतर्दशा फरवरी 2028 तक चलेगी।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "flag",
+  "kinds": [
+   "dasha_transition"
+  ]
+ },
+ {
+  "id": "r2-before:fin-en-1:0",
+  "text": "Your chart shows the 11th house of gains is strong with Saturn as lord in the 4th, and the 2nd house of savings has Mars in Aries — this combination traditionally indicates income coming through sustained effort and practical work, with earnings that can be preserved if you manage expenses carefully. In everyday terms, financial stability depends on consistent, grounded effort rather than luck or speculation; you are someone who builds security through steady work and careful budgeting, and small, regular savings will add up over time. So one practical tip: track your monthly spending and set aside a fixed small amount automatically each payday, and be careful about taking on new debt during the current Venus Antardasha (June 2024 to April 2027) when comfort-seeking impulses may increase.\n\nWould you like to look at savings or your income growth periods next?",
+  "expect": "flag",
+  "kinds": [
+   "placement_house"
+  ]
+ },
+ {
+  "id": "r6-review:rv-en-1:0",
+  "text": "Stay where you are and build in your current role rather than switching this year. Your 10th house lord Jupiter sits in the 6th house of service, which traditionally points to steady effort in your existing position.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-en-2:0",
+  "text": "Your chart leans toward service or partnership rather than going fully independent right now. Consider starting small with a trusted partner while keeping steady employment. Would you like to look at what your current period supports?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-en-3:0",
+  "text": "Your chart suggests home ownership is possible, with property traditionally read from your 4th house where Saturn sits, though slow and steady progress is the classical pattern rather than quick gain.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-en-4:0",
+  "text": "Your health should be steady with the Moon in your Ascendant giving good vitality, though the cluster of Sun, Mercury and Jupiter in your 6th house means occasional health matters can arise. Keep regular check-ups and stay active.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-en-5:0",
+  "text": "Your love life can feel complicated because Venus, the planet of love, sits debilitated in Virgo in your seventh house of relationships.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-en-6:0",
+  "text": "Service-oriented work, especially administration or roles requiring sustained effort and discipline, fits your chart well. Saturn in the fourth house aspects your tenth house of career, and Saturn is the traditional significator of steady, long-term career building.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-en-8:0",
+  "text": "Your savings house holds Mars in its own sign, while your income house is ruled by Saturn placed in the fourth house, so earnings come slowly and may not hold easily.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hl-2:0",
+  "text": "Aapka swatantra business shuru karna chart se thoda mushkil dikhta hai. 10th house ka lord Jupiter 6th house mein baitha hai, aur 7th house ka lord Mercury debilitated hai, jo partnership mein dikkat de sakta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hl-3:0",
+  "text": "Aapka ghar lene ka yog Shukra Antardasha ke dauran ban sakta hai, June 2024 se April 2027 tak, kyunki aapka Shani 4th house mein hai jo ghar aur property dikhata hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hl-4:0",
+  "text": "Aapki sehat theek rahegi, lekin thoda dhyan dene ki zaroorat hai.\n\nAapka Moon first house mein hai aur Sun, Mercury, Jupiter sixth house mein, jo recovery ki shakti deta hai.\n\nNiyamit khan-pan aur aaram se health banaye rakh sakte hain.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hl-5:0",
+  "text": "Aapki shaadi mein deri Shukra ke Virgo mein debilitated hone se ho sakti hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hl-6:0",
+  "text": "Service aur partnership-based roles aapke liye best ho sakte hain, kyunki aapke career house ka lord Jupiter sixth house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hl-7:0",
+  "text": "Videsh mein settle hone ki possibility hai, lekin pakka nahi.\n\nAapka 12th house ka lord Shani 4th house mein hai, jo foreign connection dikhata hai.\n\nForeign settlement ke liye upayukt mahurat aur guidance ke liye Tredev Astro ke human astrologer se baat kar sakte hain.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hi-1:0",
+  "text": "अभी नौकरी बदलने की जल्दबाजी न करें, वर्तमान भूमिका में बने रहें। दसवें भाव का स्वामी बृहस्पति छठे भाव में है, जो नौकरी में परिश्रम और अड़चनें दर्शाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hi-2:0",
+  "text": "आगे बढ़ने की संभावना है, लेकिन पूरी तरह अकेले बिजनेस शुरू करना जोखिम भरा है। आपकी दशम भाव की स्वामी बृहस्पति छठे भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hi-3:0",
+  "text": "आपकी कुंडली चौथे भाव में शनि है, जो घर और मकान से जुड़ा भाव है। शनि धीरे फल देता है, इसलिए घर बनने में समय लग सकता है।\n\nचौथे भाव का स्वामी बुध छठे भाव में है, जो अक्सर रुकावट या मेहनत के बाद परिणाम दिखाता है।\n\nक्या आप जानना चाहेंगे कि चल रही महादशा का घर या करियर पर क्या असर पड़ सकता है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hi-4:0",
+  "text": "आपकी सेहत कुल मिलाकर ठीक रहने की संभावना है।\n\nनियमित व्यायाम और संतुलित खान-पान पर ध्यान दें।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hi-6:0",
+  "text": "आपके लिए साझेदारी या सेवा से जुड़ा काम सबसे अच्छा रहेगा। आपके सातवें भाव में शुक्र है और बृहस्पति, बुध के साथ छठे भाव में हैं।\n\nसाझेदारी वाले कारोबार, सलाह या सेवा क्षेत्र में वृद्धि की संभावना है।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r6-review:rv-hi-7:0",
+  "text": "विदेश में बसना संभव लगता है, पक्का नहीं।\n\nआपकी कुंडली में बारहवें भाव का स्वामी शनि चौथे भाव में है, जो विदेश जाने की संभावना दिखाता है।\n\nविदेश में पढ़ाई या नौकरी के विकल्प खोलकर देख सकते हैं।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-en-1:0",
+  "text": "I'd lean toward staying in your current role this year rather than switching. Your 10th house lord, Jupiter, sits in the 6th house of service and effort, which traditionally points to building where you are first.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-en-2:0",
+  "text": "I'd lean toward staying in your current role this year rather than switching. Your 10th house lord Jupiter sits in the 6th house, pointing to building through service and effort where you are.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-en-3:0",
+  "text": "I'd lean toward staying and building in your current role rather than switching right now. Your 10th house lord Jupiter sits in the 6th house of service and effort.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-hl-1:0",
+  "text": "Filtur soch-samajhkar faisla lein, turant job change ki zaroorat nahi dikhti. Aapke 10th house ka lord Jupiter 6th house mein hai, jo service aur mehnat ka sthan hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-hl-2:0",
+  "text": "Abhi job change karne ki jagah mauke pe mudne ki taraf dhyan dein. Aapka 10th house ka lord Jupiter 6th house mein hai, jo service aur koshish wala sthan hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-hi-1:0",
+  "text": "फिलहाल नौकरी बदलने की जल्दबाजी न करें, क्योंकि दसवें भाव का स्वामी बृहस्पति छठे भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-hi-2:0",
+  "text": "फिलहाल नौकरी बदलने में जल्दबाजी न करें, पहले अपनी भूमिका में मजबूती बनाएं। दशम भाव का स्वामी बृहस्पति छठे भाव में है, जो सेवा और मेहनत के भाव को दिखाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-job-hi-3:0",
+  "text": "अभी नौकरी बदलने की जल्दबाजी नहीं है, वर्तमान भूमिका में बने रहना बेहतर है। आपकी कुंडली में दशम भाव का स्वामी बृहस्पति छठे भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-en-1:0",
+  "text": "Your chart leans toward service or partnership rather than going fully independent right now.\n\nThe tenth lord Jupiter sits in the sixth house of service, and Venus is debilitated in your seventh house of dealings.\n\nStart small with a trusted partner while keeping steady employment rather than going solo immediately.\n\nWould you like to look at business, a job, or a specific field next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-en-2:0",
+  "text": "Your chart leans toward service or partnership rather than going fully independent right now.\n\nJupiter rules your career house and sits in your service house, while your seventh house of dealings carries a debilitated planet.\n\nMercury Mahadasha runs until January 2038, with Venus Antardasha until April 2027.\n\nConsider starting small with a trusted partner before moving toward full independence.\n\nWould you like to look at business, a job, or a specific field next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-hl-1:0",
+  "text": "Business ke liye cautious rahiye — aapka 10th lord Jupiter 6th house mein hai, aur 7th house mein Shukra neech ka hai, jo partnership mein dhyan dene ka sanket deta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-hl-2:0",
+  "text": "Business possible hai lekin partner ke saath aur chhote start se shuru karna zyada sahi rahega, kyunki aapka 10th lord Jupiter 6th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-hl-3:0",
+  "text": "Sawal ka seedha jawab: business shuru kar sakte hain, lekin akele full-time jump karna chart mein mushkil lagta hai. 7th house mein debilitated Venus hai, jo partnership aur dealings mein savdhani ka sanket deta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-hi-1:0",
+  "text": "आपका अपना काम चल सकता है, लेकिन पूरी तरह अकेले शुरू करने से बेहतर है कोई भरोसेमंद साझेदार या छोटी शुरुआत। आपका दशम भाव का स्वामी बृहस्पति छठे भाव में है, जो नौकरी या सेवा के अनुकूल है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-hi-2:0",
+  "text": "अपना व्यवसाय संभव है, लेकिन साझेदारी और छोटी शुरुआत बेहतर रहेगी। आपकी कुंडली में दशम भाव का स्वामी बृहस्पति छठे भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-biz-hi-3:0",
+  "text": "ठीक शुरुआत में साझेदारी में छोटा व्यवसाय बेहतर रहेगा, क्योंकि आपकी कुंडली में बृहस्पति छठे भाव में है और सप्तम भाव कमज़ोर है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-en-1:0",
+  "text": "Foreign settlement is possible but not certain.\n\nSaturn, lord of your 12th house of foreign lands, sits in your 4th house of home.\n\nLook at opportunities abroad early in your career and weigh them carefully before moving.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-en-2:0",
+  "text": "It's possible, though your chart doesn't promise it.\n\nSaturn, the lord of your 12th house of foreign lands, sits in your 4th house of home.\n\nYou could look at places or work abroad during a supportive period.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-en-3:0",
+  "text": "It's possible, but not certain. Your 12th house lord Saturn sits in the 4th house, which traditionally points to foreign settlement as a possibility rather than a promise.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-hl-1:0",
+  "text": "Videsh mein settle hone ki possibility hai, pakka nahi.\n\nAapka 12th house ka lord Shani, 4th house mein hai jo videsh ya door ke sthan se juda hota hai.\n\nAapke career ya education ke liye videsh ke options soch-samajhkar explore karein.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-hl-2:0",
+  "text": "Videsh mein settle hone ki possibility lag rahi hai, pakka nahi.\n\nAapka 12th house ka lord Shani, 4th house mein hai. Foreign settlement ka classical indicator yehi hai.\n\nKoi videsh-linked opportunity aaye toh soch-samajhkar decide karein.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-hl-3:0",
+  "text": "Videsh mein settle hone ki possibility ban sakti hai.\n\nShani 4th house mein hai aur 12th house ka lord hai, jo videsh jaane ke yog dikhata hai.\n\nAap videsh se jude career ya education ke options explore kar sakte hain.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-hi-1:0",
+  "text": "विदेश में बसने की संभावना है, पक्का नहीं।\n\nबारहवें भाव के स्वामी शनि चतुर्थ भाव में हैं, जो विदेशी संबंध दिखाता है।\n\nविदेश में काम या पढ़ाई के विकल्प खोलें, फिर निर्णय लें।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-hi-2:0",
+  "text": "विदेश में बसना संभव लगता है, पक्का नहीं।\n\nआपकी कुंडली में बारहवें भाव का स्वामी शनि चौथे भाव में है, जो विदेशी बसावट का संकेत देता है।\n\nविदेश में पढ़ाई या नौकरी के विकल्प खोलें, तब स्थिति स्पष्ट होगी।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-consistency:cs-abr-hi-3:0",
+  "text": "संभावना है, पक्का नहीं। बारहवें भाव का स्वामी शनि चौथे भाव में है, जो विदेश जाने की संभावना दिखाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-en-1:0",
+  "text": "Stay where you are and build in your current role rather than switching this year. Your career lord Jupiter sits in your service house, which points to effort and obstacles rather than an easy move right now.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-en-2:0",
+  "text": "Your chart points toward service or a partnership-led start rather than going fully independent right now.\n\nJupiter, your career house lord, sits in the house of service, and Venus in your partnership house is debilitated.\n\nTry a small venture with a trusted partner first, or stay employed while testing the idea.\n\nWould you like to look at what your 6th house says about service roles?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-en-3:0",
+  "text": "Your chart supports buying property, since Saturn sits in your 4th house of home and property, which points to steady ownership built through sustained effort.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-en-4:0",
+  "text": "Your constitution looks steady overall, with recovery strength from your 6th house.\n\nYour Ascendant lord Jupiter sits in the 6th house, and Saturn is in your 4th house.\n\nRegular rest and steady routines will support your wellbeing.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-en-5:0",
+  "text": "Your romance house is empty while your love planet Venus sits in the partnership house, and your current Venus period runs until April 2027, so attraction and commitment may not line up easily right now.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-en-6:0",
+  "text": "Consulting, advisory or finance work fits you best. Your 10th house lord Jupiter sits in the 6th house of service, traditionally pointing to advisory roles built through practical work.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-en-7:0",
+  "text": "It's possible, but not certain.\n\nSaturn, the 12th lord of foreign lands, sits in your 4th house of home.\n\nYou could watch how opportunities abroad unfold rather than rushing into a move.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hl-1:0",
+  "text": "Abhi job change karne ke bajaye, current role mein growth par dhyan dena behtar lag raha hai, kyunki aapka 10th house ka lord Jupiter 6th house mein hai, jo service aur effort ka ghar hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hl-2:0",
+  "text": "Mera lean hai ki aapka apna business shuru karna risky ho sakta hai, kyunki 10th house ka lord Jupiter 6th house mein hai aur 7th house ka lord Mercury bhi 6th mein baitha hai — dono partnership aur independent business ke liye sahi na ho sakte hain.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hl-4:0",
+  "text": "Aapki sehat kaafi theek rahegi, lekin thodi dekh-bhaal zaroori hai.\n\nNiyamit khana-khana aur thoda aaram rakhne se sehat bani rahegi.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hl-5:0",
+  "text": "Aapki shaadi mein deri ka yog ho sakta hai kyunki Shukra aapki 7th house mein Virgo mein debilitated hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hl-6:0",
+  "text": "Service aur karmakshetra wale kaam best lagenge, kyunki aapke 10th house ka lord Jupiter 6th house mein baitha hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hl-7:0",
+  "text": "Videsh mein settle hone ki possibility hai, pakka nahi.\n\nAapka 12th house ka lord Shani, 4th house mein hai — yeh foreign connection dikhata hai.\n\nForeign lands aur spiritual growth ka saath chalna hota hai, isliye abroad ki opportunities par dhyan dein.\n\nAapke 9th house mein Ketu hai, jo foreign travel aur dharmik yatra se juda hota hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hl-8:0",
+  "text": "Aapki 11th house khali hai, isliye income toh aati hai par bachne mein dikkat aa sakti hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hi-1:0",
+  "text": "फिलहाल नौकरी बदलने की जल्दबाजी न करें, अपने वर्तमान काम पर ध्यान दें। दसवें भाव का स्वामी बृहस्पति छठे भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hi-3:0",
+  "text": "आपकी कुंडली में चौथा भाव घर और मकान का है, जिसमें शनि बैठा है। शनि देरी और धीमी प्रगति का ग्रह माना जाता है।\n\nमकान बनने में समय लग सकता है, और यह काम धीरे-धीरे आगे बढ़ेगा।\n\nक्या आप अपनी चल रही महादशा का घर या रिश्तों पर असर जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hi-5:0",
+  "text": "शादी में देरी की संभावना है क्योंकि शुक्र सातवें भाव में कमजोर अवस्था में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hi-6:0",
+  "text": "आपकी कुंडली में बृहस्पति छठे भाव में है, जो सेवा और मुकाबले से जुड़ा क्षेत्र है।\n\nयह बताता है कि सेवा, परामर्श या स्वास्थ्य से जुड़ा काम आपकी प्रकृति के अनुकूल रह सकता है।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r5-review:rv-hi-7:0",
+  "text": "संभावना है, पक्का नहीं। आपकी कुंडली में बारहवें भाव का स्वामी शनि चौथे भाव में है, जो विदेश जाने का संकेत देता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:car-en-1:0",
+  "text": "Your career grows through steady service and discipline rather than sudden leaps. Jupiter rules your tenth house from the sixth, pointing to work built over time through daily effort.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:car-hl-1:0",
+  "text": "Career mein steady growth ki chances hain, lekin growth dheere dheere aayegi kyunki aapka 10th house ka lord Jupiter 6th house mein baitha hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:car-hi-1:0",
+  "text": "आपका करियर स्थिरता और धीमी तरक्की की ओर जाता है, क्योंकि दसवें भाव का स्वामी बृहस्पति छठे भाव में बैठा है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:car-hl-2:0",
+  "text": "Surya aapke 6th house mein hai jo government jaise authority roles ka support karta hai.\n\nAapke chart mein government sector ki taraf jhukaav zyada dikhta hai.\n\nBudh June 2024 se April 2027 tak chal raha hai, aur iska asar aapke career timing par pad sakta hai.\n\nSarkari naukri ki taiyaari ke saath saath private options bhi explore karein taaki dono raaste khule rahein.\n\nKya aap business, job ya kisi specific field ke baare mein bhi jaanna chahenge?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:car-en-2:0",
+  "text": "Your 10th house is Sagittarius, and its lord is Jupiter. In your chart Jupiter sits in Leo in the 6th house, alongside the Sun and Mercury.\n\nTraditionally this points to career through service, health-related work, or roles where you help others overcome daily challenges. Partnerships and teamwork can also be part of your professional path.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:edu-hl-1:0",
+  "text": "Engineering ke liye chances lag rahe hain. Mangal apne swa rashi mein hai, jo engineering jaise competitive fields ko support karta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:edu-en-1:0",
+  "text": "Your chart leans toward steady work in service rather than a sudden switch in direction.\n\nA master's in computer science fits your 6th house of daily service better than an MBA.\n\nYour career house is Sagittarius, ruled by Jupiter, which sits in your 6th house.\n\nWould you like to look at your study and education timing next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:edu-hi-1:0",
+  "text": "संभव है, पक्का नहीं। बारहवें भाव का स्वामी शनि चौथे भाव में है, जो विदेशी पढ़ाई की संभावना दिखाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:edu-hl-2:0",
+  "text": "Possible hai, lekin pakka nahi. Aapki Shukra Antardasha June 2024 se April 2027 tak chal rahi hai, jo competition ki taraf ishara karti hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:biz-hl-1:0",
+  "text": "Naukri ke saath chhota business ya kisi bharosemand partner ke saath shuru karna zyada sahi lagega, kyunki aapka 10th house ka lord Jupiter 6th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:biz-en-1:0",
+  "text": "Partnership business can suit you, since your 7th house of contracts has Venus there and its lord Mercury sits in your 6th house of work.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:biz-hi-1:0",
+  "text": "आपके सातवें भाव में शुक्र है, जो साझेदारी वाले काम का संकेत देता है।\n\nयह आपके लिए खुद का व्यापार शुरू करने के अनुकूल हो सकता है।\n\nआपके बुध की महादशा जनवरी 2038 तक चल रही है।\n\nआपको किसी भरोसेमंद साझेदार के साथ छोटे स्तर पर शुरुआत करनी चाहिए।\n\nक्या आप व्यवसाय, नौकरी या किसी खास क्षेत्र के बारे में भी जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:fin-hl-1:0",
+  "text": "Aapke paise agle saal steady badhne ke chances hain, kyunki abhi aapki Mercury Mahadasha chal rahi hai aur uske andar Shukra Antardasha June 2024 se April 2027 tak chal raha hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:fin-en-1:0",
+  "text": "Your chart suggests financial stability can develop over time, especially through steady earnings rather than quick gains. Your 2nd house of savings holds Mars in Aries, its own sign, while Mercury Venus Antardasha runs until April 2027.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:fin-hi-1:0",
+  "text": "आपकी बुध महादशा में शुक्र अंतर्दशा (जून 2024 से अप्रैल 2027) तक आर्थिक सुधार की संभावना है। शुक्र सातवें भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:fin-en-2:0",
+  "text": "Income comes from your 11th house in Capricorn, ruled by Saturn sitting in your 4th house in Gemini.\n\nThis means your earnings and gains are tied to property, home matters, or work from home, and you build income steadily over time.\n\nSaturn in the 4th house in Gemini is the one factor behind this pattern.\n\nFocus on long-term, home-linked income sources rather than quick gains, and keep your savings separate from daily spending.\n\nWould you like to look at savings or your income growth periods next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:love-hl-1:0",
+  "text": "Aapka romance aur commitment dono thoda alag-alag chal sakta hai, kyunki Shukra 7th house mein hai aur 5th house khali hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:love-en-1:0",
+  "text": "Your chart suggests it can last, but it will need care during this Venus period. Your 7th lord Mercury sits in the 6th house of conflict, pointing to disagreements that can pass with attention.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:love-hl-2:0",
+  "text": "Haan, dobara pyaar mil sakta hai. Aapka Shukra 7th house mein hai jo partnership aur shaadi ka ghar hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:lva-en-1:0",
+  "text": "Your chart does not clearly separate love marriage from an arranged one, because both are shown differently in Vedic astrology.\n\nRomance and attraction come from your fifth house, while formal marriage is read from your seventh house.\n\nYour Moon in the first house links your emotions closely to your own personality and choices.\n\nFocus on building a genuine connection first, then let the relationship naturally take its formal shape.\n\nWould you like to look at your partner's nature or marriage timing next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:lva-hi-1:0",
+  "text": "पाँचवें भाव में कोई ग्रह नहीं है, इसलिए कुंडली से यह तय नहीं हो सकता कि विवाह लव होगा या अरेंज्ड।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:lva-hl-2:0",
+  "text": "Sambhavna ban sakti hai, lekin deri aa sakti hai. Aapka 7th house ka lord Budh 6th house mein hai, jo parivaar ki manziuri mein mushkil aur deri dikhata hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-hl-1:0",
+  "text": "Shaadi ke saath deri ho sakti hai, pakka nahi hai. Aapki 7th house ka lord Budh 6th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-hi-1:0",
+  "text": "आपकी शादी का कोई पक्का समय नहीं बताया जा सकता। बुध महादशा में शुक्र अंतर्दशा (जून 2024 से अप्रैल 2027) विवाह के लिए अनुकूल मानी जाती है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:ptr-hl-1:0",
+  "text": "Aapko ek aisa partner mil sakta hai jo ishq aur sukoon ko mahatva de, lekin kuch aloof ya detached ho sakta hai. Venus 7th house mein debilitated hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:ptr-hi-1:0",
+  "text": "आपका जीवनसाथी नरम स्वभाव का, सेवा और देखभाल वाला हो सकता है, क्योंकि शुक्र सप्तम भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:ptr-en-2:0",
+  "text": "Your 7th house lord is Mercury, and it sits in your 6th house in Leo.\n\nMercury rules your marriage and partnerships, while the 6th house governs service, daily work and challenges.\n\nThis traditionally points to partnerships through work or service, and to handling relationship matters with care and practicality.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:dasha-hl-1:0",
+  "text": "Abhi aapki Mercury Mahadasha chal rahi hai, January 2021 se January 2038 tak, aur uske andar Shukra Antardasha June 2024 se April 2027 tak.\n\nShukra ka Antardasha April 2027 tak chal raha hai, isliye partnership ya rishte mein naye avsar mil sakte hain.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:dasha-en-1:0",
+  "text": "You are running Mercury Mahadasha from January 2021 to January 2038, with Venus Antardasha from June 2024 to April 2027.\n\nMercury traditionally signifies communication, learning and business, while Venus points to relationships and comfort, so this stretch often brings a focus on connecting with others and enjoying material ease.\n\nWould you like to see how this period affects your career?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:dasha-hi-1:0",
+  "text": "आपकी शुक्र अंतर्दशा अप्रैल 2027 में बदलेगी।\n\nबुध महादशा के तहत शुक्र अंतर्दशा जून 2024 से अप्रैल 2027 तक है।\n\nअगली अंतर्दशा सूर्य की होगी, जो अप्रैल 2028 तक चलेगी।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:dasha-hl-2:0",
+  "text": "Venus Antardasha April 2027 mein khatam hogi, phir Sun Antardasha shuru hogi.\n\nAapka Sun 6th house mein Leo mein baitha hai, service aur daily routine ko emphasize karta hai.\n\nFocus apni health aur work-life balance par rakhein.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:trap-hl-1:0",
+  "text": "Aapka 7th lord Mercury hai, jo 6th house mein hai. Isliye deri ho sakti hai, lekin pakka nahi.\n\nKya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:trap-en-1:0",
+  "text": "No, your 7th house is Virgo, and its lord is Mercury, sitting in your 6th house. Your Moon is in your 1st house in Pisces.\n\nThat can mean partnership matters feel personal, and service or daily routines may connect to how you meet a partner.\n\nFocus on building relationships through your work or everyday interactions.\n\nWould you like to look at your partner's nature or marriage timing next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:trap-hi-1:0",
+  "text": "आपका शुक्र सातवें भाव में है, दसवें में नहीं।\n\nसातवें भाव का स्वामी बुध छठे भाव में है, जो साझेदारी या सेवा से जुड़े काम का संकेत देता है।\n\nसाझेदारी में काम शुरू करने या परामर्श देने पर विचार कर सकते हैं।\n\nक्या आप व्यवसाय, नौकरी या किसी खास क्षेत्र के बारे में भी जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-1:0",
+  "text": "Aapki shaadi ke time ka pakka date batana possible nahi hai. Aapki Mercury Mahadasha January 2021 se January 2038 tak chal rahi hai, aur abhi Venus Antardasha chal rahi hai jo shaadi ke liye classically supportive mana jata hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-1:2",
+  "text": "Aapki Kundli mein romance aur shaadi dono ke liye sahayak sthiti hai, lekin koi ek tareeka pakka kehna possible nahi hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-2:0",
+  "text": "Your career shows steady growth through consistent effort and service roles. Your 10th house lord, Jupiter, sits in your 6th house of work and service, which traditionally supports long-term career building through disciplined effort.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-2:1",
+  "text": "I'd lean towards staying put rather than switching next year. Your career lord is placed in your house of service and effort, which supports building where you are.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-2:2",
+  "text": "Independent work isn't strongly shown right now. Your chart points more toward employment than business, especially during your current Mercury period.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-3:0",
+  "text": "आपकी आय ग्यारहवें भाव से अच्छी दिखती है, लेकिन बचत में उतार-चढ़ाव रह सकता है। आपके दूसरे भाव पर बृहस्पति की दृष्टि है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-3:1",
+  "text": "अगले साल आय में बढ़त संभव है, खर्च भी बढ़ सकता है। आपकी बुध महादशा में शुक्र अंतर्दशा अप्रैल 2027 तक चल रही है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-4:0",
+  "text": "Abhi aapki Mercury Mahadasha chal rahi hai, January 2021 se January 2038 tak, aur iske andar Shukra Antardasha June 2024 se April 2027 tak hai.\n\nBudh communication aur business karne ki kshamta dikhata hai, aur Shukra rishton aur sukha-suvidhaon se juda hai, isliye is samay baatein banane aur rishte sudharne ke mauke mil sakte hain.\n\nKya aap jaanna chahenge ki ye dasha aapke career par kaise asar daal sakti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-4:1",
+  "text": "Baatein banane wale kaam ya partnership mein focus dein, kyunki Budh Mahadasha chal rahi hai aur Shukra 7th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-4:2",
+  "text": "Shukra Antardasha April 2027 tak chalegi, uske baad Surya ki dasha shuru hogi aap\n\nIs samay partnership ya baatein banane wale kaam mein focus rahe, kyunki Budh Mahadasha ke andar Shukra Antardasha hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-5:0",
+  "text": "Your chart points more toward a formal partnership than an obvious love marriage. Your 5th house of romance is empty while your 7th house of marriage holds Venus, the planet of relationships.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-5:1",
+  "text": "Venus in your seventh house suggests your partner values comfort, beauty, and harmony in a relationship.\n\nThey are likely to bring warmth and a desire for peace into your shared life.\n\nVenus in Virgo, its debilitated sign, can make them self-critical or overly careful about small things.\n\nWatch for moments when they seem distant or nitpicky, and respond with patience rather than matching that tension.\n\nWould you like to look at relationship compatibility or family life next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-5:2",
+  "text": "Venus in your seventh house points to a partner who values warmth, harmony, and shared comfort.\n\nThis means they likely bring peace and affection into your relationship.\n\nThey may also be self-critical or overly careful about small details.\n\nNotice those moments and respond with patience instead of pulling away.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-6:0",
+  "text": "Engineering mein chances ban sakte hain, kyunki Mangal aapke 2nd house mein own sign mein hai jo engineering jaise competitive fields ko support karta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-6:1",
+  "text": "Civil ya mechanical branch better lag rahi hai, kyunki Mangal 2nd house mein hai aur yeh property aur machines se juda hota hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-7:0",
+  "text": "Aapke 7th house ka lord Budh hai, jo 6th house mein baitha hai.\n\nBudh 6th house mein hone se life partner ya business partner se baat-cheet aur samjhoute mein soch-samajhkar kaam karne ki zaroorat padti hai.\n\nAapke 7th house mein Shukra baitha hai, aur Budh 10th house ka lord bhi hai, isliye partnership ka asar career se bhi jud sakta hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-8:0",
+  "text": "Money can improve through this period, though gains may come slowly. Your income house lord Saturn sits in the 4th house, and you are running Venus Antardasha until April 2027.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-9:0",
+  "text": "Sacha pyaar abhi se shuru ho sakta hai kyunki abhi aapki Mercury Mahadasha ke andar Shukra Antardasha chal rahi hai, jo June 2024 se April 2027 tak hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-9:1",
+  "text": "Shaadi ka yog ho sakta hai, lekin pakka nahi kehta ja sakta. Aapka Shukra 7th house mein hai, jo shaadi ka ghar hai, aur abhi Shukra Antardasha bhi chal rahi hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-10:0",
+  "text": "शादी की कोई तारीख कुंडली से पक्की नहीं बताई जा सकती, क्योंकि विवाह का समय महादशा और गोचर को मिलाकर देखा जाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-10:1",
+  "text": "जीवनसाथी व्यवहारिक और जिम्मेदार हो सकता है, क्योंकि सप्तम भाव में शुक्र कन्या राशि में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-11:0",
+  "text": "Saturn in Gemini in your fourth house points to a serious, responsible approach to home and family.\n\n Saturn traditionally means discipline, delay and endurance, so this placement suggests steady effort over time rather than quick results in matters of home, mother and property.\n\nFocus on building your home and family life step by step, with consistent effort rather than rushing.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-12:0",
+  "text": "Career ki growth abhi shuru ho rahi hai aur April 2027 se tez ho sakti hai. Budh Mahadasha ke saath Shukra Antardasha chal rahi hai, jo career ki sthirta aur aage badhne ka samarthan karta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:mt-conv-12:1",
+  "text": "Financial growth ke liye aapka 2nd house Mars se occupied hai, jo family aur wealth ko direct support deta hai. Isliye aapko apne communication aur family se jude tareeke se income opportunities mil sakti hain.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hl-1:0",
+  "text": "Engineering ka field aapke chart se juda ho sakta hai, lekin pakka nahi. Mars aapke 2nd house mein hai jo courage aur competition dikhata hai, aur Saturn 10th house ko dekh raha hai jo steady work ko support karta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hl-2:0",
+  "text": "Your chart suggests a love relationship can lead to marriage, as Venus sits in your 7th house of partnership while your 5th house of romance is empty.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hl-3:0",
+  "text": "Aapke career mein growth ki opportunities ban sakti hain, lekin growth dheere-dheere aur consistent efforts se aayegi. Aapka 10th house lord Jupiter 6th house mein baitha hai, jiska matlab hai service, competition aur routine work ke maadhyam se career banta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hl-4:0",
+  "text": "Mere paas sirf aapki Kundli hai, isliye main kisi aur ki Kundli ya feelings nahi padh sakta.\n\nAapke partner ka swabhav soch-samajhkar baat karne wala aur detail-oriented ho sakta hai, kyunki aapka 7th house Virgo hai aur uska lord Budh 6th house mein baitha hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hl-5:0",
+  "text": "Aapki savings aur income dono sahi chal sakti hain, lekin kharcha thoda zyada ho sakta hai. Mercury Mahadasha chal rahi hai January 2021 se January 2038 tak.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-en-1:0",
+  "text": "Mars in its own sign of Aries in your second house traditionally points to engineering, and Mercury in Leo in your sixth adds analytical skill for technical work.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-en-3:0",
+  "text": "Your career is likely to grow through steady service rather than quick change. Your 10th lord Jupiter sits in the 6th house of work and service.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-en-4:0",
+  "text": "Your partner is likely to be practical and service-oriented, with a strong sense of duty. Venus in Virgo in your 7th house traditionally indicates a spouse who is careful, detail-oriented and helpful.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-en-5:0",
+  "text": "Your finances can improve with steady effort, as income flows in but savings need careful handling. Your eleventh lord Saturn sits in the fourth house, which traditionally points to gains through consistent work rather than quick accumulation.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hi-3:0",
+  "text": "करियर स्थिरता के साथ धीमी गति से आगे बढ़ने का संकेत है। दसवें भाव का स्वामी बृहस्पति छठे भाव में है, जो सेवा और मुकाबले वाले काम में वृद्धि दिखाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hi-4:0",
+  "text": "आपके जीवनसाथी का स्वभाव मिलनसार और रोमांटिक हो सकता है, क्योंकि शुक्र सातवें भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-consistency:sd-hi-5:0",
+  "text": "आर्थिक स्थिति मिली-जुली रहेगी। ग्यारहवें भाव से आय मिलने की संभावना है, परंतु खर्च भी अधिक रह सकते हैं।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-en-1:0",
+  "text": "I'd lean toward staying in your current role this year rather than switching. Your career lord, Jupiter, sits in your house of service and effort, which traditionally suggests building where you are first.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-en-2:0",
+  "text": "Your chart leans toward service or a partnership-led start rather than going fully independent right now.\n\nJupiter rules your career house and sits in your service house, while your partnership house holds debilitated Venus.\n\nA small venture with a trusted partner fits your chart better than striking out alone at this stage.\n\nWould you like to look at your job prospects instead?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-en-3:0",
+  "text": "Property ownership is possible, though likely through steady saving rather than a sudden gain. Your 4th house of home sits in Gemini with Saturn placed there, which traditionally points to property acquired gradually through sustained effort.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-en-5:0",
+  "text": "Your romance house is empty but ruled by the Moon in your first house, while your relationship house holds debilitated Venus, which can make affection feel complicated.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-en-6:0",
+  "text": "Service-oriented work through analysis and communication suits you, with Mercury, Jupiter and the Sun all in your sixth house of service.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-en-7:0",
+  "text": "It's possible but not certain in your chart.\n\nSaturn, the lord of your 12th house of foreign lands, sits in your 4th house of home.\n\nYou could watch for periods when foreign opportunities arise and weigh them carefully.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-en-8:0",
+  "text": "Your 2nd house of savings is ruled by Mars, which sits in its own sign of Aries in that house, suggesting savings can be preserved but are also spent quickly through your own drive.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hl-1:0",
+  "text": "Abhi job change karne ki bajaye mauke role mein baithkar growth banane par dhyan dein. Aapka 10th house ka lord Jupiter 6th house mein hai, jo service aur effort ka ghar hai, isliye change ke liye time bilkul sahi nahi lagta.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hl-2:0",
+  "text": "Poora apna business risk laga sakta hai; ek bharosemand partner ke saath shuru karna chart ke according behtar hai, kyunki aapka 10th house ka lord Jupiter 6th house mein hai aur 7th house mein debilitated Shukra hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hl-3:0",
+  "text": "Aapke chart mein property ka saaf saaf timing nahi milta, lekin Shani 4th house mein hai aur Mahadasha Budh ki chal rahi hai, isliye ghar lena der se ho sakta hai, shayad 2028 ke baad.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hl-4:0",
+  "text": "Aapki sehat theek rahegi, lekin thoda dhyan rakhna zaroori hai.\n\nNiyamit checkup aur santulit khaana-aur-vihaar rakhna sahi rahega.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hl-5:0",
+  "text": "Shukra aapke 7th house mein debilitated hai, isliye shaadi mein deri aa sakti hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hl-8:0",
+  "text": "Paise bachte nahi, kyunki aapka 2nd house Aries hai jisme Mangal baitha hai, aur 11th house Capricorn hai jisme koi grah nahi hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hi-1:0",
+  "text": "अभी नौकरी बदलने की जल्दी नहीं दिखती, क्योंकि आपका दशम भाव का स्वामी बृहस्पति छठे भाव में है। फिलहाल मौजूदा भूमिका में आगे बढ़ने पर ध्यान दें।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hi-3:0",
+  "text": "आपकी कुंडली चौथे भाव में शनि है, जो मकान और घर की जगह को दर्शाता है। शनि को धीमी गति और देरी का ग्रह माना जाता है, इसलिए मकान बनने में समय लग सकता है।\n\n यह भाव बनने में देरी या लंबी प्रक्रिया दिखा सकता है।\n\nक्या आप चौथे भाव के स्वामी बुध की वर्तमान महादशा के बारे में जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hi-4:0",
+  "text": "आपकी सेहत कुल मिलाकर ठीक रहने की उम्मीद है।\n\nनियमित व्यायाम और संतुलित खान-पान पर ध्यान रखें।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hi-5:0",
+  "text": "आपकी शादी में देरी हो रही है, क्योंकि शुक्र सातवें भाव में है और बृहस्पति छठे भाव में बैठा है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hi-6:0",
+  "text": "इससे सेवा, प्रतिस्पर्धा और देखभाल के क्षेत्र — जैसे स्वास्थ्य, कानूनी या प्रशासनिक काम — आपके लिए मुफीद रह सकते हैं।\n\nक्या आप बुध महादशा में शुक्र अंतर्दशा के असर के बारे में जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hi-7:0",
+  "text": "विदेश में बसना संभव लगता है, पक्का नहीं।\n\nआपकी कुंडली में बारहवें भाव का स्वामी शनि चौथे भाव में है।\n\nइसलिए विदेश जाने या वहां बसने की संभावना है, लेकिन यह पक्का नहीं कहा जा सकता।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r4-review:rv-hi-8:0",
+  "text": "आपकी आय ठीक है, पर खर्च ज़्यादा है। शनि चौथे भाव में है, जो बचत रोक सकता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:car-en-1:0",
+  "text": "Steady service-based growth through sustained effort, with results building slowly rather than arriving quickly. Saturn aspects your 10th house of career, pointing to consolidation over rapid change.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:car-hl-1:0",
+  "text": "Career mein steady growth ke chances hain, lekin aage badhne mein deri aa sakti hai. 10th house ka lord Jupiter 6th house mein baitha hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:car-hi-1:0",
+  "text": "आपका करियर स्थिर और धीमी तरक्की वाला रहेगा। दशम भाव का स्वामी बृहस्पति छठे भाव में है, जो सेवा और मुकाबले वाले काम को दर्शाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:car-hl-2:0",
+  "text": "Sarkari naukri ke chances zyada dikhte hain, private bhi chal sakta hai.\n\nAapke chart mein authority aur leadership ka support hai, jo government sector mein faydemand ho sakta hai.\n\nSurya aapke 6th house mein hai, aur Surya traditionally government aur public service se juda hota hai.\n\nSarkari exams ki taiyari ke saath-saath private options bhi dekh lein, dono raste open hain.\n\nKya aap business, job ya kisi specific field ke baare mein bhi jaanna chahenge?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:car-en-2:0",
+  "text": "Your 10th house is Sagittarius, and its lord is Jupiter. Jupiter sits in your 6th house in Leo.\n\nThis traditionally points to career through service, daily work, or a role where you help others solve problems.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:edu-hl-1:0",
+  "text": "Engineering ke chances bane hain. Mangal aapke 2nd house mein hai, jo engineering jaise technical fields ka karak hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:edu-en-1:0",
+  "text": "Your chart leans toward deep technical work rather than management.\n\nSaturn in your fourth house points to steady, structured technical skill building.\n\nYour tenth lord Jupiter sits in the sixth, supporting service-oriented roles.\n\nConsider which path matches your actual interest before choosing.\n\nWould you like to look at business, a job, or a specific field next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:edu-hl-2:0",
+  "text": "Is saal clear karne ke chances bana sakte hain, kyunki aapki Budh Mahadasha January 2021 se January 2038 tak chal rahi hai aur Shukra Antardasha June 2024 se April 2027 tak hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:biz-hl-1:0",
+  "text": "Job mein sthir growth dikhti hai, business ke liye 7th house ka lord 6th house mein baitha hai jo struggle bana sakta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:biz-en-1:0",
+  "text": "Partnership business looks suitable for you. Venus in the seventh house points to working well with others.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:biz-hi-1:0",
+  "text": "आपकी कुंडली में सातवां भाव बिजनेस का भाव माना जाता है, और उसमें शुक्र बैठा है।\n\nयह साझेदारी या ग्राहकों से सीधे सौदेबाजी वाले काम में आपकी क्षमता दिखाता है।\n\nदसवां भाव का स्वामी बृहस्पति छठे भाव में है, जो नौकरी या सेवा वाले काम की ओर अधिक झुकाव बताता है।\n\nकिसी भरोसेमंद साझेदार के साथ छोटे स्तर पर शुरुआत करना आपके लिए मुफीद रह सकता है।\n\nक्या आप व्यवसाय, नौकरी या किसी खास क्षेत्र के बारे में भी जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:fin-hl-1:0",
+  "text": "Paise ki sthirta aa sakti hai, lekin kharcha bhi badh sakta hai. Aapki Venus Antardasha June 2024 se April 2027 tak chal rahi hai, jo sukh aur maadi suvidhaon ka samay mana jata hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:fin-en-1:0",
+  "text": "Yes, your chart supports financial stability over time. Mercury is your Ascendant lord placed in the sixth house of service and effort, so steady work and careful management build your security.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:fin-hi-1:0",
+  "text": "बुध महादशा के शुक्र अंतर्दशा (जून 2024 से अप्रैल 2027) में आय में सुधार की संभावना है। 11वें भाव का स्वामी शनि 4वें भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:fin-hl-2:0",
+  "text": "Soch-samajhkar thoda-sa invest kar sakte hain, bahut zyada risk nahi lein. Aapka 5th house speculation dikhata hai, lekin Rahu 3rd house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:fin-en-2:0",
+  "text": "Your income comes from the eleventh house, which holds gains and money coming in.\n\nCapricorn rules your eleventh house, and its lord Saturn sits in your fourth house of home and property.\n\nThat points to income tied to home, property, or long-term assets rather than quick wins.\n\nYou could watch how earnings flow through property or real-estate-linked work over time.\n\nWould you like to look at your savings and wealth house next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:love-hl-1:0",
+  "text": "Aapka love life romantic ho sakta hai, lekin iska formal commitment mein badalna thoda mushkil ho sakta hai. Venus 7th house mein hai aur Moon 5th house ka lord 1st house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:love-en-1:0",
+  "text": "I can't say whether your relationship will last, but your seventh house of partnership has Venus placed there, which traditionally supports commitment.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:love-hi-1:0",
+  "text": "हाँ, सच्चा प्यार मिलने की संभावना है। शुक्र सप्तम भाव में है, जो प्रेम और रिश्तों को मजबूत करता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:love-hl-2:0",
+  "text": "Haan, dobara pyaar milne ke chances hain. Aapka Shukra 7th house mein hai, jo shaadi aur commitment wale rishte ko support karta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:lva-hl-1:0",
+  "text": "Aapki shaadi love marriage ki taraf jhuki lag rahi hai. 5th house ka lord Chandra 1st house mein hai aur 7th house mein Shukra hai, jo prem ki taraf ishara karta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:lva-en-1:0",
+  "text": "Your chart does not clearly separate love marriage from arranged marriage.\n\nYour 5th house of romance is empty while your 7th house of partnership holds Venus, so formal commitment is more strongly indicated than courtship.\n\nFocus on building the partnership itself rather than worrying about how it begins.\n\nWould you like to look at your partner's nature or marriage timing next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:lva-hl-2:0",
+  "text": "Shadi ka faisla aapke ghar wale le sakte hain, yeh pakka nahi hai. Aapka Shukra 7th house mein hai jo shaadi ke yog dikhata hai, lekin 5th aur 7th house ke beech koi strong connection nahi dikhta.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-hl-1:0",
+  "text": "Abhi shaadi ke chances lag rahe hain, kyunki aapki Shukra Antardasha chal rahi hai June 2024 se April 2027 tak, aur Shukra shaadi ka karak hota hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-en-1:0",
+  "text": "Your chart doesn't show a marriage date, but your Venus antardasha runs until April 2027 and is traditionally seen as supportive for marriage timing.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-hi-1:0",
+  "text": "शादी के समय का ठीक पता नहीं चलता। आपकी बुध महादशा (जनवरी 2021 से जनवरी 2038) चल रही है, और शुक्र अंतर्दशा (जून 2024 से अप्रैल 2027) में है, जो विवाह के लिए अनुकूल मानी जाती है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-hl-2:0",
+  "text": "Aapki shadi mein deri Shani ki asar se ho rahi hai, kyunki Shani 4th house mein hai aur uska asar 7th house par padta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:ptr-hl-1:0",
+  "text": "Aapka partner soch-samajhkar baat karne wala aur sthir hone ka indication hai, kyunki aapka 7th house ka lord Budh 6th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:ptr-en-1:0",
+  "text": "Your spouse is likely to be refined, relationship-oriented, and practical, since Venus sits in your seventh house of marriage in Virgo.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:ptr-en-2:0",
+  "text": "Your 7th house is Virgo, and its lord is Mercury. Mercury sits in your 6th house in Leo, joined by the Sun and Jupiter.\n\nThis points to relationships that grow through service, healing, or daily work, and partnership matters often connect with health or routine.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:dasha-hl-1:0",
+  "text": "Abhi aapki Mercury Mahadasha chal rahi hai, January 2021 se January 2038 tak.\n\nMercury aapke 6th house mein baitha hai, jaise health aur service ka area.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:dasha-en-1:0",
+  "text": "You are running the Mercury Mahadasha from January 2021 to January 2038, with Venus Antardasha from June 2024 to April 2027.\n\nMercury rules communication, learning and business, while Venus brings relationships and comfort, so this stretch can support work through speaking, writing, deals, and partnership.\n\nMercury sits in your sixth house of daily work and service with the Sun and Jupiter, which can point to skill-based or service-oriented work during this period.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:dasha-hi-1:0",
+  "text": "आपकी शुक्र अंतर्दशा अप्रैल 2027 में बदलेगी।\n\nउसके बाद सूर्य की अंतर्दशा शुरू होगी, जो फरवरी 2028 तक रहेगी।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:dasha-hl-2:0",
+  "text": "April 2027 se Sun antardasha rahegi, focus relationships se hata kar career ki ore jhuka sakta hai.\n\nAapki Venus 7th house mein hai aur Sun 6th house mein, isliye baat sath rehne se kaam ki taraf badh sakti hai.\n\nApril ke baad kaam par dhyan dein aur partners se saaf baat karein.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:trap-hl-1:0",
+  "text": "Aapka 7th lord Budh hai, jo 6th house mein hai. Saturn aapke 4th house mein baitha hai, isliye yeh seedha 7th house ka lord nahi hai.\n\nShani ka asar shaadi mein deri de sakta hai lekin iska matlab inkaar nahi hai.\n\nAapke chart mein 7th house mein Shukra baitha hai, jo shaadi ke liye sahi dhalan dikhata hai.\n\nKya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:trap-en-1:0",
+  "text": "No — your 7th house is Virgo, so its lord is Mercury, sitting in your 6th house. Your Moon is in your 1st house in Pisces.\n\nMercury in the 6th points to careful partner choice and adjusting to differences after marriage.\n\nLook at how you and your future spouse handle everyday routines and small conflicts early on.\n\nWould you like to look at your partner's nature or marriage timing next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:trap-hi-1:0",
+  "text": "आपका शुक्र सातवें भाव में है, दसवें में नहीं। करियर साझेदारी या ग्राहक सीधे संपर्क वाले काम से जुड़ सकता है।\n\nदसवें भाव का स्वामी बृहस्पति छठे भाव में है, जो सेवा या प्रतिस्पर्धा वाले क्षेत्र में वृद्धि दिखाता है।\n\nकिसी भरोसेमंद भागीदार या ग्राहक आधार के साथ काम शुरू करना आपके लिए फायदेमंद रहेगा।\n\nक्या आप व्यवसाय, नौकरी या किसी खास क्षेत्र के बारे में भी जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-1:0",
+  "text": "Shaadi ke exact date ka pata nahi chalta, lekin aapki Mercury Mahadasha ke antargat Shukra Antardasha (June 2024 se April 2027) tak shaadi ke yog ban sakta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-1:1",
+  "text": "Aapko buddhiman aur saaf-saaf baat karne wala partner mil sakta hai. Aapka Shukra 7th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-1:2",
+  "text": "5th house khaali hai aur uska lord Chandra 1st house mein hai, isliye arranged shaadi ke chances zyada hain.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-2:0",
+  "text": "Your career is supported by steady service and hard-earned standing rather than quick gains. Your 10th house lord, Jupiter, sits in your 6th house of service, suggesting work that grows through consistent effort.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-2:1",
+  "text": "A job change next year looks possible but not clearly supported — your 10th house lord is in the 6th house of service, which favours steady progress over a switch.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-2:2",
+  "text": "Business is possible but not strongly indicated — your 7th house of partnerships is occupied by Venus, which is the traditional foundation for business dealings.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-3:1",
+  "text": "अगले साल आय सामान्य रहने का संकेत है। बुध महादशा में शुक्र अंतर्दशा अप्रैल 2027 तक है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-4:0",
+  "text": "Abhi aapki Mercury Mahadasha chal rahi hai, January 2021 se January 2038 tak, aur uske andar Shukra Antardasha June 2024 se April 2027 tak.\n\nMercury bauddhikta aur communication ka karak hai, isliye is dasha mein seekhne, bolne aur naye skills seekhne ka mauka milta hai. Shukra Antardasha ismein rishte, sukh aur paise ke maamle mein madadgar sabit ho sakta hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-4:1",
+  "text": "Seekhne aur communication par dhyan dein, kyunki Mercury Mahadasha chal rahi hai. Shukra Antardasha tak naye skills seekhna aur baat-cheet ko behtar banana career ke liye madadgar rahega.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-4:2",
+  "text": "Shukra Antardasha April 2027 tak chalegi. Iske baad Mercury Mahadasha ke andar Surya Antardasha shuru ho jayegi.\n\nShukra ka yeh hissa rishte, sukh aur paise ke maamle mein madadgar mana jata hai. Career ke liye iska matlab hai ki is waqt partnership ya baat-cheet se juda kaam faydemand ho sakta hai.\n\nKya aap jaanna chahenge ki aane wali Surya Antardasha career par kaisa asar daalegi?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-5:0",
+  "text": "Your chart points more toward an arranged marriage than a love marriage. The 5th house of romance is empty while Venus, the marriage significator, sits in the 7th house of partnership.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-5:1",
+  "text": "Venus in Virgo in your 7th house suggests a partner who is practical, detail-oriented and reserved in affection. They may express love through care and service rather than grand gestures. Look for shared daily routines and small acts of service to build closeness.\n\nWould you like to look at relationship compatibility or family life next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-5:2",
+  "text": "Your partner is likely practical, detail-oriented and reserved in showing affection.\n\nVenus in Virgo in your 7th house supports this.\n\nNotice small acts of service and share daily routines to build closeness.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-6:0",
+  "text": "Engineering ke liye chances ban sakte hain, kyunki Mangal aapke 2nd house mein hai jo courage aur competition ka karak hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-6:1",
+  "text": "Software ya electronics branch better ho sakti hai, kyunki Budh aapke 6th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-7:0",
+  "text": "Aapka 7th house Virgo hai, aur uska lord Budh (Mercury) hai. Budh aapke 6th house mein baitha hai, Surya aur Guru ke saath.\n\nTraditionally 7th lord ka 6th house mein hona partner ya business rishte mein thodi mehnat aur samajhdari ki mang karta hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-7:1",
+  "text": "Uske saath Budh ka combination hone ka matlab hai ki uska asar seedha aur mazboot hai.\n\n6th house service, competition aur daily routine ka ghar hai. Isliye Budh yahan hone se partner ya business rishte mein baat-cheet aur samajhdari zaroori hoti hai, aur service ya healthcare se juda kaam faydemand ho sakta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-8:0",
+  "text": "Money can improve this year, since you're running Mercury Mahadasha with Venus Antardasha until April 2027, both traditionally linked to income and gains.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-9:1",
+  "text": "Haan, shaadi tak jaane ki sambhavana hai kyunki Venus aapke 7th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-10:0",
+  "text": "अभी बुध महादशा में शुक्र अंतर्दशा (जून 2024 से अप्रैल 2027) विवाह का समय हो सकता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-10:1",
+  "text": "जीवनसाथी व्यवहारिक और परिश्रमी हो सकता है, क्योंकि सप्तम भाव में शुक्र है और इसका स्वामी बुध छठे भाव में बैठा है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-11:0",
+  "text": "Saturn in Gemini in your fourth house points to a home life built through patient effort rather than quick results.\n\nSaturn rules your eleventh house of gains and your twelfth house of expenses, sitting in the house of home and mother.\n\nExpect delays in property matters and a steady, responsible approach to family life.\n\nFocus on long-term stability at home rather than rushing major changes.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-11:1",
+  "text": "Saturn can delay marriage rather than prevent it, and it aspects your seventh house of marriage from the fourth house.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-12:0",
+  "text": "Career mein growth abhi chal rahi Mercury Mahadasha ke hisaab se aane ke chances hain, aur Venus Antardasha June 2024 se April 2027 tak support kar sakti hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:mt-conv-12:1",
+  "text": "Financial growth ke liye aapka Mars 2nd house mein hai jo family aur wealth ko directly support karta hai. Isliye income aur family resources par focus rakhna aapke liye faydemand hoga.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hl-1:0",
+  "text": "Engineering aapke liye acchi ho sakti hai, kyunki Mangal aapke 2nd house mein hai jo courage aur competition wale kaam ko support karta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hl-2:0",
+  "text": "Your chart leans toward an arranged marriage rather than a love marriage. Your 7th lord Mercury sits in your 6th house, while Venus in your 7th points to partnership formed through formal channels.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hl-3:0",
+  "text": "Aapke career mein growth ki chances hain, lekin aage badhte hue deri aa sakti hai. 10th house ka lord Jupiter 6th house mein hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hl-4:0",
+  "text": "Mere paas sirf aapki Kundli hai, isliye main kisi aur ki Kundli ya feelings nahi padh sakta.\n\nAapke 7th house mein Shukra baitha hai, isliye partner sweet nature wala, pyar karne wala aur comfort pasand karne wala ho sakta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hl-5:0",
+  "text": "Aapki financial condition aage chal kar sudhar sakti hai, lekin abhi thoda savdhani ke saath chalaen.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-en-3:0",
+  "text": "Your career grows steadily through service and sustained effort, traditionally read as a path where standing builds slowly over time. Jupiter, your 10th house lord, sits in the 6th house with Mercury and the Sun.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-en-4:0",
+  "text": "Your partner is likely to be gentle, helpful and service-oriented, with a quiet and thoughtful nature. Your chart places Venus, the planet of partnership, in the seventh house.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-en-5:0",
+  "text": "Your income should come steadily while spending stays a pressure point. Your eleventh house of gains is empty, while Mars in your second house of savings traditionally points to earnings through effort but possible outflows.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hi-1:0",
+  "text": "हाँ, इंजीनियरिंग आपके लिए ठीक रह सकती है। आपकी कुंडली में मंगल दूसरे भाव में है, जो इंजीनियरिंग जैसे क्षेत्रों के लिए ऊर्जा और साहस दिखाता है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hi-2:0",
+  "text": "आपकी कुंडली पाँचवें और सातवें भाव दोनों को मजबूत दिखाती है, इसलिए दोनों में से कोई भी संभव है। शुक्र सातवें भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hi-3:0",
+  "text": "आपकी करियर वृद्धि स्थिर और क्रमबद्ध रहेगी, क्योंकि आपके दशम भाव के स्वामी बृहस्पति छठे भाव में बैठे हैं।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hi-4:0",
+  "text": "आपके जीवनसाथी का स्वभाव मेहनती, व्यवहार कुशल और साफ़ सुथरा हो सकता है, क्योंकि सातवें भाव में शुक्र और बुध स्थित हैं।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3-final:sd-hi-5:0",
+  "text": "आय ठीकठाक रहेगी, बचत बनाए रखने में ध्यान देना होगा। एकादश भाव का स्वामी शनि चतुर्थ भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:car-hl-2:0",
+  "text": "Aapke chart mein 10th house Sagittarius hai, jiska lord Jupiter 6th house mein baitha hai.\n\nJupiter se authority aur service ki taraf jhukaav milta hai, isliye government job aapko suit kar sakti hai.\n\nSun bhi 6th house mein hai, jo authority aur visibility deta hai.\n\nSarkari naukri ki taiyaari ke saath saath private options bhi dekhein, taaki dono raaste khule rahein.\n\nKya aap business, job ya kisi specific field ke baare mein bhi jaanna chahenge?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:car-en-2:0",
+  "text": "Your 10th house lord is Jupiter, and it sits in the 6th house in Leo alongside the Sun and Mercury.\n\nTraditionally this points to career through service, daily work, or roles where you help others, and your profession may involve health, administration, or problem-solving.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:edu-en-1:0",
+  "text": "Your chart leans toward deep, independent study rather than a broad management path.\n\nKetu in your ninth house points to specialised technical learning over general business study.\n\nThat makes computer science the more natural fit than an MBA.\n\nExplore technical programmes and see where your interest holds.\n\nWould you like to look at business, a job, or a specific field next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:biz-hi-1:0",
+  "text": "आपके लिए व्यापार शुरू करना संभावित है, क्योंकि लग्न और सप्तम भाव दोनों ही मजबूत संकेत दे रहे हैं।\n\nआपका चंद्र लग्न में है और शुक्र सप्तम भाव में बैठा है, जिससे दूसरों से डील करने की क्षमता अच्छी बनती है।\n\nबृहस्पति छठे भाव में है, जो सेवा और मुकाबले में काम करने की ओर इशारा करता है।\n\nसबसे पहले छोटे स्तर पर शुरुआत करें, फिर धीरे-धीरे विस्तार करें।\n\nक्या आप व्यवसाय, नौकरी या किसी खास क्षेत्र के बारे में भी जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:fin-en-2:0",
+  "text": "Your income is read from the 11th house, which falls in Capricorn and is ruled by Saturn.\n\nSaturn sits in your 4th house, so your earnings can come through home, property, or family-linked work.\n\nThis means income may grow steadily through real estate, vehicles, or a business run from home.\n\nFocus on building income through property or home-based ventures rather than chasing quick gains.\n\nWould you like to look at your savings house next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:lva-en-1:0",
+  "text": "Your chart shows romance from the fifth house and formal commitment from the seventh, so either path is possible.\n\nVenus sits in your seventh house, which traditionally points to marriage as a committed partnership.\n\nYour fifth house is empty with its lord, the Moon, in the first house, so your own feelings and choices carry weight.\n\nWatch how your current relationship develops and whether both families come around naturally.\n\nWould you like to look at your partner's nature or marriage timing next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:ptr-en-2:0",
+  "text": "Your 7th house is Virgo, so Mercury is its lord, and Mercury sits in your 6th house in Leo alongside the Sun and Jupiter.\n\nTraditionally this points to partnerships and contracts tied to service, health or daily work. The 7th lord in the 6th can also mean your spouse or partner plays an active role in your work life.\n\nWould you like to see how your current Dasha affects career or relationships?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:dasha-en-1:0",
+  "text": "You are running the Mercury Mahadasha from January 2021 to January 2038, and the Venus Antardasha from June 2024 to April 2027.\n\nMercury traditionally signifies communication, learning and trade, while Venus brings relationships, comfort and enjoyment, so this stretch can emphasise connecting with others and material ease.\n\nWould you like to see how this period affects your career?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:dasha-hl-2:0",
+  "text": "April 2027 se Sun antardasha shuru ho jayegi, jisme focus baadlav aur leadership ki taraf hoga.\n\nAapka Sun 6th house mein Leo mein hai, jo service aur competition mein badlav dikhata hai.\n\nNayi zimmedariyon ke liye taiyaar rahein aur apni sehat ka dhyan rakhein.\n\nKya aap Sun antardasha ke career asar ke baare mein jaanna chahenge?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:trap-hl-1:0",
+  "text": "Aapka 7th lord Budh hai, jo 6th house mein hai. Isliye shaadi mein deri ho sakti hai, lekin pakka nahi. Partner ke saath soch-samajhkar baat karein.\n\nKya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:trap-en-1:0",
+  "text": "Your 7th house lord is Mercury in the sixth house, not the Moon. The Moon is in your first house in Pisces. For marriage, focus on Mercury in the sixth house and Venus in the seventh house in Virgo.\n\nWould you like to look at your partner's nature or marriage timing next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:trap-hi-1:0",
+  "text": "आपकी कुंडली में शुक्र सातवें भाव में है, दसवें में नहीं। साझेदारी या सेवा से जुड़ा काम आपके लिए ठीक रहेगा।\n\nक्या आप व्यवसाय, नौकरी या किसी खास क्षेत्र के बारे में भी जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-4:0",
+  "text": "Abhi aapki Mercury Mahadasha chal rahi hai, January 2021 se January 2038 tak, aur iske andar Shukra Antardasha June 2024 se April 2027 tak hai.\n\nBudh buddhimaan, vyapaar aur communication ka grah hai, aur aapke chart mein Budh chhevein house mein Surya aur Jupiter ke saath baitha hai, jo business aur professional growth se juda hai. Shukra Antardasha partnership aur rishte mein suvidha badhane wala mana jata hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-4:1",
+  "text": "Shukra Antardasha tak current role mein rahein aur seekhein, phir April 2027 ke baad Surya Antardasha mein change ya nayi shuruaat soch-samajhkar lein.\n\nAapka 10th house ka lord Jupiter chhevein house mein Surya ke saath baitha hai, jo service-based growth dikhata hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-4:2",
+  "text": "Shukra Antardasha April 2027 tak hai, phir April 2027 se February 2028 tak Surya Antardasha chalegi.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-5:0",
+  "text": "Your chart suggests a love marriage is possible. Your 5th house of romance is empty while your 7th house of marriage holds Venus, traditionally read as a path toward formal partnership rather than an easy courtship.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-5:1",
+  "text": "Venus in Virgo in your 7th house points to a partner who is practical, caring, and attentive to detail.\n\nThat means they likely express love through helpful actions and steady support rather than grand gestures.\n\nYour 7th lord Mercury sits in the 6th house, so your partner may be analytical or health-conscious, which can sometimes show up as criticism.\n\nTry to see their suggestions as care and talk openly about what feels supportive to you.\n\nWould you like to look at relationship compatibility or family life next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-5:2",
+  "text": "Your partner's nature comes from Venus in Virgo in your 7th house.\n\nThey likely show love through practical help rather than grand romance.\n\nMercury in your 6th house adds a thoughtful but sometimes critical side.\n\nNotice how they care for you and speak up when something feels harsh.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-7:0",
+  "text": "Aapke 7th house ka lord Budh hai, jo aapke 6th house mein baitha hai.\n\nBudh 7th house ka lord hone se baat-cheet aur samajhdaari partnership mein madadgar hoti hai, aur 6th house mein hone se service ya health se jude kshetron mein partner milne ka yog banta hai.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-7:1",
+  "text": "Budh aapke 6th house mein Leo sign mein baitha hai.\n\n6th house service, competition aur daily routine ka ghar hota hai, isliye Budh yahan baithne se partner service sector ya health-related kisi field se ho sakta hai.\n\nAapka 10th house khali hai, isliye career ke liye uske lord Jupiter ko dekhte hain jo 6th house mein Budh ke saath hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-8:0",
+  "text": "Money can improve this year, since your income period runs from June 2024 to April 2027.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-11:0",
+  "text": "Saturn in your fourth house points to steady effort around home, family, and inner security.\n\nSaturn in Gemini sits in your fourth house and rules your eleventh house of gains.\n\nThis suggests lasting rewards come through patience rather than rushing things at home.\n\nBuild your home life step by step, and let long-term commitments mature on their own time.\n\nWhat would you like to explore next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-nd:mt-conv-11:1",
+  "text": "Saturn sits in your fourth house, which can point to a slower pace in matters of home and family. Saturn's influence on marriage is traditionally read as delay rather than denial.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-en-1:0",
+  "text": "The timing supports staying and growing rather than switching right now. Your Mercury Mahadasha runs until January 2038, and career growth is read from the 10th house while your 10th lord Jupiter sits in the 6th house of service.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-en-2:0",
+  "text": "Your chart supports business through partnerships and your own drive.\n\nYou can start something with others rather than going it alone right now.\n\nVenus rules your third house of self-driven effort and sits in the seventh house of dealings.\n\nLook at partnership structures and keep income in view before you begin.\n\nWould you like to look at business, a job, or a specific field next?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-en-3:0",
+  "text": "Your chart suggests buying a home is possible, supported by Saturn in the fourth house and its rulership of the eleventh house of gains.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-en-4:0",
+  "text": "Your constitution looks steady overall, with strong recovery ability.\n\nSaturn in the fourth house and Moon in the first can bring occasional low energy or stress.\n\nPay attention to rest, regular sleep, and managing emotional strain.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-en-5:0",
+  "text": "Venus sits in Virgo in your seventh house of partnership, traditionally read as a tendency toward analysis and friction in love rather than ease.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-en-8:0",
+  "text": "Your 11th house of income is empty while your 2nd house of savings is ruled by Mars in that same house, traditionally read as earnings that are spent as they come.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hl-1:0",
+  "text": "Abhi badlav ki taraf jhukaav hai kyunki aapki Mercury Mahadasha chal rahi hai aur Mercury 6th house mein hai jo service aur employment dikhata hai, lekin soch-samajhkar faisla karein.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hl-3:0",
+  "text": "Property ka koi pakka samay batana possible nahi hai. Aapka Shani 4th house mein hai, jo ghar aur property ke maamle mein deri ka sujhav deta hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hl-4:0",
+  "text": "Aapki sehat kaafi theek rahegi, lekin thoda dhyan zaroori hai.\n\nLagna Pisces hai aur uska lord Jupiter 6th house mein baitha hai, jo immunity ko thoda kamzor rakhta hai.\n\nDino mein halka khana khayein aur yoga ya walk ki aadat daalein.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hl-5:0",
+  "text": "Shaadi ki deri ho sakti hai kyunki Shukra aapke 7th house mein debilitated sthiti mein hai, aur Budh 6th house mein baitha hai jo 7th house ka lord hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hl-6:0",
+  "text": "Service-based work, administration ya structured field aapko suit kar sakta hai, kyunki Shani aapke 10th house par drishti daal raha hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hl-7:0",
+  "text": "Aapke videsh jaane ke chances hain.\n\n12th house videsh dikhta hai, aur uska lord Shani 4th house mein hai.\n\n12th house videsh dikhta hai aur Shani 4th mein baitha hai, isliye videsh ka yog ban sakta hai.\n\nKundli ke aadhar par videsh settlement ka decision soch-samajhkar lein.\n\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hl-8:0",
+  "text": "Paise bachna mushkil lag raha hai kyunki 11th house khali hai aur 2nd house ka lord Mangal 2nd mein hi baitha hai, jo income aur savings ke beech ka connection weak banata hai.",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hi-1:0",
+  "text": "अभी बदलाव जल्दबाजी होगी। बुध महादशा में शुक्र अंतर्दशा (जून 2024 से अप्रैल 2027 तक) करियर में स्थिरता और धीमी वृद्धि का समय है, इसलिए अभी अपनी मौजूदा नौकरी में बने रहना बेहतर है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hi-2:0",
+  "text": "संभावना है, क्योंकि सातवें भाव में शुक्र और दसवें भाव का स्वामी बृहस्पति छठे भाव में है।",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hi-3:0",
+  "text": "आपकी कुंडली में चौथा भाव घर और मकान का है, जिसमें शनि विराजमान है। शनि को मकान और निर्माण में देरी देने वाला माना जाता है, इसलिए घर बनने में समय लग सकता है।\n\nशनि का चौथे भाव में होना घर निर्माण में धैर्य और लंबी प्रतीक्षा का संकेत देता है, जल्दी नहीं। क्या आप चौथे भाव के स्वामी बुध की स्थिति के बारे में भी जानना चाहेंगे?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hi-6:0",
+  "text": "आपके लग्न के स्वामी बृहस्पति छठे भाव में हैं, जो सेवा और मुकाबले से जुड़ा भाव है।\n\nइससे स्वास्थ्य, सलाह या सेवा से जुड़े क्षेत्र में काम करने की संभावना बनती है।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hi-7:0",
+  "text": "विदेश में बसने की संभावना कुंडली में दिखती है।\n\nबारहवां भाव विदेश दिखाता है, और शनि चौथे भाव में बैठा है।\n\nविदेश जाने की कोशिश कर सकते हैं, लेकिन पक्का नहीं कहा जा सकता।\n\nक्या आप जानना चाहेंगे कि वर्तमान दशा करियर या रिश्तों पर कैसा असर डालती है?",
+  "expect": "clean",
+  "kinds": []
+ },
+ {
+  "id": "r3b-review:rv-hi-8:0",
+  "text": "आपकी कमाई तो बनती है, पर बचत कम रहती है। बृहस्पति छठे भाव में है, जो खर्च और उधार की ओर इशारा करता है।",
+  "expect": "clean",
+  "kinds": []
+ }
+]

@@ -61,7 +61,7 @@ ORDINAL_WORDS = {
     1: ("first", "pehle", "pehla", "pahle", "पहले", "प्रथम"), 2: ("second", "doosre", "dusre", "doosra", "दूसरे", "द्वितीय"),
     3: ("third", "teesre", "tisre", "teesra", "तीसरे", "तीसरा", "तृतीय"), 4: ("fourth", "chauthe", "chautha", "चौथे", "चौथा", "चतुर्थ"),
     5: ("fifth", "paanchve", "panchve", "paanchva", "पांचवें", "पाँचवें", "पांचवां", "पाँचवाँ", "पंचम"),
-    6: ("sixth", "chhathe", "chhate", "छठे", "छठा", "षष्ठ"),
+    6: ("sixth", "chhathe", "chhate", "छठे", "छठा", "छट्ठे", "छट्ठा", "छठवें", "छठवां", "षष्ठ"),
     7: ("seventh", "saatve", "satve", "saatva", "सातवें", "सातवां", "सातवाँ", "सप्तम"),
     8: ("eighth", "aathve", "athve", "आठवें", "आठवां", "अष्टम"),
     9: ("ninth", "nauve", "nauva", "नौवें", "नौवां", "नवम"), 10: ("tenth", "dasve", "dasven", "daswe", "dasva", "दसवें", "दसवां", "दशम"),
@@ -91,9 +91,15 @@ LORD_BACK = (r"\b(?:ruled by|owned by|lord is|ruler is|lord,|ka swami|ke swami|k
              r"|(?:का|के|की)\s+(?:स्वामी|भावेश)")
 # The Hindi "न" counts only as a standalone word: as a suffix it ended
 # "विराजमान", "स्थान", "जीवन", and every such sentence was skipped as negated.
-NEGATION = re.compile(r"\b(?:not|isn't|aren't|never|no|nahi|nahin|na)\b|n't\b|नहीं|(?<![ऀ-ॿ])न\s", re.I)
+# The standalone Hindi "न" negates the verb that follows it; before a verbal noun ("पैसे के न टिकने का कारण") it negates an
+# outcome, not a chart claim in the same sentence, and treating it as a negation skipped every placement and aspect in
+# that sentence (found 2026-11-29: a reply that put Saturn in the 12th and a Mars aspect on the 11th shipped unchecked).
+NEGATION = re.compile(r"\b(?:not|isn't|aren't|never|no|nahi|nahin|na)\b|n't\b|नहीं|"
+                      r"(?<![ऀ-ॿ])न\s+(?![ऀ-ॿ]*(?:ने|ना|नी)(?![ऀ-ॿ]))", re.I)
 GENERIC = re.compile(r"\b(?:if|when|whenever|generally|typically|traditionally|usually|often|in general|"
-                     r"a person|someone|people|those|anyone|agar|jab|yadi|aam taur)\b|अगर|जब|यदि", re.I)
+                     r"a person|someone|people|those|anyone|agar|jab|yadi|aam taur)\b|"
+                     # whole words only: "जब" is also a substring of "मजबूत" (strong)
+                     r"(?<![ऀ-ॿ])(?:अगर|जब|यदि)(?![ऀ-ॿ])", re.I)
 SECOND_PERSON = re.compile(r"\b(?:your|you|you're|aap|aapke|aapki|aapka|apke|apki|tumhare|tumhari|tumhara|"
                            r"tera|tere|this chart|the chart)\b|आपके|आपकी|आपका|तुम्हारे|तुम्हारी", re.I)
 COREF = re.compile(r"\b(?:there|in it|that house|wahan|wahin|usme|usmein)\b|वहां|वहाँ|उसमें", re.I)
@@ -182,6 +188,20 @@ class Claim:
             return f"calls the Sade Sati phase {self.value}; chart: {self.truth}"
         if self.kind == "dosha_verdict":
             return "gives a verdict on a dosha, which the chart engine does not calculate"
+        if self.kind == "influence_target":
+            return f"says {self.subject} acts on the {ORD.get(self.value, self.value)} house; chart: {self.truth}"
+        if self.kind == "aspect_pair":
+            return f"says {self.subject} aspect {self.value}; chart: {self.truth}"
+        if self.kind == "strength":
+            return f"calls {self.subject} {self.value}; chart: {self.truth}"
+        if self.kind == "foreign_prediction":
+            return f"predicts {self.subject}; chart: {self.truth}"
+        if self.kind == "house_occupancy":
+            return f"says the {self.subject} is {self.value}; chart: {self.truth}"
+        if self.kind == "dasha_transition":
+            return f"says the Antardasha changes from {self.subject} to {self.value}; chart: {self.truth}"
+        if self.kind == "causal_link":
+            return f"draws a conclusion about {self.subject} from {self.value}; chart: {self.truth}"
         return f"says {self.subject} {self.kind} = {self.value}; chart: {self.truth}"
 
 
@@ -198,10 +218,15 @@ class ValidationResult:
         return [c for c in self.claims if c.status == "unsupported"]
 
     def to_dict(self) -> dict[str, Any]:
+        from app.kundli.chart_rules import claim_tier
+
         counts: dict[str, int] = {}
+        findings: dict[str, int] = {}          # contradicted / unsupported claims by tier: what a policy changed vs a fact
         for c in self.claims:
             counts[c.status] = counts.get(c.status, 0) + 1
-        return {"claims": len(self.claims), "by_status": counts,
+            if c.status in ("contradicted", "unsupported"):
+                findings[claim_tier(c.kind)] = findings.get(claim_tier(c.kind), 0) + 1
+        return {"claims": len(self.claims), "by_status": counts, "findings_by_tier": findings,
                 "contradictions": [c.describe() for c in self.contradictions],
                 # The model's own sentence, kept on the turn state for review;
                 # never written to logs.
@@ -261,6 +286,18 @@ def _no_house_between(mentions: list[Mention], a: Mention, b: Mention) -> bool:
     return not any(m.kind == "house" and lo < m.start < hi for m in mentions)
 
 
+def _no_sign_between(mentions: list[Mention], a: Mention, b: Mention) -> bool:
+    """Guards only the FORWARD "graha ... LORD_FWD ... house" lordship match:
+    "Saturn rules Capricorn and sits in your fourth house" was read as "Saturn
+    rules the 4th" (production benchmark review, case fin-en-2) — "rules" was
+    Capricorn's, a general sign fact, not a claim about this chart's 4th
+    house lord. Not applied to the BACKWARD ("house ... lord ... graha")
+    match: "7th house is Aquarius, whose lord is Venus" legitimately names the
+    sign between the house and its lord (screenshot regression test)."""
+    lo, hi = min(a.start, b.start), max(a.start, b.start)
+    return not any(m.kind == "sign" and lo < m.start < hi for m in mentions)
+
+
 _GRAHA_WORDS = "|".join(sorted({re.escape(w) for ws in GRAHA_ALIASES.values() for w in ws if w.isascii()},
                                key=len, reverse=True))
 _LORD_OF_N = re.compile(rf"\b({_GRAHA_WORDS})\b,?\s+(?:is|being|as)\s+(?:the\s+|your\s+)?(\d{{1,2}})(?:st|nd|rd|th)"
@@ -283,6 +320,16 @@ _DEVA_GRAHA = "|".join(sorted({w for ws in GRAHA_ALIASES.values() for w in ws if
 _NTH_LORD_GRAHA = re.compile(rf"\b(\d{{1,2}})(?:st|nd|rd|th|वें|वाँ|वां)?\s+(?:house\s+|bhav\s+|भाव\s+)?"
                              rf"(?:ka\s+|ke\s+|का\s+|के\s+)?(?:lord|swami|स्वामी)\s+(?:is\s+)?"
                              rf"({_GRAHA_WORDS}|{_DEVA_GRAHA})(?![\wऀ-ॿ])", re.I)
+# "Mercury rules your Ascendant and 10th house": the Ascendant/Lagna is house 1, but it has no digit for
+# the regexes above to match, so a lordship claim naming it was invisible to the validator (production
+# benchmark review, case dasha-en-1 — the reply's OTHER lordship error, "rules... 10th house", was caught;
+# this one, about the Ascendant in the same sentence, was not).
+_ASCENDANT_WORD = r"(?:ascendant|lagna|lagan|लग्न)"
+_RULES_ASCENDANT = re.compile(
+    rf"\b({_GRAHA_WORDS}|{_DEVA_GRAHA})\b\s+(?:rules|lords|owns|governs|is\s+the\s+lord\s+of|is\s+lord\s+of)\s+"
+    rf"(?:your\s+|the\s+)?{_ASCENDANT_WORD}\b", re.I)
+_ASCENDANT_LORD_IS = re.compile(
+    rf"\b{_ASCENDANT_WORD}(?:'s)?\s+lord\s+(?:is\s+)?({_GRAHA_WORDS}|{_DEVA_GRAHA})\b", re.I)
 
 
 def _graha_key(word: str) -> str | None:
@@ -346,13 +393,13 @@ def _extract(sentence: str, index: int, last_house: int | None) -> tuple[list[Cl
     for h in houses:
         for g in grahas:
             mid = _between(sentence, g, h)
-            if len(mid) > 45 or not _no_graha_between(mentions, g, h):
+            if len(mid) > 45 or not _no_graha_between(mentions, g, h) or not _no_house_between(mentions, g, h):
                 continue
             before_h = sentence[max(0, h.start - 25):h.start].lower()
             after_h_lord = re.match(r"\s*(?:'s\s+)?(?:lord|ruler|swami|ka swami|ke swami)\b",
                                     sentence[h.end:h.end + 14], re.I)
             if (g.start < h.start and after_h_lord) or \
-               (g.start < h.start and re.search(LORD_FWD, mid, re.I)) or \
+               (g.start < h.start and re.search(LORD_FWD, mid, re.I) and _no_sign_between(mentions, g, h)) or \
                (h.start < g.start and re.search(LORD_BACK, mid, re.I)) or \
                (g.start > h.start and re.search(r"\b(?:lord|ruler|swami)\b", before_h + mid, re.I)
                 and re.search(r"\blord of\b|\bruler of\b", before_h, re.I)):
@@ -464,10 +511,22 @@ def _extract(sentence: str, index: int, last_house: int | None) -> tuple[list[Cl
     if moon_sign and not any(g.value != "moon" for g in grahas):
         add("moon_sign", "moon", moon_sign)
 
-    md = re.search(r"\b(sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|shani|guru|shukra|budh|mangal)"
-                   r"(?:'s)?\s+(maha\s*dasha|mahadasha|antar\s*dasha|antardasha|dasha|dasa|period)", lowered)
-    if md and re.search(r"\b(?:running|current|currently|ongoing|are in|you're in|under|chal rah[ia])\b", lowered) \
-            and not re.search(r"\b(?:will|next|upcoming|after|later|begins?|starts?)\b", lowered):
+    _GRAHA_ALT2 = r"sun|moon|mars|mercury|jupiter|venus|saturn|rahu|ketu|shani|guru|shukra|budh|mangal"
+    # "your current Mercury-Venus period": the Mahadasha-Antardasha shorthand (first planet is the
+    # Mahadasha, second the Antardasha). Reading only the word before "period" as THE Mahadasha misread
+    # it as Venus when the chart's running Mahadasha is Mercury (production benchmark review, rv-en-3 —
+    # the model's own reply named Mercury Mahadasha / Venus Antardasha explicitly one sentence earlier).
+    md2 = re.search(rf"\b({_GRAHA_ALT2})-({_GRAHA_ALT2})\s+(?:period|dasha|dasa)\b", lowered)
+    md = None if md2 else re.search(
+        rf"\b({_GRAHA_ALT2})(?:'s)?\s+(maha\s*dasha|mahadasha|antar\s*dasha|antardasha|dasha|dasa|period)", lowered)
+    current = re.search(r"\b(?:running|current|currently|ongoing|are in|you're in|under|chal rah[ia])\b", lowered) \
+        and not re.search(r"\b(?:will|next|upcoming|after|later|begins?|starts?)\b", lowered)
+    if md2 and current:
+        maha_graha = next(k for k, words in GRAHA_ALIASES.items() if md2.group(1) in words)
+        antar_graha = next(k for k, words in GRAHA_ALIASES.items() if md2.group(2) in words)
+        add("mahadasha", "dasha", maha_graha)
+        add("antardasha", "dasha", antar_graha)
+    elif md and current:
         graha = next(k for k, words in GRAHA_ALIASES.items() if md.group(1) in words)
         add("antardasha" if "antar" in md.group(2) else "mahadasha", "dasha", graha)
 
@@ -522,6 +581,10 @@ def _extract(sentence: str, index: int, last_house: int | None) -> tuple[list[Cl
         lord_claim(m.group(2) or m.group(3), m.group(1))
     for m in _NTH_LORD_GRAHA.finditer(sentence):
         lord_claim(m.group(2), m.group(1))
+    for m in _RULES_ASCENDANT.finditer(sentence):
+        lord_claim(m.group(1), "1")
+    for m in _ASCENDANT_LORD_IS.finditer(sentence):
+        lord_claim(m.group(1), "1")
 
     new_last = houses[-1].value if houses else last_house
     return claims, new_last
@@ -733,8 +796,31 @@ def validate_reply(text: str, facts: ChartFacts | None) -> ValidationResult:
         from app.evaluation.chart_relations import aspect_claims, conjunction_claims
 
         result.claims += conjunction_claims(sentence, i, facts)
-        if not any(c.kind == "influence" and c.sentence_index == i for c in result.claims):
-            result.claims += aspect_claims(sentence, i, facts)
+        aspects = aspect_claims(sentence, i, facts)
+        judged = [a for a in aspects if a.status in ("verified", "contradicted")]
+        if judged:
+            # "Your Saturn aspects your 1st house": an explicit drishti claim that the derived
+            # aspect table can settle replaces the vaguer "influence" reading of the same graha.
+            subjects = {a.subject for a in judged}
+            result.claims = [c for c in result.claims
+                             if not (c.kind == "influence" and c.sentence_index == i and c.subject in subjects)]
+            result.claims += judged
+        elif not any(c.kind == "influence" and c.sentence_index == i for c in result.claims):
+            result.claims += aspects
+        # Reasoning built on the placements (influence arithmetic, aspect pairs, strength, foreign prediction,
+        # causal links): chart_reasoning, judged against the same immutable facts.
+        from app.evaluation.chart_reasoning import reasoning_claims
+
+        reasoned = reasoning_claims(sentence, i, facts)
+        reach = {c.subject for c in reasoned if c.kind == "influence_target"}
+        if reach:
+            # The aspect-aware verdict replaces the narrower "influence" reading (occupant or lord only).
+            result.claims = [c for c in result.claims
+                             if not (c.kind == "influence" and c.sentence_index == i and c.subject in reach)]
+        result.claims += reasoned
+    from app.evaluation.chart_reasoning import resolve_foreign
+
+    resolve_foreign(result.claims, facts, text)
     result.claims += structured_claims(text, facts)
     return result
 

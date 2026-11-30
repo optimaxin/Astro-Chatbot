@@ -10,8 +10,13 @@ reported by `/health` and used by the role audit tests.
     intent_classifier   Bolt        structured intent, scope and follow-up detection
     primary_response    Lightning   the user-facing astrology answer
     fallback_response   Bolt        independent second model when the primary fails
-    quality_checker     Ultra       independent advisory evaluator, shadow mode, 10% sample
-    humanizer           Lightning   language polish, shadow mode (records, never applies)
+    quality_checker     Ultra       independent evaluator of the ORIGINAL reply, before the humanizer (OFF unless opted in)
+    humanizer           Lightning   language polish, runs last on the validated reply, OFF unless opted in (shadow records, never applies)
+
+Each stage's model is its own variable (generic name first, legacy NVIDIA_* name second):
+INTENT_MODEL (+ INTENT_FALLBACK_MODEL), PRIMARY_MODEL, FALLBACK_MODEL, QUALITY_MODEL,
+HUMANIZATION_MODEL. Per-turn, per-stage usage is in metrics["stage_summary"]; running totals
+are served at /admin/stage-metrics (off unless ADMIN_METRICS_TOKEN is set).
 """
 
 from __future__ import annotations
@@ -75,16 +80,23 @@ def describe_five_roles() -> list[dict[str, Any]]:
             notes="same prompt and verified chart facts as the primary; its answer passes the same validation"),
         row("quality_checker", ROLE_QUALITY, quality, ("quality-checker", QUALITY_PROMPT_VERSION),
             model=settings.nvidia.quality_checker or None, fallback=None, temperature=QUALITY_TEMPERATURE,
-            max_tokens=QUALITY_MAX_TOKENS, mode=flags.quality_checker_mode, affects_reply=False,
+            max_tokens=QUALITY_MAX_TOKENS, mode=flags.quality_checker_mode,
+            affects_reply=flags.quality_checker_mode == "live",
             enabled=flags.quality_checker_mode != "off" and bool(settings.nvidia.quality_checker),
-            purposes=("quality_check",),
-            notes=("advisory shadow mode, sampled, after delivery; no fallback by design (independence); "
+            purposes=("quality_check", "qc_correction"),
+            notes=("OFF by default (QUALITY_CHECKER_MODE=shadow|live opts in); no fallback by design (independence); "
                    "NOT configured" if not settings.nvidia.quality_checker else
+                   "OFF (needs an explicit QUALITY_CHECKER_MODE=shadow|live); no fallback by design (independence)"
+                   if flags.quality_checker_mode == "off" else
+                   f"live gate before the humanizer: only a verified CONFIRMED_ERROR changes a reply (at most "
+                   f"{flags.quality_checker_max_corrections} correction(s), re-checked={flags.quality_checker_recheck}), "
+                   f"{flags.quality_checker_timeout_seconds:.0f}s timeout; unavailable = validated reply ships"
+                   if flags.quality_checker_mode == "live" else
                    f"advisory shadow mode, {flags.quality_checker_sample_rate:.0%} sample, background, after delivery; no fallback by design (independence)")),
         row("humanizer", ROLE_HUMANIZE, human, ("humanizer", HUMANIZER_PROMPT_VERSION), mode=flags.humanizer_mode,
             enabled=flags.humanizer_mode != "off" or flags.concise_rewrite_mode != "off",
             purposes=("humanize", "concise_rewrite"),
-            affects_reply=flags.humanizer_mode == "on" or flags.concise_rewrite_mode == "on",
+            affects_reply=flags.humanizer_mode in ("live", "on") or flags.concise_rewrite_mode == "on",
             notes=("humanize: only replies that still have language issues; concise_rewrite "
                    f"(CONCISE_REWRITE_MODE={flags.concise_rewrite_mode}): only over-long bubbles; a rewrite "
                    "that changes a fact is discarded")),

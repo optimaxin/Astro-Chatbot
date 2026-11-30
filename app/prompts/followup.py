@@ -105,6 +105,11 @@ def decide(question: str, intent: str | None, language: str, previous_assistant:
         return FollowUpDecision(False, "previous turn already asked a question")
     if _SIMPLE_FACT.search(q) or len(q.split()) <= 3:
         return FollowUpDecision(False, "simple factual question")
+    from app.prompts.answer_depth import SIMPLE, classify_depth
+
+    if classify_depth(q, intent) == SIMPLE:
+        # A short direct question is answered in one 15–35 word message: a follow-up would be a second message.
+        return FollowUpDecision(False, "short direct question answered in one message")
     if _LIFE_FACT.search(q) or _BEYOND_CHART.search(q):
         return FollowUpDecision(False, "question a chart cannot answer literally")
     suggestion = _SUGGESTIONS.get(intent or "", {}).get(language, "")

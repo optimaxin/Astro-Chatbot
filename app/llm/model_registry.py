@@ -80,6 +80,19 @@ _KNOWN: dict[str, ModelSpec] = {
         strips_think_tags=True,
         notes="Live: ~1-2s with thinking off. Text only.",
     ),
+    # Five-stage candidate probe 2026-11-29 (logs/five-stage-2026-11-29/model_probe.json): reasons by default
+    # (empty replies at max_tokens=700 in the primary benchmark); the chat-template switch turns it off.
+    # poolside's model hosted on NVIDIA: probe 2026-11-29 showed JSON mode and stream usage work, no hidden
+    # reasoning (reasons_by_default false), ~0.8 s for one sentence; intent benchmark 100% valid JSON.
+    "poolside/laguna-xs-2.1": ModelSpec(
+        model="poolside/laguna-xs-2.1", json_mode=True, stream_usage=True,
+        notes="Live 2026-11-29: 84/84 valid intent JSON, p50 0.83 s, p95 3.0 s; not developed by NVIDIA (card says so).",
+    ),
+    "minimaxai/minimax-m3.1-flash": ModelSpec(
+        model="minimaxai/minimax-m3.1-flash", json_mode=True, stream_usage=True,
+        extra_body={"chat_template_kwargs": {"enable_thinking": False}}, strips_think_tags=True,
+        notes="Live 2026-11-29: ~2.3-2.5s for one sentence; thinking off accepted.",
+    ),
 }
 
 _learned: dict[str, dict[str, Any]] = {}

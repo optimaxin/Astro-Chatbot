@@ -30,6 +30,7 @@ from typing import Any, Iterator
 from app.config.settings import settings
 from app.llm import reliability
 from app.llm.model_registry import get_spec, spec_for_call
+from app.llm.rate_limits import limiter, plan_retry
 from app.llm.reliability import ErrorInfo, GatewayError, breaker, classify_error
 from app.llm.usage_tracker import (
     LLMUsage,
@@ -126,6 +127,7 @@ class LLMStream:
                                 or time.monotonic() >= deadline):
                 break
             attempt = 0
+            rate_limit_retries = 0
             key = (self.llm.provider_for("same"), model)
             cfg = settings.reliability
             while True:
@@ -133,11 +135,13 @@ class LLMStream:
                 try:
                     if not breaker.allow(key, cfg.circuit_cooldown_seconds):
                         raise GatewayError(reliability.CIRCUIT_OPEN, f"circuit open for {key}")
+                    limiter.admit(key, cfg)     # cooldown / throttle: raises (nothing sent) like an open circuit
                     for delta in self._one_attempt(model, is_fallback, attempt,
                                                    last_info.label() if last_info else None):
                         emitted = True
                         yield delta
                     breaker.record_success(key)
+                    limiter.record_success(key)
                     return
                 except GeneratorExit:
                     raise
@@ -148,6 +152,9 @@ class LLMStream:
                     if (not emitted and last_info.code == reliability.BAD_REQUEST
                             and learn_from_bad_request(model, last_info, self._last_kwargs)):
                         continue  # retry without the rejected parameter
+                    limited = last_info.code == reliability.RATE_LIMITED
+                    if limited:
+                        limiter.note_rate_limited(key)
                     if last_info.trips_circuit:
                         breaker.record_failure(key, cfg.circuit_failure_threshold)
                     else:
@@ -156,15 +163,15 @@ class LLMStream:
                         raise LLMCallFailed(
                             f"stream from {model} failed after output began: {exc}", last_info
                         ) from exc
-                    if not last_info.retryable or attempt >= cfg.max_retries:
+                    delay = plan_retry(last_info, attempt=attempt, rate_limit_retries=rate_limit_retries, cfg=cfg)
+                    if delay is None or time.monotonic() + delay >= deadline:
+                        if limited:    # a final 429: stop sending to this model for a while
+                            limiter.start_cooldown(key, cfg, last_info.retry_after)
                         break
-                    delay = reliability.backoff_delay(
-                        attempt + 1, base=cfg.backoff_base_seconds,
-                        cap=cfg.backoff_max_seconds, retry_after=last_info.retry_after)
-                    if time.monotonic() + delay >= deadline:
-                        break
+                    limiter.note_retry(key)
                     reliability.sleep(delay)
                     attempt += 1
+                    rate_limit_retries += limited
         raise LLMCallFailed(
             f"all models failed to stream for role {self.llm.config.role!r}: {last_error}",
             last_info,
@@ -186,6 +193,13 @@ class LLMStream:
             temperature=self.temperature, max_tokens=self.max_tokens + extra_tokens,
             response_format=None, tools=None, tool_choice=None, streaming=True,
         )
+        self._last_kwargs = kwargs
+        blocked = llm_factory.personal_data_block(provider)
+        if blocked:                      # before any upstream call (app/safety/data_policy.py)
+            raise llm_factory.LLMNotConfigured(blocked)
+        from app.safety.minimize import scrub_messages
+
+        kwargs = {**kwargs, "messages": scrub_messages(kwargs["messages"])}     # last line of defence (minimize.py)
         self._last_kwargs = kwargs
         client = _openai_client()
         watch = Stopwatch()

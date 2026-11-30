@@ -170,11 +170,12 @@ def test_shadow_mode_records_but_never_changes_the_reply(monkeypatch, kundli, tm
     assert line["status"] == "shadow_would_apply" and "text" not in json.dumps(line).lower().replace("context", "")
 
 
-def test_the_graph_runs_the_rewrite_between_validation_and_the_humanizer() -> None:
+def test_the_graph_runs_the_rewrite_between_validation_and_the_quality_checker() -> None:
     from app.graph.chatbot_graph import build_graph
 
     edges = {(e[0], e[1]) for e in build_graph().get_graph().edges}
-    assert ("validate_reply", "concise_rewrite") in edges and ("concise_rewrite", "humanize") in edges
+    # The checker sees the text the Humanizer will receive, so the concise pass comes first.
+    assert ("validate_reply", "concise_rewrite") in edges and ("concise_rewrite", "quality_check") in edges
 
 
 # ── invented names ────────────────────────────────────────────────────

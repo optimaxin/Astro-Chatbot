@@ -164,6 +164,9 @@ def retrieve(
     if not pinecone_client.configured:
         return RetrievalResult.unavailable("PINECONE_API_KEY is not set")
 
+    from app.safety.minimize import redact_for_model
+
+    query = redact_for_model(query)         # the question goes to Pinecone's hosted embedding API (a third party)
     top_k = top_k or settings.pinecone.top_k
     domains = INTENT_DOMAINS.get(intent, FOUNDATION_DOMAINS)
     if extra_domains:

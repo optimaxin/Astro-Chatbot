@@ -47,11 +47,21 @@ def quality(rows: list[dict]) -> dict:
     lat = sorted(r["latency_ms"] for r in rows if r.get("latency_ms"))
     return {
         "checked": len(rows), "verdicts": dict(status), "unavailable_rate": pct(status["UNAVAILABLE"], len(rows)),
-        "flag_rate_of_judged": pct(status["REPAIR"] + status["REJECT"], len(judged)),
+        # v3 contract (the checker runs before the Humanizer): CONFIRMED_ERROR is the only mandatory failure;
+        # the legacy CORRECTION / FAIL / REPAIR / REJECT statuses are still counted for older log lines.
+        "flag_rate_of_judged": pct(sum(status[k] for k in ("CONFIRMED_ERROR", "UNSUPPORTED_CLAIM", "POSSIBLE_ISSUE", "REPAIR",
+                                                          "REJECT", "CORRECTION", "FAIL")), len(judged)),
+        "confirmed_error_rate_of_judged": pct(status["CONFIRMED_ERROR"] + status["FAIL"] + status["CORRECTION"], len(judged)),
+        "issue_severities": dict(collections.Counter(i.get("severity") for r in judged for i in r.get("issues") or []
+                                                     if isinstance(i, dict))),
+        "issues_downgraded_on_verification": sum(1 for r in judged for i in r.get("issues") or []
+                                                  if isinstance(i, dict) and i.get("downgraded")),
         "agreement_with_deterministic": dict(agree),
         "checker_only_rate": pct(agree["checker_only"], len(judged)),
         "both_flagged_rate": pct(agree["both_flagged"], len(judged)),
         "mean_quality_score": round(st.mean([r["scores"]["quality_score"] for r in judged if r.get("scores")] or [0]), 2),
+        "mean_overall_score_v2": round(st.mean([r["overall_score"] for r in judged if r.get("overall_score") is not None] or [0]), 1),
+        "live_actions": dict(collections.Counter(r.get("final_action") for r in rows if r.get("mode") == "live")),
         "unavailable_reasons": dict(collections.Counter(r.get("reason") for r in rows if r["status"] == "UNAVAILABLE")),
         "p50_ms": lat[len(lat) // 2] if lat else None, "p95_ms": lat[int(len(lat) * .95) - 1] if lat else None,
     }

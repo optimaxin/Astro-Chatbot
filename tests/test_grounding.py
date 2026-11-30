@@ -96,7 +96,7 @@ def _chat_with_display(monkeypatch, kundli, retrieval, display):
     use_nvidia(monkeypatch, [reply("Your 10th house governs profession [K1].\n\nKeep going.")])
     testclient = pytest.importorskip("fastapi.testclient")
     body = testclient.TestClient(server.app).post(
-        "/chat", json={"user_id": "u1", "session_id": "s1", "question": "How is my career?",
+        "/chat", json={"user_id": "u1", "session_id": "s1", "question": "Tell me about my career.",
                        "chat_bubbles": True}).json()
     saved = [json.loads(m)["content"] for m in store.lists["chat:s1:messages"]]
     return body, saved

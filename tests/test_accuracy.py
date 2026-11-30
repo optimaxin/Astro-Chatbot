@@ -16,7 +16,7 @@ import pytest
 
 from app.evaluation.chart_claims import strip_sentences, validate_reply
 from app.evaluation.evaluator import check_kundli_contradictions
-from app.kundli.chart_facts import build_chart_facts, render_prompt_block
+from app.kundli.chart_facts import ORD, build_chart_facts, render_prompt_block
 from app.kundli.kundli_service import KundliContext
 
 # The exact reply produced live by Nemotron Lightning on 2026-11-12. It copied
@@ -153,11 +153,25 @@ def test_conflicting_conversation_context_does_not_override_the_chart(facts) -> 
     "Aapki Kundli mein Manglik dosha nahi hai.",
     "Your chart has no Manglik dosha.",
     "आप मांगलिक नहीं हैं।",
-    "शनि की सप्तम पर दृष्टि विलंब का संकेत देती है, लेकिन विवाह की संभावना से इंकार नहीं करती।",
+    "Rahu aapke 7th house ko dekhta hai.",            # node aspects are not computed
 ])
 def test_unsupported_claims_are_flagged_but_not_called_false(text, facts) -> None:
     result = validate_reply(text, facts)
     assert not result.contradictions and result.unsupported
+
+
+# ── aspects (Parashari graha drishti, derived from the whole-sign house table) ──
+def test_aspect_claims_are_checked_against_the_derived_aspects(facts) -> None:
+    saturn = facts.aspects["saturn"]
+    wrong = next(h for h in range(1, 13) if h not in saturn)
+    # Live E2E 2026-11-18 sentence (Sanskrit ordinal, negation in another clause): now verifiable.
+    devanagari = validate_reply("शनि की सप्तम पर दृष्टि विलंब का संकेत देती है, लेकिन विवाह की संभावना से इंकार नहीं करती।",
+                                facts)
+    assert bool(devanagari.contradictions) == (7 not in saturn)
+    assert not validate_reply(f"Your Saturn aspects your {ORD[saturn[0]]} house.", facts).contradictions
+    assert validate_reply(f"Your Saturn aspects your {ORD[wrong]} house.", facts).contradictions
+    # The rule itself ("from itself") is not a statement about this chart.
+    assert not validate_reply("Saturn aspects the 3rd, 7th and 10th from itself.", facts).claims
 
 
 @pytest.mark.parametrize("text", [
@@ -180,9 +194,11 @@ def test_saturn_transit_true_or_generic_passes(text, facts) -> None:
     assert _bad(text, facts) == []
 
 
-def test_hindi_digit_ordinal_aspect_is_unsupported(facts) -> None:
+def test_hindi_digit_ordinal_aspect_is_checked(facts) -> None:
+    # The digit + Hindi ordinal is parsed; the claim is now judged against the derived aspects.
     result = validate_reply("पारंपरिक रूप से, शनि की 7वें भाव पर दृष्टि विवाह में विलंब का संकेत देती है।", facts)
-    assert result.unsupported and not result.contradictions
+    assert [c.status for c in result.claims if c.kind == "aspect"] == [
+        "verified" if 7 in facts.aspects["saturn"] else "contradicted"]
 
 
 @pytest.mark.parametrize("text", [

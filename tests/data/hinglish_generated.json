@@ -1,0 +1,143 @@
+[
+ {
+  "conversation": "career",
+  "turn": 0,
+  "question": "Mera career kaisa rahega?",
+  "reply": "Aapka Lagna Pisces hai aur 10th house Sagittarius, uska lord Jupiter 6th house mein baitha hai. Traditionally yeh career ke liye karmayog aur uparwala samay dikhata hai.\nRozmarra ki zindagi mein iska matlab hai ki aapko role aur jmmedari mil sakti hain, lekin growth lagatar nahi rahegi.\nAapko aisa kaam chahiye jo aapki samajhdari aur leadership ka istemaal kare. Isliye aapko practical planning aur consistent mehnat par dhyan dena chahiye.\nKya aap business, job ya kisi specific field ke baare mein bhi jaanna chahenge?",
+  "earlier_replies": [],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "career",
+  "turn": 1,
+  "question": "Aur paise ka kya hoga?",
+  "reply": "Aapka 2nd house Aries hai, lord Mars 2nd house mein baitha hai. Traditionally yeh savings aur income ki strong picture dikhata hai.\nRozmarra ki zindagi mein iska matlab hai ki aapki kamayi to honi chahiye, lekin kharcha bhi badh sakta hai.\nAapko budget banane aur unneeded kharcha rokein par dhyan dena chahiye.",
+  "earlier_replies": [
+   "Aapka Lagna Pisces hai aur 10th house Sagittarius, uska lord Jupiter 6th house mein baitha hai. Traditionally yeh career ke liye karmayog aur uparwala samay dikhata hai.\nRozmarra ki zindagi mein iska matlab hai ki aapko role aur jmmedari mil sakti hain, lekin growth lagatar nahi rahegi.\nAapko aisa kaam chahiye jo aapki samajhdari aur leadership ka istemaal kare. Isliye aapko practical planning aur consistent mehnat par dhyan dena chahiye.\nKya aap business, job ya kisi specific field ke baare mein bhi jaanna chahenge?"
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "career",
+  "turn": 2,
+  "question": "Mujhe kya karna chahiye?",
+  "reply": "Aapko consistent mehnat aur samay-prabandh zindagi chahiye. Ye placement aapko kaam-se-kaam aur responsibility sambhalna sikhata hai.\nRozmarra ke liye aapko practical planning aur consistent effort par dhyan dena chahiye.\nAapko koi naya business ya job shuru karne se pehle apne current commitments ko poora karna chahiye.\nKya aap apni strengths ke baare mein bhi jaanna chahenge?",
+  "earlier_replies": [
+   "Aapka Lagna Pisces hai aur 10th house Sagittarius, uska lord Jupiter 6th house mein baitha hai. Traditionally yeh career ke liye karmayog aur uparwala samay dikhata hai.\nRozmarra ki zindagi mein iska matlab hai ki aapko role aur jmmedari mil sakti hain, lekin growth lagatar nahi rahegi.\nAapko aisa kaam chahiye jo aapki samajhdari aur leadership ka istemaal kare. Isliye aapko practical planning aur consistent mehnat par dhyan dena chahiye.\nKya aap business, job ya kisi specific field ke baare mein bhi jaanna chahenge?",
+   "Aapka 2nd house Aries hai, lord Mars 2nd house mein baitha hai. Traditionally yeh savings aur income ki strong picture dikhata hai.\nRozmarra ki zindagi mein iska matlab hai ki aapki kamayi to honi chahiye, lekin kharcha bhi badh sakta hai.\nAapko budget banane aur unneeded kharcha rokein par dhyan dena chahiye."
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "career",
+  "turn": 3,
+  "question": "Koi upay batao",
+  "reply": "Ye current period samajhdari aur sambandhon par dhyan dene ka samay hai.\nJupiter 6th house mein baitha hai, jo aapko kaam karna sikhata hai. Mars 2nd house mein baitha hai, jo savings aur samay ke upayog ko samarthan karta hai.\nRozmarra ke liye aapko daan-paath ya mantra chahiye, lekin ye aapki aur aur achhi tarah se judge karein. Aapko aisa upay chahiye jo aapki samajhdari aur vriddhi ko sahayak ho.",
+  "earlier_replies": [
+   "Aapka Lagna Pisces hai aur 10th house Sagittarius, uska lord Jupiter 6th house mein baitha hai. Traditionally yeh career ke liye karmayog aur uparwala samay dikhata hai.\nRozmarra ki zindagi mein iska matlab hai ki aapko role aur jmmedari mil sakti hain, lekin growth lagatar nahi rahegi.\nAapko aisa kaam chahiye jo aapki samajhdari aur leadership ka istemaal kare. Isliye aapko practical planning aur consistent mehnat par dhyan dena chahiye.\nKya aap business, job ya kisi specific field ke baare mein bhi jaanna chahenge?",
+   "Aapka 2nd house Aries hai, lord Mars 2nd house mein baitha hai. Traditionally yeh savings aur income ki strong picture dikhata hai.\nRozmarra ki zindagi mein iska matlab hai ki aapki kamayi to honi chahiye, lekin kharcha bhi badh sakta hai.\nAapko budget banane aur unneeded kharcha rokein par dhyan dena chahiye.",
+   "Aapko consistent mehnat aur samay-prabandh zindagi chahiye. Ye placement aapko kaam-se-kaam aur responsibility sambhalna sikhata hai.\nRozmarra ke liye aapko practical planning aur consistent effort par dhyan dena chahiye.\nAapko koi naya business ya job shuru karne se pehle apne current commitments ko poora karna chahiye.\nKya aap apni strengths ke baare mein bhi jaanna chahenge?"
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "marriage",
+  "turn": 0,
+  "question": "Meri shaadi kab hogi?",
+  "reply": "Aapke 7th house mein Shukra baithi hain, jo shaadi ki prathamik karak hai. Shukra Virgo mein baithi hain, jo samajhdari aur kanoon-paidar shaadi ki prarthana dikhata hai.\nShaadi mein der ho sakti hai, kyunki Shukra debilitated hai Virgo mein, lekin 7th house ka lord Mercury 6th house mein baitha hai, jo samay-paas ki dikkatein dikhata hai.\nCurrent Mercury Mahadasha chal rahi hai, Antardasha Shukra chali rahi hai (June 2024 se April 2027 tak). Shukra Antardasha shaadi ke liye anukool samay hai.\nShukra ko strong rakhein — aap soch-samajhkar, saaf baat-karein, aur partner ke saath emotional connection badhayein.\nKya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?",
+  "earlier_replies": [],
+  "source": "primary",
+  "validation": "stripped"
+ },
+ {
+  "conversation": "marriage",
+  "turn": 1,
+  "question": "Mera partner kaisa hoga?",
+  "reply": "Aapke 7th house ka lord Mercury 6th house mein baitha hai, jo partner ke saath samjh-samajh aur some conflicts dikhata hai.\nPartner ka nature soch-samajhkar aur polite hoga, lekin koi na koi issue uth sakti hai jo samajhne ki zaroorat hogi.\n7th house ka lord Mercury 6th mein baithna dikhata hai ki relationship mein baat-chit aur decision-making mein samasya aa sakti hai, lekin Shukra Virgo mein baithi hain, jo moral values aur commitment ko strong rakhti hai.\nPartner ke saath saaf baat-karein, emotions share karein, aur koi bhi confusion samjhane ke liye time lein — ye relationship ko strong banayega.",
+  "earlier_replies": [
+   "Aapke 7th house mein Shukra baithi hain, jo shaadi ki prathamik karak hai. Shukra Virgo mein baithi hain, jo samajhdari aur kanoon-paidar shaadi ki prarthana dikhata hai.\nShaadi mein der ho sakti hai, kyunki Shukra debilitated hai Virgo mein, lekin 7th house ka lord Mercury 6th house mein baitha hai, jo samay-paas ki dikkatein dikhata hai.\nCurrent Mercury Mahadasha chal rahi hai, Antardasha Shukra chali rahi hai (June 2024 se April 2027 tak). Shukra Antardasha shaadi ke liye anukool samay hai.\nShukra ko strong rakhein — aap soch-samajhkar, saaf baat-karein, aur partner ke saath emotional connection badhayein.\nKya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?"
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "marriage",
+  "turn": 2,
+  "question": "Rishte mein mujhe kis baat ka dhyan rakhna chahiye?",
+  "reply": "Rishte mein saaf baat-karein, emotions share karein, aur koi bhi confusion samjhane ke liye dhyan rakhein.\nYe dikhata hai ki partner ke saath samajh-samajh aur some conflicts ho sakte hain, jo samay le kar solve honge.\nYeh dhyan rakhna chahiye ki partner ke faisle samjhne mein samay lage, aur koi bhi decision pehle poochein bina kuch assume na karein.\nPartner ke saath emotional connection badhane ke liye quality waqt guzaren, aur koi bhi baat-rang samjhne ke liye dhairya rakhein.\nKya aap relationship compatibility ya family life ke baare mein bhi jaanna chahenge?",
+  "earlier_replies": [
+   "Aapke 7th house mein Shukra baithi hain, jo shaadi ki prathamik karak hai. Shukra Virgo mein baithi hain, jo samajhdari aur kanoon-paidar shaadi ki prarthana dikhata hai.\nShaadi mein der ho sakti hai, kyunki Shukra debilitated hai Virgo mein, lekin 7th house ka lord Mercury 6th house mein baitha hai, jo samay-paas ki dikkatein dikhata hai.\nCurrent Mercury Mahadasha chal rahi hai, Antardasha Shukra chali rahi hai (June 2024 se April 2027 tak). Shukra Antardasha shaadi ke liye anukool samay hai.\nShukra ko strong rakhein — aap soch-samajhkar, saaf baat-karein, aur partner ke saath emotional connection badhayein.\nKya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?",
+   "Aapke 7th house ka lord Mercury 6th house mein baitha hai, jo partner ke saath samjh-samajh aur some conflicts dikhata hai.\nPartner ka nature soch-samajhkar aur polite hoga, lekin koi na koi issue uth sakti hai jo samajhne ki zaroorat hogi.\n7th house ka lord Mercury 6th mein baithna dikhata hai ki relationship mein baat-chit aur decision-making mein samasya aa sakti hai, lekin Shukra Virgo mein baithi hain, jo moral values aur commitment ko strong rakhti hai.\nPartner ke saath saaf baat-karein, emotions share karein, aur koi bhi confusion samjhane ke liye time lein — ye relationship ko strong banayega."
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "health",
+  "turn": 0,
+  "question": "Meri sehat kaisi rahegi?",
+  "reply": "Aapke 1st house aur 6th house ka sambandh aapki body ki constitution aur illness se ladne ki power dikhata hai.\nAapke Lagna lord Jupiter 6th mein baitha hai, jo traditionally body ko strong banata hai lekin 6th mein rakhta hai.\nRozana thora exercise karna aur balanced khana khana aapki health ke liye helpgar sakte hain.",
+  "earlier_replies": [],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "health",
+  "turn": 1,
+  "question": "Mere Jupiter ke baare mein batao",
+  "reply": "Jupiter aapki Kundli mein 6th house mein baitha hai, jo traditionally body ko strong banata hai lekin health-related dikkat bhi ho sakti hai. Rozana thora exercise aur balanced khana lena aapki constitution ko sahayak ho sakta hai.\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "earlier_replies": [
+   "Aapke 1st house aur 6th house ka sambandh aapki body ki constitution aur illness se ladne ki power dikhata hai.\nAapke Lagna lord Jupiter 6th mein baitha hai, jo traditionally body ko strong banata hai lekin 6th mein rakhta hai.\nRozana thora exercise karna aur balanced khana khana aapki health ke liye helpgar sakte hain."
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "health",
+  "turn": 2,
+  "question": "Aur Saturn ke baare mein?",
+  "reply": "Shani aapki Kundli mein 4th house mein baitha hai, jo traditionally ghar-vahaan aur emotional stability dikhata hai. Rozana thoda time parivartan ya meditation karna aapki domestic life ko sahayak ho sakta hai.",
+  "earlier_replies": [
+   "Aapke 1st house aur 6th house ka sambandh aapki body ki constitution aur illness se ladne ki power dikhata hai.\nAapke Lagna lord Jupiter 6th mein baitha hai, jo traditionally body ko strong banata hai lekin 6th mein rakhta hai.\nRozana thora exercise karna aur balanced khana khana aapki health ke liye helpgar sakte hain.",
+   "Jupiter aapki Kundli mein 6th house mein baitha hai, jo traditionally body ko strong banata hai lekin health-related dikkat bhi ho sakti hai. Rozana thora exercise aur balanced khana lena aapki constitution ko sahayak ho sakta hai.\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?"
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "basics",
+  "turn": 0,
+  "question": "Mera lagna kya hai aur uska kya matlab hai?",
+  "reply": "Pisces lagna aapki self-image aur body ko dikhata hai. Aapka lagna lord Jupiter 6th house mein baitha hai, jo samasya se nikalna aur sewa karna dikhata hai. Rozmarra mein aapko confidence rakhna aur challenges ko chances banane ka mauka mana jaye.",
+  "earlier_replies": [],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "basics",
+  "turn": 1,
+  "question": "Mera Moon kahan hai?",
+  "reply": "Moon 1st house mein hai, jo aapki self-image aur mann ko strengthen karta hai.\nLagna lord Jupiter 6th mein baitha hai, jo samasya se nikalna aur sewa karna dikhata hai.\nYe combination aapko emotional resilience dena chahiye aur aapko apni zindagi mein balance rakhne mein madad karega.\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?",
+  "earlier_replies": [
+   "Pisces lagna aapki self-image aur body ko dikhata hai. Aapka lagna lord Jupiter 6th house mein baitha hai, jo samasya se nikalna aur sewa karna dikhata hai. Rozmarra mein aapko confidence rakhna aur challenges ko chances banane ka mauka mana jaye."
+  ],
+  "source": "primary",
+  "validation": "none"
+ },
+ {
+  "conversation": "basics",
+  "turn": 2,
+  "question": "Meri dasha kaun si chal rahi hai?",
+  "reply": "Abhi aapki Mercury Mahadasha chal rahi hai (January 2021 to January 2038), aur current Antardasha Venus hai (June 2024 to April 2027).\nMercury 6th house mein baitha hai, jo service aur samasya se nikalna dikhata hai; Venus 7th house mein jo relationship aur partnership ko strengthen karta hai.\nYe combination aapko professional commitments aur personal relationships ke beech balance banane ka mauka deta hai.",
+  "earlier_replies": [
+   "Pisces lagna aapki self-image aur body ko dikhata hai. Aapka lagna lord Jupiter 6th house mein baitha hai, jo samasya se nikalna aur sewa karna dikhata hai. Rozmarra mein aapko confidence rakhna aur challenges ko chances banane ka mauka mana jaye.",
+   "Moon 1st house mein hai, jo aapki self-image aur mann ko strengthen karta hai.\nLagna lord Jupiter 6th mein baitha hai, jo samasya se nikalna aur sewa karna dikhata hai.\nYe combination aapko emotional resilience dena chahiye aur aapko apni zindagi mein balance rakhne mein madad karega.\nKya aap jaanna chahenge ki current Dasha career ya relationships par kaisa asar daalti hai?"
+  ],
+  "source": "primary",
+  "validation": "none"
+ }
+]

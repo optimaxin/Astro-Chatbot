@@ -225,4 +225,3 @@ def test_health_reports_the_active_provider_and_circuits(monkeypatch, api) -> No
     assert llm["provider"] == "nvidia"
     assert llm["models"]["job-main-turn"] == MAIN
     assert "circuits" in llm
-    assert isinstance(llm["rate_limits"], dict), "per-model throttle / 429 / cooldown counters (additive)"

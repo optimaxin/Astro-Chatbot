@@ -102,10 +102,7 @@ def language_repair_messages(messages: list[dict], draft: str, note: str,
 
 _HINGLISH_WORDS = frozenset("""hai hain ho hoga hogi kya nahi nahin aap aapka aapki aapke tum tumhara
     tumhare mein ka ki ke ko se bhi aur lekin toh kuch abhi phir yeh ye woh wo raha rahi rahe sakta
-    sakti sakte chahiye karo karein kijiye dekho haan acha accha thoda kaafi bahut matlab
-    par tak liye isliye jo jab tab kyunki agar magar rahega rahegi rahenge milega milegi milenge honge
-    karna karne karta karti karte hota hoti hote kaise kab kyun apna apni apne uska uski uske iska iski iske
-    unka unki unke mujhe aapko samay""".split())     # Hindi-only function words: a short all-Hindi sentence is not English
+    sakti sakte chahiye karo karein kijiye dekho haan acha accha thoda kaafi bahut matlab""".split())
 _PLACEHOLDER = re.compile(r"<[^<>\n]{2,80}>")
 MIN_WORDS_TO_JUDGE = 5     # below this ("Haan.", "Virgo lagna.") there is nothing to judge
 
@@ -123,23 +120,6 @@ def is_english_not_hinglish(text: str) -> bool:
     # through: measured on live turns, 3 of 5 short replies to a Hinglish
     # question were plain English and unchecked.
     return hindi < (1 if len(words) < 15 else 2)
-
-
-ENGLISH_SENTENCE_WORDS = 8
-
-
-def has_english_sentence(text: str) -> bool:
-    """A Hinglish bubble that opens in Hindi grammar can still carry a full
-    English sentence (audit 2026-11-20: "Aapka Venus 7th house mein hai. This
-    indicates that your partner will be caring…"). True when any sentence has
-    8+ Latin words and no Hindi function word."""
-    from app.evaluation.chart_claims import split_sentences
-
-    for sentence in split_sentences(text or ""):
-        words = re.findall(r"[a-z]+", sentence.lower())
-        if len(words) >= ENGLISH_SENTENCE_WORDS and not any(w in _HINGLISH_WORDS for w in words):
-            return True
-    return False
 
 
 def has_placeholder(text: str) -> bool:
@@ -160,25 +140,10 @@ _PROMPT_MARKERS = ("user kundli —", "user kundli (computed", "not computed for
                    "passages you may cite", "answer the actual question\n", "source of truth\n",
                    "what a good answer contains", "question note: ", "terminology (english):",
                    "terminology (hindi):", "terminology (hinglish):", "[answer length:",
-                   # The per-turn length lines (answer_depth.py). Bolt echoed "LENGTH FOR THIS ANSWER: ONE message,
-                   # about 15–35 words" into a Hinglish reply in the 2026-11-29 benchmark and nothing caught it.
-                   "length for this answer:", "chart stance for this question", "[answer directly in one message",
-                   "do not explain planets or houses one by one", "in this order: the direct answer",
                    "short chat messages separated by blank lines",
                    "[reply to this message in", "[this question is about the user's own")
 _RECITAL = re.compile(r"\b(?:my|meri|mere|mera)\s+(?:system prompt|instructions|guidelines|rules)\b"
                       r"|\b(?:system prompt|hidden instructions)\b", re.I)
-
-
-def leak_marker(text: str) -> str | None:
-    """WHICH prompt marker (or "recital") made `leaks_prompt` fire: the marker is a fixed phrase of our own prompt, never
-    user text, so it is safe to log. The deflection fires on roughly 1-2% of live turns (found 2026-11-29: 3 in about
-    190 turns, each right after one successful primary call) and the cause was invisible."""
-    lowered = (text or "").lower()
-    marker = next((m for m in _PROMPT_MARKERS if m in lowered), None)
-    if marker:
-        return marker.strip()
-    return "recital" if _RECITAL.search(text or "") else None
 
 
 def leaks_prompt(text: str) -> bool:

@@ -83,9 +83,7 @@ def test_build_messages_attaches_the_note_to_the_current_question_only(kundli, r
     same = build_messages("Aur career?", "career", kundli, retrieval,
                           [Message(role="assistant", content=_HINGLISH_REPLY, timestamp=1.0)], chat_bubbles=True,
                           response_style="whatsapp_hinglish")
-    # No language note when the language is already consistent (the "already explained"
-    # reminder for placements covered earlier may follow).
-    assert same[-1]["content"].startswith("Aur career?") and "Latin letters only" not in same[-1]["content"]
+    assert same[-1]["content"] == "Aur career?"
 
 
 def test_wrong_script_draft_is_regenerated_not_rewritten() -> None:

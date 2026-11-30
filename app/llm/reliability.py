@@ -38,9 +38,6 @@ PAYMENT = "payment_required"         # 402: credits / quota exhausted
 EMPTY = "empty_response"
 MALFORMED = "malformed_response"     # main answer that is not prose (JSON fragment, template tokens)
 CIRCUIT_OPEN = "circuit_open"
-# Skipped by the per-model rate-limit control (app/llm/rate_limits.py), with NO HTTP request sent:
-THROTTLED = "throttled"                      # no request token within LLM_THROTTLE_MAX_WAIT_SECONDS
-RATE_LIMIT_COOLDOWN = "rate_limit_cooldown"  # the model answered 429 recently and is cooling down
 CANCELLED = "cancelled"
 UNSUPPORTED = "unsupported_capability"  # e.g. image sent to a text-only model
 UNKNOWN = "unknown_error"
@@ -69,18 +66,13 @@ _POLICY: dict[str, tuple[bool, bool, bool]] = {
     # model answers instead.
     TIMEOUT: (False, True, True),
     CONNECTION: (True, True, True),
-    # A 429 does NOT count toward the failure circuit (since the per-model rate-limit control): it means
-    # "slow down", not "this model is broken". The model's rate-limit COOLDOWN (rate_limits.py) handles it,
-    # so a 429 burst can no longer open the circuit and a real outage (timeouts, 5xx) is judged on its own.
-    RATE_LIMITED: (True, True, False),
+    RATE_LIMITED: (True, True, True),
     UPSTREAM: (True, True, True),
     NOT_FOUND: (False, True, True),
     PAYMENT: (False, True, False),
     EMPTY: (False, True, False),
     MALFORMED: (False, True, False),
     CIRCUIT_OPEN: (False, True, False),
-    THROTTLED: (False, True, False),
-    RATE_LIMIT_COOLDOWN: (False, True, False),
     UNSUPPORTED: (False, True, False),
     AUTH: (False, False, False),
     BAD_REQUEST: (False, False, False),
@@ -202,31 +194,6 @@ def backoff_delay(
     return max(0.0, min(cap, delay))
 
 
-def rate_limit_backoff(
-    retry_number: int,
-    *,
-    base: float,
-    cap: float,
-    retry_after: float | None = None,
-    rng: random.Random | None = None,
-) -> float | None:
-    """Delay before re-sending a request the provider answered with 429, or None for "do not retry".
-
-    Exponential backoff with FULL jitter: `uniform(0, min(cap, base * 2**(retry_number - 1)))`, so
-    simultaneous callers do not retry in lockstep. A server-sent Retry-After is a floor; one longer than
-    `cap` means the provider wants a pause we are not willing to hold a user's request for, so there is
-    no retry (the gateway falls back instead of sleeping). The result is always within [0, cap].
-    """
-    if retry_after is not None and retry_after > cap:
-        return None
-    rng = rng or random
-    ceiling = min(cap, base * (2 ** max(0, retry_number - 1)))
-    delay = rng.uniform(0, max(0.0, ceiling))
-    if retry_after is not None:
-        delay = max(delay, retry_after)
-    return max(0.0, min(cap, delay))
-
-
 # ── circuit breaker ───────────────────────────────────────────────────
 @dataclass
 class _Circuit:
@@ -305,99 +272,14 @@ class CircuitBreaker:
 
 breaker = CircuitBreaker()
 
-
-class RoleGuard:
-    """Fail-fast gate for an ADVISORY role (the quality checker, the humanizer).
-
-    Their calls are `optional` (one attempt, never counted toward a model's circuit), so nothing
-    else stops a degraded provider from costing EVERY turn the full timeout. After `threshold`
-    consecutive infrastructure failures the guard skips the role for `cooldown` seconds (longer when
-    the provider asked for it with Retry-After): a skipped call costs nothing, and the validated reply
-    ships. After the cooldown exactly one probe call is let through; its success closes the guard,
-    its failure re-opens it. In-process, like the circuit breaker.
-    """
-
-    def __init__(self, name: str, clock: Callable[[], float] = time.monotonic) -> None:
-        self.name = name
-        self._clock = clock
-        self._lock = threading.Lock()
-        self._failures = 0
-        self._open_until: float | None = None
-        self._probing = False
-        self.opened = 0            # times the guard opened (reported by the reliability benchmark)
-        self.skipped = 0           # calls skipped while it was open
-
-    def allow(self) -> bool:
-        with self._lock:
-            if self._open_until is None:
-                return True
-            if self._clock() < self._open_until or self._probing:
-                self.skipped += 1
-                return False
-            self._probing = True          # half-open: one probe
-            return True
-
-    def success(self) -> None:
-        with self._lock:
-            self._failures, self._open_until, self._probing = 0, None, False
-
-    def failure(self, *, threshold: int, cooldown: float, retry_after: float | None = None) -> bool:
-        """True when this failure opened (or re-opened) the guard."""
-        with self._lock:
-            self._failures += 1
-            if self._probing or self._failures >= threshold:
-                self._open_until = self._clock() + max(cooldown, retry_after or 0.0)
-                self._probing = False
-                self.opened += 1
-                return True
-            return False
-
-    def release(self) -> None:
-        """A probe ended without a verdict about the provider (e.g. invalid JSON)."""
-        with self._lock:
-            self._probing = False
-
-    def state(self) -> str:
-        with self._lock:
-            if self._open_until is None:
-                return "closed"
-            return "open" if self._clock() < self._open_until else "half_open"
-
-    def reset(self) -> None:
-        with self._lock:
-            self._failures, self._open_until, self._probing = 0, None, False
-            self.opened = self.skipped = 0
-
-
-def guard_cooldown(reason: str | None) -> float:
-    """How long an advisory role is skipped after its guard opens: short for a rate limit (it clears in
-    seconds), the full cooldown for a timeout, a 5xx or a connection failure (the provider is struggling)."""
-    from app.config.settings import settings
-
-    rel = settings.reliability
-    if str(reason or "").startswith(RATE_LIMITED):
-        return rel.advisory_guard_rate_limit_cooldown_seconds
-    return rel.advisory_guard_cooldown_seconds
-
-
-checker_guard = RoleGuard("quality_checker")
-humanizer_guard = RoleGuard("humanizer")
-
 __all__ = [
     "ErrorInfo",
     "GatewayError",
     "CircuitBreaker",
     "breaker",
-    "RoleGuard",
-    "guard_cooldown",
-    "checker_guard",
-    "humanizer_guard",
     "classify_error",
     "mentions_param",
     "backoff_delay",
-    "rate_limit_backoff",
-    "THROTTLED",
-    "RATE_LIMIT_COOLDOWN",
     "TIMEOUT",
     "CONNECTION",
     "RATE_LIMITED",

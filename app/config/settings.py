@@ -26,31 +26,6 @@ def _str(name: str, default: str = "") -> str:
     return (os.getenv(name) or default).strip()
 
 
-def _stage_model(generic: str, legacy: str, default: str = "") -> str:
-    """One of the five stage models. The generic name (PRIMARY_MODEL, ...) wins over the
-    provider-specific legacy name (NVIDIA_MODEL, ...), so either can be set without code changes."""
-    return _str(generic) or _str(legacy, default)
-
-
-def _role_mode(name: str, allowed: tuple[str, ...], aliases: dict[str, str] | None = None, default: str = "off") -> str:
-    """A role switch. Unset or empty = `default`. An unrecognised value (a typo) is NOT treated as "off": that
-    silently disabled a responsibility (approved 2026-11-29: do not silently turn off any of the five). It falls back
-    to `default` and says so in the log. Turning a role off takes the explicit value "off", which the startup
-    configuration check reports."""
-    raw = _str(name).lower()
-    value = (aliases or {}).get(raw, raw)
-    if not value:
-        return default
-    if value in allowed:
-        return value
-    import logging
-
-    logging.getLogger("aicore.config").warning(
-        "unrecognised role mode, using the default",
-        extra={"variable": name, "value": raw[:20], "default": default, "allowed": list(allowed)})
-    return default
-
-
 def _int(name: str, default: int) -> int:
     raw = _str(name)
     try:
@@ -72,22 +47,6 @@ def _bool(name: str, default: bool) -> bool:
     if not raw:
         return default
     return raw in {"1", "true", "yes", "on"}
-
-
-_PLATFORM_MARKERS = ("RENDER", "K_SERVICE", "DYNO", "FLY_APP_NAME", "RAILWAY_ENVIRONMENT", "VERCEL",
-                     "AWS_EXECUTION_ENV", "WEBSITE_SITE_NAME")
-
-
-def _deployment_env() -> str:
-    """"production" | "staging" | "development". AI_CORE_ENV decides; when it is unset a hosting platform's own marker
-    variable means production, so a deployed service that forgot the variable fails closed
-    (app/safety/data_policy.py). An unrecognised value is treated as production, never as development."""
-    raw = _str("AI_CORE_ENV").lower()
-    if not raw:
-        return "production" if any(os.environ.get(m) for m in _PLATFORM_MARKERS) else "development"
-    if raw in {"dev", "development", "local", "test"}:
-        return "development"
-    return "staging" if raw in {"staging", "stage"} else "production"
 
 
 def _parse_prices(raw: str) -> dict[str, tuple[float, float]]:
@@ -206,28 +165,20 @@ class NvidiaSettings:
         default_factory=lambda: _float("NVIDIA_TIMEOUT_SECONDS", 25.0)
     )
 
-    # Primary answers: Nemotron 3.5 Super-VL (approved 2026-11-29 after the five-stage benchmark,
-    # docs/nvidia-provider.md). Lightning was the primary from 2026-11-12 (Mistral Large 4 took
-    # 77-181 s per reply on the free tier). Image turns still go to a vision-capable model
-    # (see model_router).
-    #
-    # The five stage models are each set by their own variable (generic name first, the
-    # older NVIDIA_* name second): INTENT_MODEL, PRIMARY_MODEL, FALLBACK_MODEL,
-    # QUALITY_MODEL, HUMANIZATION_MODEL (+ INTENT_FALLBACK_MODEL for the intent backup).
+    # Nemotron Lightning answers. Chosen 2026-11-12 after live tests: Mistral
+    # Large 4 (the original plan) took 77-181s per reply on the free tier
+    # (~60s queue, ~2 tok/s, reasons by default); Lightning replies in ~1-2s.
+    # Lightning is text-only — image turns are routed to Bolt by model_router.
     main: str = field(
-        default_factory=lambda: _stage_model("PRIMARY_MODEL", "NVIDIA_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+        default_factory=lambda: _str("NVIDIA_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b")
     )
     # Nemotron Bolt: technical fallback for the main model, image turns, and
     # the "simple" intents listed in `light_intents`.
     fallback: str = field(
-        default_factory=lambda: _stage_model("FALLBACK_MODEL", "NVIDIA_FALLBACK_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
+        default_factory=lambda: _str("NVIDIA_FALLBACK_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
     )
     classifier: str = field(
-        default_factory=lambda: _stage_model("INTENT_MODEL", "NVIDIA_CLASSIFIER_MODEL", "poolside/laguna-xs-2.1")
-    )
-    # Backup for the intent stage (Bolt, approved 2026-11-29). Empty = the primary model.
-    classifier_fallback: str = field(
-        default_factory=lambda: _stage_model("INTENT_FALLBACK_MODEL", "NVIDIA_CLASSIFIER_FALLBACK_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
+        default_factory=lambda: _str("NVIDIA_CLASSIFIER_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
     )
     evaluator: str = field(
         default_factory=lambda: _str("NVIDIA_EVALUATOR_MODEL", "nvidia/nemotron-3.5-bolt-e4b")
@@ -250,14 +201,12 @@ class NvidiaSettings:
         default_factory=lambda: _csv("NVIDIA_LIGHT_INTENTS", "smalltalk")
     )
     # Independent quality checker (shadow evaluator): nvidia/nemotron-3-ultra-550b-a55b, verified
-    # live 2026-11-18. Advisory only: it runs in SHADOW mode by default (approved 2026-11-29; 10% sample), never
-    # changing a reply. Set QUALITY_MODEL (or NVIDIA_QUALITY_CHECKER_MODEL) to change the model.
+    # live 2026-11-18. Advisory only (QUALITY_CHECKER_MODE=shadow, 10% sample). Set
+    # NVIDIA_QUALITY_CHECKER_MODEL to another id to change it, or QUALITY_CHECKER_MODE=off to stop.
     quality_checker: str = field(
-        default_factory=lambda: _stage_model("QUALITY_MODEL", "NVIDIA_QUALITY_CHECKER_MODEL",
-                                             "nvidia/nemotron-3-ultra-550b-a55b"))
-    # Humanizer model (Lightning, approved 2026-11-29). Empty = the main model, with the humanizer's own
-    # prompt/temperature. Only used when HUMANIZER_MODE is shadow or live (off by default).
-    humanizer: str = field(default_factory=lambda: _stage_model("HUMANIZATION_MODEL", "NVIDIA_HUMANIZER_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"))
+        default_factory=lambda: _str("NVIDIA_QUALITY_CHECKER_MODEL", "nvidia/nemotron-3-ultra-550b-a55b"))
+    # Humanizer model. Empty = the main model, with the humanizer's own prompt/temperature.
+    humanizer: str = field(default_factory=lambda: _str("NVIDIA_HUMANIZER_MODEL", ""))
     # Models that answer the MAIN turn with Nemotron reasoning on (classifier,
     # evaluator and fallback calls of the same model stay reasoning-off).
     # Empty = off everywhere (default). RC1 evidence (docs/rc1/rag-groundedness.md):
@@ -300,58 +249,10 @@ class ReliabilitySettings:
     circuit_cooldown_seconds: float = field(
         default_factory=lambda: _float("LLM_CIRCUIT_COOLDOWN_SECONDS", 30.0)
     )
-    # Advisory roles (quality checker, humanizer): consecutive infrastructure failures that make
-    # `reliability.RoleGuard` skip the role, and for how long (a longer Retry-After wins).
-    advisory_guard_threshold: int = field(default_factory=lambda: max(1, _int("ADVISORY_GUARD_THRESHOLD", 3)))
-    advisory_guard_cooldown_seconds: float = field(
-        default_factory=lambda: max(1.0, _float("ADVISORY_GUARD_COOLDOWN_SECONDS", 60.0)))
-    # A 429 clears in seconds (the provider's limit is a sliding ~40 requests/minute window and sends no
-    # Retry-After), so a rate-limited advisory role is skipped for this long instead of the full cooldown.
-    advisory_guard_rate_limit_cooldown_seconds: float = field(
-        default_factory=lambda: max(1.0, _float("ADVISORY_GUARD_RATE_LIMIT_COOLDOWN_SECONDS", 15.0)))
-    # An OPTIONAL call (quality checker, correction, humanizer) is never retried, except once after a 429,
-    # which is rejected before any token is processed. 0 turns that single retry off.
-    optional_rate_limit_retry_seconds: float = field(
-        default_factory=lambda: max(0.0, _float("OPTIONAL_RATE_LIMIT_RETRY_SECONDS", 1.5)))
     # Main answer only: if the primary has not answered after this many
     # seconds, also ask the fallback and take whichever answers first.
     # 0 disables hedging. See app/llm/hedging.py.
     hedge_after_seconds: float = field(default_factory=lambda: _float("LLM_HEDGE_AFTER_SECONDS", 6.0))
-
-    # ── per-model rate-limit control (app/llm/rate_limits.py) ────────────────────────────────────
-    # Request throttle per model: `model=RATE/min:BURST,model2=RATE/min`. A model with no entry is not
-    # throttled. The built-in entries cover Super-VL and Bolt: the NVIDIA free tier gives each a tight,
-    # UNPUBLISHED limit (no X-RateLimit headers). Super-VL's "3 calls in ~9 s returned HTTP 429" was
-    # measured once; Bolt had NO throttle at all until the post-benchmark remediation review (2026-11-29)
-    # found it failing 14/80 primary-role benchmark calls (17.5%: 6 real 429s plus 8 cooldown skips) with
-    # nothing pacing requests before they were sent, unlike Super-VL. Both values are CONSERVATIVE
-    # ESTIMATES, not documented quotas. Override with LLM_MODEL_RATE_LIMITS; unlike most variables an
-    # EMPTY value is honoured and disables every throttle (only an UNSET variable gets the built-ins).
-    model_rate_limits: str = field(
-        default_factory=lambda: (os.environ.get(
-            "LLM_MODEL_RATE_LIMITS",
-            "nvidia/nemotron-3.5-super-vl-120b-a12b=15/min:2,nvidia/nemotron-3.5-bolt-e4b=15/min:2")).strip())
-    # A call waits at most this long for a token; if none is available in that time it is NOT sent and the
-    # gateway goes straight to the fallback model.
-    throttle_max_wait_seconds: float = field(
-        default_factory=lambda: max(0.0, _float("LLM_THROTTLE_MAX_WAIT_SECONDS", 1.5)))
-    # A 429 is retried at most this many times on the same model (other retryable errors keep
-    # LLM_MAX_RETRIES), with exponential backoff and full jitter, honouring a Retry-After header up to
-    # the cap below (a longer Retry-After means no retry: the fallback answers).
-    rate_limit_max_retries: int = field(default_factory=lambda: max(0, _int("LLM_RATE_LIMIT_MAX_RETRIES", 1)))
-    rate_limit_backoff_base_seconds: float = field(
-        default_factory=lambda: max(0.0, _float("LLM_RATE_LIMIT_BACKOFF_BASE_SECONDS", 1.0)))
-    rate_limit_backoff_max_seconds: float = field(
-        default_factory=lambda: max(0.0, _float("LLM_RATE_LIMIT_BACKOFF_MAX_SECONDS", 5.0)))
-    # After a 429 that exhausted its retry (or carried a Retry-After too long to wait for) the model is
-    # skipped for a jittered cooldown that doubles on consecutive 429s and resets on a success.
-    # A base of 0 turns the cooldown off.
-    rate_limit_cooldown_base_seconds: float = field(
-        default_factory=lambda: max(0.0, _float("LLM_RATE_LIMIT_COOLDOWN_BASE_SECONDS", 5.0)))
-    rate_limit_cooldown_max_seconds: float = field(
-        default_factory=lambda: max(0.0, _float("LLM_RATE_LIMIT_COOLDOWN_MAX_SECONDS", 60.0)))
-    # Absolute cap on HTTP attempts for one logical call to one model, whatever mix of errors occurred.
-    max_attempts_per_call: int = field(default_factory=lambda: max(1, _int("LLM_MAX_ATTEMPTS_PER_CALL", 4)))
 
 
 @dataclass(frozen=True)
@@ -408,37 +309,22 @@ class PipelineFlags:
     # Contextual Hinglish grammar layer (app/nodes/language_quality.py):
     # off | detect (measure only) | deterministic (no model call) | correct.
     hinglish_grammar: str = field(default_factory=lambda: _str("HINGLISH_GRAMMAR", "correct").lower())
-    # Independent quality checker (app/nodes/quality_check.py): off | shadow (default) | live.
-    # It runs BEFORE the Humanizer, on the original validated reply. shadow scores a sample
-    # (default 10%) of delivered replies in the background and never changes one; live checks
-    # every eligible reply before it ships and, only for a verified CONFIRMED_ERROR, makes ONE
-    # bounded correction (QUALITY_CHECKER_MAX_CORRECTIONS) that is re-checked once
-    # (QUALITY_CHECKER_RECHECK). Both modes need an explicit value and
-    # NVIDIA_QUALITY_CHECKER_MODEL; deterministic validation always runs first.
-    quality_checker_mode: str = field(
-        default_factory=lambda: _role_mode("QUALITY_CHECKER_MODE", ("off", "shadow", "live"), default="shadow"))
-    quality_checker_max_corrections: int = field(
-        default_factory=lambda: max(0, min(2, _int("QUALITY_CHECKER_MAX_CORRECTIONS", 1))))
-    quality_checker_recheck: bool = field(default_factory=lambda: _bool("QUALITY_CHECKER_RECHECK", True))
-    quality_checker_timeout_seconds: float = field(
-        default_factory=lambda: max(2.0, _float("QUALITY_CHECKER_TIMEOUT_SECONDS", 20.0)))
+    # Independent quality checker (app/nodes/quality_check.py): off | shadow (default). Shadow
+    # scores a sample (default 10%) of delivered replies in the background, advisory only:
+    # deterministic validation stays the only gate. Needs NVIDIA_QUALITY_CHECKER_MODEL.
+    quality_checker_mode: str = field(default_factory=lambda: _str("QUALITY_CHECKER_MODE", "shadow").lower())
     quality_checker_sample_rate: float = field(
         default_factory=lambda: max(0.0, min(1.0, _float("QUALITY_CHECKER_SAMPLE_RATE", 0.1))))
-    # Humanizer (app/nodes/humanize.py): off | shadow | live (default; "on" is accepted as live).
-    # It runs AFTER the Quality Checker, on the validated reply only. shadow (explicit opt-in) runs
-    # it in the background and records what it would have changed without changing the reply; live
-    # ships a rewrite only if it passes the output schema and the post-humanization deterministic
-    # validation (else the validated reply stays). Runs only when the reply still has language or
-    # repetition issues (HUMANIZER_MIN_ISSUES) or the Quality Checker flagged wording.
-    humanizer_mode: str = field(
-        default_factory=lambda: _role_mode("HUMANIZER_MODE", ("off", "shadow", "live"), {"on": "live"}, default="live"))
-    humanizer_timeout_seconds: float = field(
-        default_factory=lambda: max(2.0, _float("HUMANIZER_TIMEOUT_SECONDS", 10.0)))
+    # Humanizer (app/nodes/humanize.py): off | shadow (default) | on. shadow runs it in the
+    # background and records what it would have changed without changing the reply; on ships a rewrite only if it passes the
+    # fact-preservation guard. Runs only when the reply still has language issues
+    # (HUMANIZER_MIN_ISSUES) — "only when it provides meaningful improvement".
+    humanizer_mode: str = field(default_factory=lambda: _str("HUMANIZER_MODE", "shadow").lower())
     humanizer_min_issues: int = field(default_factory=lambda: max(1, _int("HUMANIZER_MIN_ISSUES", 1)))
     # Shadow mode only: share of otherwise-eligible Hindi/Hinglish replies the grammar layer already
     # marked clean ("already_natural") that are still sent to the humanizer, and the rewrite compared
     # blind against the original by the independent judge. Measures whether the humanizer can improve
-    # replies that have no known issue. Never applied to a user-facing reply (ignored in live mode).
+    # replies that have no known issue. Never applied to a user-facing reply (ignored in "on" mode).
     humanizer_clean_sample_rate: float = field(
         default_factory=lambda: max(0.0, min(1.0, _float("HUMANIZER_CLEAN_SAMPLE_RATE", 0.05))))
     # Guarded concise rewrite (app/nodes/concise.py): off (default, awaiting approval) | shadow | on.
@@ -710,14 +596,8 @@ class Settings:
     usage_store: UsageStoreSettings = field(default_factory=UsageStoreSettings)
     ingestion: IngestionSettings = field(default_factory=IngestionSettings)
 
-    # Where this process runs, and whether its LLM provider has been reviewed and approved to receive personal data
-    # (birth details). In production a trial endpoint is refused outright and any other provider is refused until
-    # PERSONAL_DATA_PROVIDER_APPROVED=true. See app/safety/data_policy.py.
-    deployment_env: str = field(default_factory=_deployment_env)
-    personal_data_provider_approved: bool = field(default_factory=lambda: _bool("PERSONAL_DATA_PROVIDER_APPROVED", False))
-
     # Tag for usage rows from this process when no script overrides it.
-    traffic_source: str =field(default_factory=lambda: _str("AI_TRAFFIC_SOURCE", "user").lower())
+    traffic_source: str = field(default_factory=lambda: _str("AI_TRAFFIC_SOURCE", "user").lower())
     default_session_id: str = field(default_factory=lambda: _str("DEFAULT_SESSION_ID", "test-session-001"))
     default_user_id: str = field(default_factory=lambda: _str("DEFAULT_USER_ID", "test-user-001"))
     log_level: str = field(default_factory=lambda: _str("LOG_LEVEL", "INFO").upper())

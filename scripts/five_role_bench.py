@@ -19,7 +19,6 @@ replies that carry dates and placements (fact-preservation traps).
 """
 
 from __future__ import annotations
-import os as _os; _os.environ["DATABASE_URL"] = _os.environ["AI_USAGE_DATABASE_URL"] = ""  # noqa: E402,E702 - a benchmark never writes to a database (ai-core reads these before .env; see tests/test_benchmark_isolation.py)
 
 import argparse
 import dataclasses
@@ -124,9 +123,7 @@ def production_messages(case: dict, kundli) -> list[dict]:
     from app.rag.retriever import RetrievalResult
 
     q = case["question"]
-    # A case may carry the gold intent (the five-stage benchmark does): the keyword rules cannot read Devanagari,
-    # and the real pipeline uses the LLM classifier there, so the generation models are measured apart from it.
-    intent = case.get("intent") or (classify_unambiguous(q, False) or classify_by_keywords(q)).intent
+    intent = (classify_unambiguous(q, False) or classify_by_keywords(q)).intent
     follow = decide(q, intent, case["language"], None)
     depth = classify_depth(q, intent, False)
     return build_messages(
@@ -184,8 +181,7 @@ def run_humanizer(models: list[str], timeout: float, limit: int | None) -> None:
         for c in cases:
             if c["id"] in done:
                 continue
-            bubbles = [b.strip() for b in c["text"].split(chr(10) * 2) if b.strip()]       # v2 contract: one entry per bubble
-            rec = call(model, humanizer_messages(bubbles, c["language"]), temperature=HUMANIZER_TEMPERATURE,
+            rec = call(model, humanizer_messages(c["text"], c["language"]), temperature=HUMANIZER_TEMPERATURE,
                        max_tokens=HUMANIZER_MAX_TOKENS, purpose="humanize")
             rec.update(id=c["id"], language=c["language"], kind=c["kind"], original=c["text"], reference=c["reference"],
                        question=c["question"], prompt_version=HUMANIZER_PROMPT_VERSION)

@@ -247,15 +247,9 @@ def classify(question: str, history_text: str = "", *, session_id: str = "-", us
         if mode == "keyword":
             return classify_by_keywords(question), "keyword-fallback"
 
-    from app.safety.minimize import redact_personal
-
-    sendable = redact_personal(question)           # the model is third-party: no typed dates, times, e-mails or phones
-    user_content = sendable if not history_text else f"Recent conversation:\n{history_text}\n\nLatest message: {sendable}"
+    user_content = question if not history_text else f"Recent conversation:\n{history_text}\n\nLatest message: {question}"
     from app.llm.usage_tracker import llm_purpose, prompt_version_of
 
-    from app.observability import turn_events
-
-    turn_events.record("classifier_started", request_id=request_id)
     try:
         llm = get_llm(role=ROLE_CLASSIFY)
         with llm_purpose("classify", prompt_version_of(CLASSIFIER_SYSTEM_PROMPT)):
@@ -273,9 +267,6 @@ def classify(question: str, history_text: str = "", *, session_id: str = "-", us
             "classifier llm unavailable, using keywords",
             extra={"error_type": type(exc).__name__, "error_message": str(exc)[:300]},
         )
-        info = getattr(exc, "info", None)
-        turn_events.record("classifier_failed", request_id=request_id,
-                           error_category=info.code if info else type(exc).__name__)
         return classify_by_keywords(question), "keyword-fallback"
 
     parsed = _parse(result.text)
@@ -310,11 +301,7 @@ def decide_routing(result: IntentResult, method: str, has_history: bool) -> str:
 
 def classify_intent_node(state: ChatbotState) -> dict[str, Any]:
     history = state.get("history") or []
-    # The classifier runs on a third-party model: it gets recent USER messages only, with dates, times, e-mail
-    # addresses and phone numbers redacted; the assistant's replies (which quote the chart) stay out (safety/minimize.py).
-    from app.safety.minimize import minimise_history
-
-    history_text = minimise_history(history)
+    history_text = "\n".join(f"{m.role}: {m.content}" for m in history[-4:])
 
     result, method = classify(
         state["question"],

@@ -127,8 +127,6 @@ def _possessive_form(match: re.Match[str]) -> str | None:
     gender = _NOUN_GENDER.get(match.group(3).lower())
     if gender is None:
         return None
-    if match.group(3).lower() == "life" and (match.group(4) or "").strip().lower().startswith("partner"):
-        return None          # "aapke life partner": the compound is masculine, not the feminine "life"
     current = " ".join(match.group(1).lower().split()).replace(" ", "")
     stem = _STEMS[" ".join(match.group(1).lower().split())]
     nxt = (match.group(4) or "").strip()

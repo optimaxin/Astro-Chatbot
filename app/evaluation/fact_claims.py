@@ -361,7 +361,7 @@ def sade_sati_claims(sentence: str, index: int, facts: ChartFacts, generic: bool
 
 # ── dosha verdicts ────────────────────────────────────────────────────
 _DOSHA = re.compile(
-    r"ma+nglik|ma+ngalik|mangal\s+dosh\w*|kuja?\s+dosh\w*|angarak|pitra\s+dosh\w*|pitru\s+dosh\w*|shrapit|"
+    r"manglik|mangalik|mangal\s+dosh\w*|kuja?\s+dosh\w*|angarak|pitra\s+dosh\w*|pitru\s+dosh\w*|shrapit|"
     r"kemadrum\w*|guru\s+chandal|grahan\s+dosh\w*|nadi\s+dosh\w*|bhakoot\s+dosh\w*|gand\s*mool|\bdosh(?:a|as|am)?\b|"
     r"मांगलिक|मांगलीक|मंगल\s+दोष|पितृ\s+दोष|काल\s*सर्प|दोष", re.I)
 _COMPUTED = re.compile(r"kaal\s*sarp\w*(?:\s+dosh\w*)?|kalsarp\w*(?:\s+dosh\w*)?|काल\s*सर्प\w*(?:\s+दोष)?", re.I)

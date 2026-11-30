@@ -114,8 +114,11 @@ class KundliContext:
 
         lines: list[str] = ["USER KUNDLI (computed from real birth data — treat as fact):"]
 
-        # No name, birth date, time or place: they never go to a model (docs/nvidia-provider.md (Personal-data flow)).
-        lines.append("- Birth details and the user's name are withheld from you: never ask for, guess or state them.")
+        name = self.birth.get("name")
+        place = self.birth.get("placeLabel")
+        born = " ".join(str(x) for x in (self.birth.get("date"), self.birth.get("time")) if x)
+        if born:
+            lines.append(f"- Born: {born}{f' in {place}' if place else ''}{f' ({name})' if name else ''}")
 
         if self.ascendant.get("rashi"):
             lines.append(f"- Ascendant (Lagna): {self.ascendant['rashi']}")

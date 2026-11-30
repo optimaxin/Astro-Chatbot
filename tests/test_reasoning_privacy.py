@@ -151,9 +151,7 @@ def test_empty_or_malformed_primary_falls_back(monkeypatch, caplog, _ledger, bad
 @pytest.mark.parametrize("error", [http_error(429, "rate limited"), timeout_error()])
 def test_429_and_timeout_before_first_token_fall_back(monkeypatch, error) -> None:
     factory, client = use_nvidia(monkeypatch, [error, stream(["Fallback ", "answer."])],
-                                 nvidia={**REASONING_ON},
-                                 # no same-model retry of ANY kind: a 429 has its own retry budget now
-                                 reliability={**NO_HEDGE, "max_retries": 0, "rate_limit_max_retries": 0})
+                                 nvidia={**REASONING_ON}, reliability={**NO_HEDGE, "max_retries": 0})
     out = "".join(factory.get_llm(ROLE_MAIN).stream(MSG))
     assert out == "Fallback answer." and client.models == [BOLT, LIGHTNING]
 

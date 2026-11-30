@@ -160,8 +160,8 @@ def drop_unasked_dasha(text: str, question: str | None, depth: str | None) -> tu
     return strip_sentences(text, drop), len(drop)
 
 
-# The soft ceiling of each budget (about 115–125% of its upper bound — the benchmark's band).
-_CEILING = {"simple": 44, "normal": 75}      # targets: simple 15–35 words, normal 2–3 messages / 35–65 words
+# The soft ceiling of each budget (125% of its upper bound — the benchmark's band).
+_CEILING = {"simple": 37, "normal": 100}     # normal target: 2–3 messages, 40–80 words
 
 
 def trim_to_budget(text: str, depth: str | None) -> tuple[str, int]:
@@ -183,9 +183,8 @@ def trim_to_budget(text: str, depth: str | None) -> tuple[str, int]:
     body = sentences[:len(sentences) - follow_up]
     budget = limit - sum(len(s.split()) for s in sentences[len(body):])
     kept, words = 0, 0
-    min_kept = 1 if depth == "simple" else 2          # a simple answer is one direct sentence, not two
     for sentence in body:
-        if kept >= min_kept and words + len(sentence.split()) > budget:
+        if kept >= 2 and words + len(sentence.split()) > budget:
             break
         kept, words = kept + 1, words + len(sentence.split())
     if kept == len(body):

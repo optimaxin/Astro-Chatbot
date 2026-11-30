@@ -89,18 +89,15 @@ def test_each_bubble_keeps_the_users_language(style, answer, intent, question, f
 
 
 @pytest.mark.parametrize("question,intent", [
-    # Open requests and longer asks keep the four-part structure; a SHORT single question is a
-    # direct, one-message answer (test_short_direct_questions_are_one_message below).
-    ("Tell me about my marriage prospects.", "marriage"), ("Meri career growth ke baare mein batao", "career"),
-    ("How will my relationships look over the next five years?", "relationship"),
-    ("मुझे मेरी आर्थिक स्थिति के बारे में बताइए।", "finance"),
+    ("When will I get married?", "marriage"), ("Meri career growth kaisi rahegi?", "career"),
+    ("How will my relationships be?", "relationship"), ("मेरी आर्थिक स्थिति कैसी रहेगी?", "finance"),
 ])
 def test_advice_questions_are_asked_for_the_four_part_structure(question, intent) -> None:
     depth = classify_depth(question, intent)
     line = length_line(depth, question)
     assert depth == "detailed" and "FOUR messages" in line
-    for part in ("direct answer", "for this person", "one supporting chart factor", "leave this message out",
-                 "what they can do"):
+    for part in ("direct answer", "everyday life", "one supporting chart factor", "leave this message out",
+                 "practical guidance"):
         assert part in line, part
 
 
@@ -184,44 +181,11 @@ def test_the_last_bubble_is_one_relevant_follow_up(style, answer, intent, questi
 
 
 def test_advice_questions_normally_get_a_personalised_follow_up() -> None:
-    decision = decide("Tell me about my marriage prospects.", "marriage", "english")
+    decision = decide("When will I get married?", "marriage", "english")
     assert decision.allowed
     line = prompt_line(decision)
     assert "normally end with ONE short" in line and "never ask for something they already said" in line
     assert "build on what they already told you" in line
-
-
-@pytest.mark.parametrize("question,intent", [
-    ("When will I get married?", "marriage"), ("Mera career kaisa rahega?", "career"),
-    ("Engineering acchi rahegi kya?", "career"), ("Love marriage hogi ya arranged?", "marriage"),
-    ("Partner ka nature kaisa hoga?", "marriage"), ("Meri financial condition kaisi rahegi?", "finance"),
-    ("मेरी आर्थिक स्थिति कैसी रहेगी?", "finance"),
-    # "भाव" (house) inside "स्वभाव" (nature) is not a question about a house (found 2026-11-29)
-    ("मेरे जीवनसाथी का स्वभाव कैसा होगा?", "marriage"),
-])
-def test_short_direct_questions_are_one_message_with_no_follow_up(question, intent) -> None:
-    """Optimization round 2026-11-29: a short single question is answered in one 15–35 word message, directly,
-    with no follow-up and no planet-by-planet explanation."""
-    from app.prompts.answer_depth import is_direct_question, turn_length_note
-
-    assert classify_depth(question, intent) == "simple" and is_direct_question(question)
-    line, note = length_line("simple", question), turn_length_note("simple", question)
-    assert "LENGTH FOR THIS ANSWER: ONE message" in line and "direct answer first" in line
-    assert "no planet-by-planet" in line and "Answer directly in ONE message of 15–35 words" in note
-    decision = decide(question, intent, "english")
-    assert not decision.allowed and decision.reason == "short direct question answered in one message"
-
-
-@pytest.mark.parametrize("question,intent", [
-    ("Tell me about my career.", "career"), ("Mera career ke baare mein batao", "career"),
-    ("How will my career and relationships look over the next five years?", "career"),
-    ("Mera partner kaisa hoga aur shaadi kab hogi?", "marriage"), ("Give me a detailed career analysis.", "career"),
-    ("मेरे दसवें भाव का स्वामी कौन है?", "career"),            # a named house: a factor question, not a direct one
-])
-def test_open_and_multi_part_asks_are_not_direct(question, intent) -> None:
-    from app.prompts.answer_depth import is_direct_question
-
-    assert not is_direct_question(question) and classify_depth(question, intent) != "simple"
 
 
 @pytest.mark.parametrize("question,intent,previous", [
@@ -412,7 +376,7 @@ def test_the_turn_note_enumerates_one_sentence_messages() -> None:
 
     detailed = turn_length_note("detailed", "How is my career?")
     assert "FOUR short chat messages" in detailed and "ONE sentence of at most 25 words" in detailed
-    assert "what it means for them" in detailed and "what they can do about it" in detailed and leaks_prompt(detailed)
+    assert "daily life" in detailed and "practical tip" in detailed and leaks_prompt(detailed)
     assert "TWO or THREE short chat messages" in turn_length_note("normal", "What does my 10th lord say?")
 
 

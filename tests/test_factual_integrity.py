@@ -528,10 +528,9 @@ def test_devanagari_house_numbers_that_are_true_pass(facts) -> None:
     assert _bad("शुक्र आपके ११वें भाव में है। बृहस्पति ३ भाव में है।", facts) == []
 
 
-def test_devanagari_aspect_numeral_is_checked(facts) -> None:
+def test_devanagari_aspect_numeral_is_an_unsupported_claim(facts) -> None:
     result = validate_reply("पारंपरिक रूप से, शनि की ७वें भाव पर दृष्टि विवाह में विलंब का संकेत देती है।", facts)
-    assert [c.status for c in result.claims if c.kind == "aspect"] == [
-        "verified" if 7 in facts.aspects["saturn"] else "contradicted"]
+    assert result.unsupported and not result.contradictions
 
 
 def test_devanagari_years_and_dasha_periods_are_validated(facts) -> None:

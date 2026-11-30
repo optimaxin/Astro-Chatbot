@@ -77,25 +77,13 @@ def _isolated_llm_reliability_state(monkeypatch):
     """Circuit-breaker and learned-capability state is process-global; a test
     that fails a fake model five times must not open that model's circuit for
     the next test. Backoff sleeps are made instant."""
-    import dataclasses
-
-    from app.config import settings as settings_module
-    from app.llm import model_registry, rate_limits, reliability
+    from app.llm import model_registry, reliability
 
     reliability.breaker.reset()
-    rate_limits.limiter.reset()
     model_registry.reset_learned()
     monkeypatch.setattr(reliability, "sleep", lambda seconds: None)
-    # The shipped per-model request throttle (Super-VL) is OFF by default in tests: the suite's fakes
-    # answer instantly and would otherwise be paced by the real clock. Tests of the throttle, and of the
-    # shipped default itself, opt in (tests/test_rate_limits.py).
-    s = settings_module.settings
-    original = s.reliability
-    object.__setattr__(s, "reliability", dataclasses.replace(original, model_rate_limits=""))
     yield
-    object.__setattr__(s, "reliability", original)
     reliability.breaker.reset()
-    rate_limits.limiter.reset()
     model_registry.reset_learned()
 
 
@@ -115,7 +103,7 @@ def _synchronous_side_effects():
     original_auth = s.auth
     object.__setattr__(s, "flags", dataclasses.replace(original, metering_async=False,
                                                        evaluation_async=False,
-                                                       # The shadow roles default OFF (opt-in); the
+                                                       # The shadow roles default ON in production; the
                                                        # suite's fake endpoints are scripted, so they opt in
                                                        # per test (tests/test_five_roles.py).
                                                        humanizer_mode="off", quality_checker_mode="off",

@@ -41,8 +41,6 @@ class RoleModels:
     quality: str = ""
     # Humanizer. Empty = use `main` with the humanizer's own prompt and settings.
     humanizer: str = ""
-    # Backup for the intent classifier. Empty = `main`.
-    classifier_fallback: str = ""
 
 
 class ProviderAdapter:

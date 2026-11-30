@@ -11,7 +11,6 @@ Graph nodes ask for a *role*, never a model:
     routing                  model_router.py
     capabilities             model_registry.py
     reliability              reliability.py (errors, backoff, circuit)
-    rate limits              rate_limits.py (per-model throttle, 429 retry policy, cooldown)
     providers                providers/{nvidia,openrouter,gemini}.py
     token tracking           usage_tracker.py -> usage_ledger.py
     streaming                streaming.py
@@ -38,7 +37,6 @@ from app.llm.model_registry import get_spec, spec_for_call
 from app.llm.model_router import route_main
 from app.llm.providers import DEFAULT_PROVIDER, PROVIDERS, get_provider
 from app.llm.providers.base import RoleModels
-from app.llm.rate_limits import limiter, plan_retry as limiter_plan_retry
 from app.llm.reliability import ErrorInfo, GatewayError, breaker, classify_error
 from app.llm.request_builder import (
     build_request as _build_request,
@@ -58,7 +56,6 @@ from app.llm.usage_tracker import (
 )
 from app.logging_setup import get_logger
 from app.observability.trace import span
-from app.safety.minimize import scrub_messages
 
 log = get_logger("llm")
 
@@ -126,10 +123,6 @@ class RoleConfig:
     # circuit and push users' main answers to the fallback (2026-11-19). An open
     # circuit is still respected.
     optional: bool = False
-    # Per-request HTTP timeout (seconds) for an optional call. Without it an advisory call that its
-    # caller gave up on at 20 s kept running to the client's 60 s timeout, holding a worker and
-    # spending tokens for an answer nobody would read.
-    request_timeout: float | None = None
 
 
 def _models_for_provider() -> RoleModels:
@@ -166,7 +159,7 @@ def _role_config(role: str, *, intent: str | None = None, image: bool = False) -
             model=models.classifier,
             temperature=tuning.classifier_temperature,
             max_tokens=200,
-            fallback_model=models.classifier_fallback or models.main or None,
+            fallback_model=models.main or None,
             response_format={"type": "json_object"},
         )
     if role == ROLE_EVALUATE:
@@ -196,11 +189,8 @@ def _role_config(role: str, *, intent: str | None = None, image: bool = False) -
         # Failure keeps the original reply, so there is nothing to fall back to.
         from app.prompts.roles.humanizer import HUMANIZER_MAX_TOKENS, HUMANIZER_TEMPERATURE
 
-        # JSON mode: without it the model sometimes put a raw newline inside a JSON string (invalid_output
-        # in the 2026-11-20 replay), which costs the reply its polish.
         return RoleConfig(role=role, model=models.humanizer or models.main, temperature=HUMANIZER_TEMPERATURE,
-                          max_tokens=HUMANIZER_MAX_TOKENS, fallback_model=None,
-                          response_format={"type": "json_object"})
+                          max_tokens=HUMANIZER_MAX_TOKENS, fallback_model=None)
     if role == ROLE_HUMANIZE_COMPARE:
         if not models.quality:
             raise LLMNotConfigured("the humanizer comparison needs a judge model: set NVIDIA_QUALITY_CHECKER_MODEL")
@@ -244,18 +234,6 @@ def _openai_client() -> Any:
 def build_request(**kwargs: Any) -> dict[str, Any]:
     """`request_builder.build_request` bound to this module's settings."""
     return _build_request(settings=settings, **kwargs)
-
-
-def personal_data_block(provider: str | None = None) -> str | None:
-    """Why `provider` (default: the active one) must not receive a user's data right now, or None when it may.
-
-    Every request is built from the user's chart and words, so this is checked before each upstream call, streaming
-    included (the policy and its reasons: app/safety/data_policy.py). Production fails closed."""
-    from app.safety import data_policy
-
-    provider = provider or active_provider()
-    group = getattr(settings, provider, None)
-    return data_policy.blocked_reason(settings, provider, getattr(group, "base_url", "") or "")
 
 
 def _deadline() -> float:
@@ -348,7 +326,6 @@ class LLM:
 
         last_error: Exception | None = None
         last_info: ErrorInfo | None = None
-        emit = self.config.role == ROLE_MAIN  # the user-facing path only; see app.observability.turn_events
         for model, is_fallback, provider_override in self.attempts():
             if is_fallback and not self.config.pinned_fallback:
                 if not self.may_fall_back(last_info, provider_override):
@@ -360,25 +337,12 @@ class LLM:
                     "to_provider": provider_override,
                     "reason": last_info.label() if last_info else None,
                 })
-            if emit:
-                from app.observability import turn_events
-
-                turn_events.record("fallback_started" if is_fallback else "primary_started",
-                                   request_id=request_id, model=model)
-            started = time.monotonic()
             try:
-                result = self._with_retries(
+                return self._with_retries(
                     model=model, is_fallback=is_fallback, provider_override=provider_override,
                     deadline=deadline, primary_error=last_info.label() if last_info else None,
                     **common,
                 )
-                if emit:
-                    from app.observability import turn_events
-
-                    turn_events.record("fallback_succeeded" if is_fallback else "primary_succeeded",
-                                       request_id=request_id, model=model,
-                                       elapsed_ms=int((time.monotonic() - started) * 1000))
-                return result
             except Exception as exc:  # noqa: BLE001 — classified, then fallback
                 last_error, last_info = exc, classify_error(exc)
                 log.warning("llm call failed", extra={
@@ -386,16 +350,6 @@ class LLM:
                     "error_code": last_info.label(), "error_type": type(exc).__name__,
                     "error_message": str(exc)[:400],
                 })
-                if emit:
-                    from app.observability import turn_events
-
-                    is_circuit_open = last_info.code == reliability.CIRCUIT_OPEN
-                    event = (("fallback_circuit_open" if is_fallback else "primary_circuit_open")
-                            if is_circuit_open else
-                            ("fallback_failed" if is_fallback else "primary_failed"))
-                    turn_events.record(event, request_id=request_id, model=model,
-                                       error_category=last_info.code, http_status=last_info.status,
-                                       elapsed_ms=int((time.monotonic() - started) * 1000))
 
         raise LLMCallFailed(
             f"all models failed for role {self.config.role!r}: "
@@ -418,69 +372,40 @@ class LLM:
         if not breaker.allow(key, cfg.circuit_cooldown_seconds):
             raise GatewayError(reliability.CIRCUIT_OPEN, f"circuit open for {provider}/{model}")
 
-        attempt = 0              # retries made so far, of any cause (also the usage row's `attempt`)
-        rate_limit_retries = 0   # how many of them answered a 429
+        attempt = 0
         downgrades = 0
         while True:
-            # Before EVERY request, retries included: skip a cooling-down model, pace a throttled one.
-            # Nothing is sent when this raises, so no usage row is written (like a circuit_open skip) and
-            # a half-open breaker trial taken above is handed back.
-            try:
-                limiter.admit(key, cfg)
-            except GatewayError:
-                breaker.release_trial(key)
-                raise
             try:
                 result = self._call(model=model, provider_override=provider_override,
                                     attempt=attempt, **kwargs)
                 breaker.record_success(key)
-                limiter.record_success(key)
                 return result
             except Exception as exc:
                 info = classify_error(exc)
-                limited = info.code == reliability.RATE_LIMITED
-                if limited:
-                    limiter.note_rate_limited(key)
                 sent = getattr(self, "_last_request", None) or {}
                 if info.code == reliability.BAD_REQUEST and downgrades < 4 and \
                         learn_from_bad_request(model, info, sent):
                     downgrades += 1
                     continue
-                if info.trips_circuit and not self.config.optional:   # a 429 never does (reliability.py)
+                if info.trips_circuit and not self.config.optional:
                     if breaker.record_failure(key, cfg.circuit_failure_threshold):
                         log.error("circuit opened", extra={"provider": provider, "model": model,
                                                            "error_code": info.label()})
                 else:
                     breaker.release_trial(key)
-                if self.config.optional:
-                    # An optional call is not retried (a retry multiplies tokens and delay), with ONE
-                    # exception: a 429 is rejected before any token is processed and clears within
-                    # seconds, so a single short retry costs no tokens and at most
-                    # `optional_rate_limit_retry_seconds` of wait. Its 429s never start a model cooldown:
-                    # a background advisory call must not push users' main answers to the fallback.
-                    quick = limited and cfg.optional_rate_limit_retry_seconds > 0
-                    if not info.retryable or attempt >= (1 if quick else 0):
-                        raise
-                    delay = (min(cfg.optional_rate_limit_retry_seconds, info.retry_after or 1e9)
-                             if quick else 0.0)
-                else:
-                    delay = limiter_plan_retry(info, attempt=attempt, rate_limit_retries=rate_limit_retries,
-                                               cfg=cfg)
-                    if delay is None:
-                        if limited:    # a final 429: stop sending to this model for a while
-                            limiter.start_cooldown(key, cfg, info.retry_after)
-                        raise
+                if not info.retryable or attempt >= (0 if self.config.optional else cfg.max_retries):
+                    raise
+                delay = reliability.backoff_delay(
+                    attempt + 1, base=cfg.backoff_base_seconds, cap=cfg.backoff_max_seconds,
+                    retry_after=info.retry_after,
+                )
                 if time.monotonic() + delay >= deadline:
-                    if limited and not self.config.optional:
-                        limiter.start_cooldown(key, cfg, info.retry_after)
                     raise
                 log.info("retrying llm call", extra={"model": model, "attempt": attempt + 1,
                                                      "delay_s": round(delay, 2),
                                                      "error_code": info.label()})
-                limiter.note_retry(key)
                 reliability.sleep(delay)
                 attempt += 1
-                rate_limit_retries += limited
 
     def _record_failure(self, *, provider: str, model: str, watch: Stopwatch, exc: Exception,
                         request_id: str, session_id: str, user_id: str, is_fallback: bool,
@@ -503,10 +428,6 @@ class LLM:
         if provider_override == PROVIDER_ANTHROPIC:
             from app.llm.providers.anthropic_fallback import call_anthropic
 
-            blocked = personal_data_block(PROVIDER_ANTHROPIC)
-            if blocked:
-                raise LLMNotConfigured(blocked)
-            messages = scrub_messages(messages)
             return call_anthropic(
                 self, settings, model=model, messages=messages, session_id=session_id, user_id=user_id,
                 request_id=request_id, is_fallback=is_fallback, temperature=temperature,
@@ -528,17 +449,10 @@ class LLM:
             tool_choice=tool_choice, streaming=False,
         )
         self._last_request = kwargs
-        blocked = personal_data_block(provider)
-        if blocked:                      # before any upstream call, so no usage row either
-            raise LLMNotConfigured(blocked)
-        kwargs = {**kwargs, "messages": scrub_messages(kwargs["messages"])}     # last line of defence (minimize.py)
-        self._last_request = kwargs
         client = _openai_client()
         watch = Stopwatch()
         try:
             with span(f"llm.{self.config.role}"):
-                if self.config.request_timeout:
-                    kwargs = {**kwargs, "timeout": self.config.request_timeout}
                 response = client.chat.completions.create(**kwargs)
         except Exception as exc:
             self._record_failure(provider=provider, model=model, watch=watch, exc=exc,
@@ -629,19 +543,6 @@ def get_llm(role: str, *, intent: str | None = None, has_image: bool = False) ->
     return LLM(_role_config(role, intent=intent, image=has_image))
 
 
-def optional_llm(role: str, *, timeout: float, intent: str | None = None,
-                 temperature: float | None = None) -> LLM:
-    """A role as an ADVISORY call: one attempt (no retry that multiplies tokens or delay), failures never
-    count toward the model's circuit (an open circuit is still respected), and the HTTP request itself is
-    bounded by `timeout` so it ends when its caller stops waiting. No fallback model either: an advisory role
-    that failed is skipped (the validated reply ships), and a second model call would double the worst case."""
-    cfg = _role_config(role, intent=intent)
-    changes: dict[str, Any] = {"optional": True, "request_timeout": float(timeout), "fallback_model": None}
-    if temperature is not None:
-        changes["temperature"] = temperature
-    return LLM(dataclasses.replace(cfg, **changes))
-
-
 def fallback_llm(role: str = ROLE_MAIN) -> LLM | None:
     """The role's fallback model (Bolt for the main answer), called directly:
     one model, no routing, no further fallback. None when the role has no
@@ -687,13 +588,8 @@ def describe_roles() -> dict[str, dict[str, Any]]:
     return out
 
 
-def describe_rate_limits() -> dict[str, dict[str, Any]]:
-    """Per-model throttle / 429 counters and cooldown state, keyed `provider/model` (for /health)."""
-    return limiter.snapshot(settings.reliability, active_provider())
-
-
 __all__ = [
-    "get_llm", "llm_for_model", "fallback_llm", "describe_roles", "describe_rate_limits", "LLM", "LLMResult", "LLMNotConfigured",
+    "get_llm", "llm_for_model", "fallback_llm", "describe_roles", "LLM", "LLMResult", "LLMNotConfigured",
     "LLMCallFailed", "active_provider", "provider_configured", "build_request", "strip_think",
     "PROVIDER_NVIDIA", "PROVIDER_OPENROUTER", "PROVIDER_GEMINI", "PROVIDER_ANTHROPIC",
     "ROLE_MAIN", "ROLE_CLASSIFY", "ROLE_EVALUATE", "ROLE_QUALITY", "ROLE_HUMANIZE", "ROLE_HUMANIZE_COMPARE",

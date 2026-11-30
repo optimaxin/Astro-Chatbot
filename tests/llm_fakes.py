@@ -106,27 +106,14 @@ class FakeClient:
         return [r["model"] for r in self.requests]
 
 
-# The gateway tests exercise MECHANISMS (retry, fallback, circuit breaker, routing) on a fixed, simple topology:
-# Lightning answers, Bolt backs it up and classifies. They must not move when the shipped defaults change, so the
-# stage models are pinned here. The shipped five-model defaults are asserted separately in
-# tests/test_config_defaults.py and tests/test_five_model_topology.py.
-FIXTURE_STAGE_MODELS = {
-    "main": "nvidia/nemotron-3.5-lightning-30b-a3b",
-    "fallback": "nvidia/nemotron-3.5-bolt-e4b",
-    "classifier": "nvidia/nemotron-3.5-bolt-e4b",
-    "classifier_fallback": "",
-    "humanizer": "",
-}
-
-
 def use_nvidia(monkeypatch, script: list[Any], **overrides: Any) -> tuple[Any, FakeClient]:
     """Point the gateway at NVIDIA with a fake client. `overrides` may hold
-    `nvidia={...}` and/or `reliability={...}` field overrides (applied on top of FIXTURE_STAGE_MODELS)."""
+    `nvidia={...}` and/or `reliability={...}` field overrides."""
     from app.config import settings as settings_module
     from app.llm import llm_factory, streaming
 
     base = settings_module.settings
-    nvidia = dataclasses.replace(base.nvidia, api_key="nvapi-test", **{**FIXTURE_STAGE_MODELS, **overrides.get("nvidia", {})})
+    nvidia = dataclasses.replace(base.nvidia, api_key="nvapi-test", **overrides.get("nvidia", {}))
     rel = dataclasses.replace(base.reliability, **overrides.get("reliability", {}))
     patched = dataclasses.replace(base, llm_provider="nvidia", nvidia=nvidia, reliability=rel)
     for module in (llm_factory, streaming):
@@ -136,4 +123,4 @@ def use_nvidia(monkeypatch, script: list[Any], **overrides: Any) -> tuple[Any, F
     return llm_factory, client
 
 
-__all__ = ["FIXTURE_STAGE_MODELS", "FakeClient", "http_error", "timeout_error", "reply", "stream", "use_nvidia"]
+__all__ = ["FakeClient", "http_error", "timeout_error", "reply", "stream", "use_nvidia"]

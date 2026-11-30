@@ -39,11 +39,7 @@ PRESERVED = frozenset({"placement_house", "placement_sign", "house_sign", "lords
 # lord a rewrite happens to make explicit is harmless, and a wrong one is a
 # contradiction, which is checked separately.
 NEVER_ADDED = frozenset({"sade_sati", "sade_sati_phase", "dosha_verdict", "dosha", "transit", "aspect",
-                         "influence", "yoga", "conjunction",
-                         # reasoning claims (chart_reasoning): a rewrite that only changes wording may not add one
-                         "influence_target", "aspect_pair", "strength", "foreign_prediction", "causal_link"})
-# A chart fact about a graha the original never mentioned is new astrology, even when it happens to be true.
-_FACT_ABOUT_A_GRAHA = frozenset({"placement_house", "placement_sign", "lordship"})
+                         "influence", "yoga", "conjunction"})
 # What a *repair* (which is allowed to change a wrong claim) may never introduce.
 NEVER_ADDED_BY_REPAIR = frozenset({"sade_sati", "sade_sati_phase", "dosha_verdict", "dosha", "transit"})
 
@@ -170,10 +166,6 @@ def compare_rewrite(original: str, rewritten: str, facts: ChartFacts | None) -> 
 
     added = _sigs(new, NEVER_ADDED) - _sigs(old, NEVER_ADDED)
     reasons += [f"introduced claim {sig[0]}: {sig[1]} = {sig[2]}" for sig in sorted(added)]
-    named = {m.value for m in _mentions(old_text) if m.kind == "graha"}
-    fresh = _sigs(new, _FACT_ABOUT_A_GRAHA) - _sigs(old, _FACT_ABOUT_A_GRAHA)
-    reasons += [f"introduced a chart fact about {sig[1]}, which the original did not mention"
-                for sig in sorted(fresh) if sig[1] not in named]
 
     old_years, new_years = _years(old_text), _years(new_text)
     if old_years != new_years:

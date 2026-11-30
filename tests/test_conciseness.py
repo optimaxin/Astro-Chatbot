@@ -24,9 +24,7 @@ from app.prompts.segments import MAX_WORDS, SEGMENT_SHAPE_RULES, segment_reply
     ("Who is the lord of my 10th house and where is it placed?", "career", "normal"),
     ("So is my 7th lord strong?", "marriage", "normal"),
     ("Tell me about my career.", "career", "detailed"),
-    ("Mera career kaisa rahega?", "career", "simple"),            # short single question: answered directly
-    ("Engineering acchi rahegi kya?", "career", "simple"),
-    ("Mera career ke baare mein batao", "career", "detailed"),
+    ("Mera career kaisa rahega?", "career", "detailed"),
     ("मुझे मेरी शादी के बारे में बताइए।", "marriage", "detailed"),
     ("Give me a detailed career analysis with timing.", "career", "complex"),
     ("Mera partner kaisa hoga aur shaadi kab hogi? Detail mein batao", "marriage", "complex"),
@@ -43,12 +41,11 @@ def test_a_tag_question_is_not_a_second_question() -> None:
 
 
 def test_budgets_match_the_brief() -> None:
-    """Multi-bubble brief (2026-11-18): advice questions get four content messages (+ a follow-up). Word bands
-    revised 2026-11-29 on approval: simple 15–35, normal 35–65, detailed 65–100."""
-    assert BUDGETS["simple"].words == "15–35 words" and BUDGETS["simple"].messages == "ONE message"
-    assert BUDGETS["normal"].messages == "TWO or THREE messages" and BUDGETS["normal"].words.startswith("35–65")
-    assert BUDGETS["detailed"].messages == "FOUR messages" and BUDGETS["detailed"].words.startswith("65–100")
-    assert BUDGETS["complex"].messages == "FOUR messages" and BUDGETS["complex"].words.startswith("70–100")
+    """Multi-bubble brief (2026-11-18): advice questions get four content messages (+ a follow-up)."""
+    assert BUDGETS["simple"].words == "15–30 words" and BUDGETS["simple"].messages == "ONE message"
+    assert BUDGETS["normal"].messages == "TWO or THREE messages" and BUDGETS["normal"].words.startswith("40–80")
+    assert BUDGETS["detailed"].messages == "FOUR messages" and BUDGETS["detailed"].words.startswith("70–110")
+    assert BUDGETS["complex"].messages == "FOUR messages" and BUDGETS["complex"].words.startswith("100–140")
     for depth in BUDGETS:
         line = length_line(depth)
         assert "1–2 short sentences (15–30 words)" in line and "never leave out a chart fact" in line
@@ -60,7 +57,7 @@ def test_the_length_line_reaches_the_prompt(kundli) -> None:
 
     system = build_system_prompt("career", kundli, RetrievalResult.unavailable("x"), chat_bubbles=True,
                                  response_style="english", length_line=length_line("detailed"))
-    assert "LENGTH FOR THIS ANSWER: FOUR messages" in system and "what they can do" in system
+    assert "LENGTH FOR THIS ANSWER: FOUR messages" in system and "practical guidance" in system
     assert system.index("LENGTH FOR THIS ANSWER") > system.index("HOW TO SHAPE THIS REPLY")
 
 
@@ -78,7 +75,7 @@ def test_the_length_is_restated_on_the_question_once_there_is_history(kundli) ->
                            response_style="english", length_note=note)
     # First turn too: a target only in the long system prompt was not followed (2026-11-19 audit).
     assert fresh[-1]["content"] == f"What about my career?\n\n{note}"
-    assert "what it means for them" in note and "what they can do about it" in note and "at most two chart factors" in note
+    assert "daily life" in note and "practical tip" in note and "at most two chart factors" in note
     history = [Message(role="user", content="What is my Dasha?", timestamp=0.0),
                Message(role="assistant", content="You are in Mercury Mahadasha. " * 20, timestamp=1.0)]
     later = build_messages("What about my career?", "career", kundli, retrieval, history, chat_bubbles=True,
@@ -237,46 +234,3 @@ def test_an_echoed_format_note_is_removed_so_only_one_question_remains() -> None
     labelled = "Venus 7th house mein hai.\n\nFollow-up: Kya aap shaadi ki timing bhi jaanna chahenge?"
     fixed = apply_safe_fixes(labelled, "hinglish", "marriage", "Mera partner kaisa hoga?", followup_allowed=True)[0]
     assert fixed.endswith("\n\nKya aap shaadi ki timing bhi jaanna chahenge?")
-
-
-# ── approved word bands (2026-11-29): simple 15–35, normal 35–65, detailed 65–100 ──
-def test_the_per_turn_notes_state_the_approved_bands() -> None:
-    from app.prompts.answer_depth import turn_length_note
-
-    normal = turn_length_note("normal", "Mera career kaisa rahega aur kab tak?")
-    assert "20 words" in normal and "65 at most" in normal
-    detailed = turn_length_note("detailed", "Tell me about my career.")
-    assert "65–100 words" in detailed
-    assert "15–35 words" in turn_length_note("simple", "Engineering acchi rahegi kya?")
-    assert "never more than 65 words" in turn_length_note("normal", "Who rules my 7th house and where is it?")
-
-
-def test_a_normal_answer_inside_the_new_band_is_never_trimmed() -> None:
-    from app.evaluation.conciseness import trim_to_budget
-
-    # three sentences, 66 words in total: over the old 55-word target, inside the approved 65-word band + margin
-    text = ("Your career looks steady, with growth coming through service-oriented work rather than quick jumps, "
-            "so patience will pay off well here.\n\n"
-            "Jupiter, the lord of your 10th house, sits in the 6th house of work and service, which is the chart "
-            "reason for this slow, dependable pattern.\n\n"
-            "The current Saturn period supports disciplined effort, so the next two years can bring a clear "
-            "promotion if you keep building your skills.")
-    assert 60 < len(text.split()) <= 75
-    assert trim_to_budget(text, "normal") == (text, 0)
-
-
-def test_a_normal_answer_far_beyond_the_band_is_still_trimmed() -> None:
-    from app.evaluation.conciseness import trim_to_budget
-
-    sentence = "Jupiter in the 6th house gives steady growth through service and careful, honest, patient work."
-    text = "\n\n".join([sentence] * 7)
-    out, removed = trim_to_budget(text, "normal")
-    assert removed >= 1 and len(out.split()) <= 75
-
-
-def test_every_language_style_forbids_invented_causes() -> None:
-    from app.prompts.response_style import get_style
-
-    for style_id in ("whatsapp_hinglish", "english", "hindi"):
-        assert "Never invent a mechanism" in get_style(style_id).instruction, style_id
-

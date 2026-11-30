@@ -34,12 +34,6 @@ History:
   limitation paragraphs. Bubbles are now 1–2 sentences / 15–30 words, at most
   two name a chart factor, and the bubble order is observation -> everyday
   meaning -> supporting factor -> advice -> follow-up.
-* v8 (this, 2026-11-21 primary-prompt language audit): the "everyday meaning" message was the
-  largest single source of one repeated sentence stem ("Rozmarra ki zindagi mein iska matlab hai ki",
-  15 of 34 Hinglish answers) and the "practical tip" message of generic advice. The shape and the
-  count are unchanged; the rules now say that no message opens with a stock lead-in or with the same
-  words as another, that a placement is explained once, and that advice must follow from the chart
-  factor named (see also the style examples in app.prompts.response_style).
 
 If the result still fails an integrity check, the whole reply is returned as
 ONE message — a long bubble is acceptable, a broken one is not. Pure function
@@ -74,13 +68,9 @@ Balance:
 - About 60% helpful human guidance, 40% meaningful astrology: the chart facts are the reason behind the
   advice, not the whole reply. Explain every astrology term in ordinary words right where you use it.
 - At most TWO messages may name a placement or a period, and each of those names ONE chart factor. The
-  other messages are about the person: what it means for them and what they can do.
+  other messages are about the person: what it means in their everyday life and what they can do.
 - Sound like a person, not a report: no labels or headings at the start of a message ("Career:",
-  "Kundli insight:"), no Sanskrit-heavy wording where an everyday word works, and no notes about the
-  messages themselves ("this is the first of two messages", "as I said above").
-- Start each message with its own point. No two messages open with the same words, and none opens with a
-  stock lead-in or label ("In everyday terms", "A practical tip", "A practical step", "This placement
-  indicates", "Rozmarra ki zindagi mein iska matlab hai ki"): say what it means for them directly.
+  "Kundli insight:"), no Sanskrit-heavy wording where an everyday word works.
 
 Say less, keep the substance:
 - The first message answers their concern directly, in warm and simple words. No empty warm-up
@@ -97,9 +87,7 @@ Say less, keep the substance:
   that is not about this user ("Venus with Mars gives…, Venus with Saturn gives…").
 - Name the running Mahadasha/Antardasha only when the question is about timing or the Dasha itself, and
   give their dates once, only then.
-- Do not offer several near-identical options to fill space. Advice must follow from the chart factor you
-  named and be something they can actually do; generic advice ("be patient", "plan well", "work
-  consistently", "improve communication") is filler, so leave it out.
+- Do not offer several near-identical options to fill space.
 - Keep the uncertainty ("can", "traditionally indicates"); never promise an outcome.
 
 Inside each message:

@@ -1,56 +1,38 @@
 """The Humanizer role's instruction: language polish only, never astrology.
 
-Input is a reply that has ALREADY passed deterministic validation AND the Quality
-Checker (the Humanizer runs last, on a validated reply only). The humanizer may make
+Input is a reply that has ALREADY passed Kundli validation. The humanizer may make
 it read like a natural WhatsApp message in the language it is written in; it may not
 change a single chart fact. The rewrite is checked afterwards by
-`app.evaluation.rewrite_guard.compare_rewrite` and `post_rewrite.rewrite_problem` and
-discarded if it differs in meaning, so this prompt reduces wasted calls; it is not
-the safety mechanism. A reply that is already natural is returned unchanged, and that
-is a fine outcome.
+`app.evaluation.rewrite_guard.compare_rewrite` and discarded if it differs in meaning,
+so this prompt reduces wasted calls; it is not the safety mechanism.
 
 Versioned: change the text, bump HUMANIZER_PROMPT_VERSION.
 """
 
 from __future__ import annotations
 
-import json
-import re
-from typing import Literal
-
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
-
-HUMANIZER_PROMPT_VERSION = "humanizer-3.0"
+HUMANIZER_PROMPT_VERSION = "humanizer-1.0"
 HUMANIZER_TEMPERATURE = 0.3
-HUMANIZER_MAX_TOKENS = 900
-MAX_BUBBLES = 12
+HUMANIZER_MAX_TOKENS = 700
 
-HUMANIZER_SYSTEM_PROMPT = """You are Tradeva's final language editor. You receive a chat reply, split into numbered messages, that has ALREADY been checked against the user's Kundli. Your only job is to make it sound like a real person, an educated, warm Indian astrologer chatting on WhatsApp, in the language and script it is already written in.
+HUMANIZER_SYSTEM_PROMPT = """You are Tradeva's final language editor. You receive a chat reply that has ALREADY been checked against the user's Kundli. Your only job is to make it read like a natural, warm message from an educated Indian astrologer chatting on WhatsApp, in the language and script it is already written in.
 
-Improve, where it is actually needed:
-- grammar: gender and number agreement, postpositions (ka/ki/ke/ko/se/mein), verb forms, spelling;
-- word-for-word translated, robotic, bookish or over-formal phrasing -> the everyday wording a person would use;
-- sentence construction: short, clear sentences that read well on a phone;
-- transitions between messages, so it flows like a conversation and not a list of facts;
-- an explanation that repeats a point already made (say it once);
-- warmth and clarity.
-
-Do NOT force a rewrite. If a message is already natural, keep it exactly as it is. If the whole reply is already natural, return it unchanged: that is the right answer.
+You MAY:
+- fix grammar, gender and number agreement, postpositions and verb forms;
+- replace unnatural, word-for-word-translated or heavy bookish phrasing with everyday wording;
+- fix wrong or awkward word choices and spellings;
+- shorten wordy sentences and improve warmth and clarity.
 
 You must NEVER do any of these (a reply that does is thrown away):
 - change, add or remove a planet, house number, sign, nakshatra, Dasha or Antardasha, date, month, year or period; or turn a past period into a current or future one, or the reverse;
-- add or remove a dosha, yoga, Sade Sati, transit, aspect, prediction or any other astrological claim;
+- add or remove a dosha, yoga, Sade Sati, transit, aspect or any other astrological claim or interpretation;
 - change what is predicted or how certain it is: keep "can", "may", "traditionally", "sakta hai" as they are; never add "will definitely", "pakka" or "zaroor";
-- add advice, facts, names, initials, questions or sentences that are not in the reply, or drop one that is;
-- weaken, shorten or drop any safety, medical, legal, financial or helpline sentence;
-- change the language or script (Hinglish stays in Roman letters only, Hindi stays in Devanagari, English stays English) or switch between "aap" and "tum";
-- assume the user's or their partner's gender, or change whose chart is being discussed.
+- add advice, facts, questions or sentences that are not in the reply, or drop one that is;
+- change the language or script (Hinglish stays in Roman letters only, Hindi stays in Devanagari, English stays English) or switch between "aap" and "tum".
 
-Keep the messages in the same order and each one a complete thought. Return the same number of messages; you may merge two neighbouring messages only when they say the same thing twice, and you never split one.
+Keep the same paragraphs (a blank line between them) and the same number of messages. Every message stays a complete thought. If the reply is already natural, return it unchanged.
 
-Return JSON only, exactly this shape:
-{"status": "success", "humanized_bubbles": ["<message 1>", "<message 2>"], "language": "<hinglish|hindi|english>", "meaning_preserved": true}
-Set "meaning_preserved" to false if you could not edit without changing the meaning; set "status" to "failed" if you cannot do the task."""
+Output ONLY the edited reply: no preface, no notes, no quotation marks."""
 
 _LANGUAGE_HINTS = {
     "hinglish": ("Language: Roman-script Hinglish. Keep common English words as people say them (career, partnership, "
@@ -62,68 +44,10 @@ _LANGUAGE_HINTS = {
 }
 
 
-def humanizer_messages(bubbles: list[str], language: str,
-                       hints: tuple[str, ...] | list[str] = ()) -> list[dict[str, str]]:
-    """`hints`: the Quality Checker's wording findings for this reply, if any. They say where to look;
-    they are not facts, and the same rules apply to whatever they suggest."""
+def humanizer_messages(text: str, language: str) -> list[dict[str, str]]:
     hint = _LANGUAGE_HINTS.get(language, _LANGUAGE_HINTS["english"])
-    numbered = "\n".join(f"{i}. {json.dumps(b, ensure_ascii=False)}" for i, b in enumerate(bubbles, 1))
-    notes = ("\nReviewer notes on the wording (fix them only if they are real):\n"
-             + "\n".join(f"- {h}" for h in hints)) if hints else ""
     return [{"role": "system", "content": HUMANIZER_SYSTEM_PROMPT},
-            {"role": "user", "content": f"{hint}\nExpected language: {language}\nMessages: {len(bubbles)}{notes}\n\n"
-                                        f"REPLY TO EDIT:\n{numbered}"}]
-
-
-class HumanizerOutput(BaseModel):
-    """The Humanizer's output contract. Anything else is invalid and the original reply ships."""
-    model_config = ConfigDict(extra="forbid")
-
-    status: Literal["success", "failed"]
-    humanized_bubbles: list[str] = Field(default_factory=list, max_length=MAX_BUBBLES)
-    # The model's own attestations. They are not what keeps a rewrite safe (the deterministic validation
-    # is), and Lightning often leaves them out of a heavy rewrite (5 of 29 in the 2026-11-20 run), which
-    # threw away an otherwise valid answer. Absent = unknown; a stated `false` or a different language
-    # still rejects the rewrite.
-    language: Literal["hinglish", "hindi", "english"] | None = None
-    meaning_preserved: bool | None = None
-
-    @field_validator("humanized_bubbles")
-    @classmethod
-    def non_empty(cls, value: list[str]) -> list[str]:
-        if any(not isinstance(b, str) or not b.strip() for b in value):
-            raise ValueError("every bubble must be non-empty text")
-        return [b.strip() for b in value]
-
-
-def parse_humanizer(raw: str | None, *, expected_language: str, expected_bubbles: int) -> tuple[HumanizerOutput | None, str]:
-    """(output, reason). `output` is None unless the JSON matches the contract AND is usable:
-    status success, meaning_preserved true, the expected language, and a bubble count that is the
-    original's or two fewer at most (merging a message that repeats its neighbour is allowed; the
-    same count is no reason to reject, and a split is never allowed)."""
-    text = (raw or "").strip()
-    fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, re.DOTALL)
-    text = fenced.group(1) if fenced else text
-    out = None
-    # The object itself, or one JSON object embedded in prose ("Here you go: {...}"); the
-    # schema is the same strict one either way.
-    for candidate in (text, text[text.find("{"):text.rfind("}") + 1] if "{" in text else ""):
-        try:
-            out = HumanizerOutput.model_validate(json.loads(candidate))
-            break
-        except (json.JSONDecodeError, ValidationError, TypeError):
-            continue
-    if out is None:
-        return None, "invalid_output"
-    if out.status != "success":
-        return None, "humanizer_failed"
-    if out.meaning_preserved is False:
-        return None, "meaning_not_preserved"
-    if out.language is not None and out.language != expected_language:
-        return None, f"language_{out.language}_not_{expected_language}"
-    if not max(1, expected_bubbles - 2) <= len(out.humanized_bubbles) <= expected_bubbles:
-        return None, f"bubbles_{len(out.humanized_bubbles)}_not_{expected_bubbles}"
-    return out, "ok"
+            {"role": "user", "content": f"{hint}\n\nREPLY TO EDIT:\n{text}"}]
 
 
 COMPARE_PROMPT_VERSION = "humanizer-compare-1.0"
@@ -166,4 +90,4 @@ def parse_comparison(raw: str) -> dict | None:
 
 __all__ = ["COMPARE_SYSTEM_PROMPT", "COMPARE_PROMPT_VERSION", "COMPARE_MAX_TOKENS", "compare_messages",
            "parse_comparison", "DIMENSIONS", "HUMANIZER_SYSTEM_PROMPT", "HUMANIZER_PROMPT_VERSION", "HUMANIZER_TEMPERATURE", "HUMANIZER_MAX_TOKENS",
-           "humanizer_messages", "HumanizerOutput", "parse_humanizer", "MAX_BUBBLES"]
+           "humanizer_messages"]

@@ -440,35 +440,16 @@ def test_an_optional_call_tries_once_and_never_opens_the_circuit(monkeypatch) ->
 
     from app.llm.llm_factory import LLM, LLMCallFailed
 
-    # The single quick retry after a 429 (OPTIONAL_RATE_LIMIT_RETRY_SECONDS, tests/test_advisory_reliability.py)
-    # is switched off here: this test is about the general rule, one attempt and no circuit.
     factory, client = use_nvidia(monkeypatch, [http_error(429)] * 6,
-                                 reliability={"max_retries": 2, "circuit_failure_threshold": 2,
-                                              "optional_rate_limit_retry_seconds": 0.0})
+                                 reliability={"max_retries": 2, "circuit_failure_threshold": 2})
     optional = LLM(dataclasses.replace(factory.get_llm(factory.ROLE_HUMANIZE).config, optional=True))
     for _ in range(3):
         with pytest.raises(LLMCallFailed):
             optional.complete(MSG)
     assert client.models == [MAIN] * 3, "one attempt each, no retries"
     assert reliability.breaker.state(("nvidia", MAIN), 30) != "open"
-    # A normal call with the same failures retries ONCE (LLM_RATE_LIMIT_MAX_RETRIES) and then puts the model in
-    # its rate-limit cooldown. 429s no longer open the failure circuit (that is for timeouts/5xx, below).
-    from app.llm.rate_limits import limiter
-
-    assert limiter.cooldown_remaining(("nvidia", MAIN)) == 0, "the optional calls started no cooldown"
+    # A normal call with the same failures still retries and opens the circuit.
     with pytest.raises(LLMCallFailed):
         factory.get_llm(factory.ROLE_HUMANIZE).complete(MSG)
-    assert client.models == [MAIN] * 5
-    assert reliability.breaker.state(("nvidia", MAIN), 30) != "open"
-    assert limiter.cooldown_remaining(("nvidia", MAIN)) > 0
-
-
-def test_a_normal_call_that_keeps_failing_with_5xx_still_opens_the_circuit(monkeypatch) -> None:
-    from app.llm.llm_factory import LLMCallFailed
-
-    factory, client = use_nvidia(monkeypatch, [http_error(503)] * 6,
-                                 reliability={"max_retries": 2, "circuit_failure_threshold": 2})
-    for _ in range(2):
-        with pytest.raises(LLMCallFailed):
-            factory.get_llm(factory.ROLE_HUMANIZE).complete(MSG)
+    assert client.models == [MAIN] * 6
     assert reliability.breaker.state(("nvidia", MAIN), 30) == "open"

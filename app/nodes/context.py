@@ -215,11 +215,7 @@ def build_context_node(state: ChatbotState) -> dict[str, Any]:
             "answer_depth": depth,
         },
     )
-    from app.kundli.chart_snapshot import snapshot_id_of
-
-    # The verified chart snapshot every later stage is checked against (see chart_snapshot.py).
-    return {"messages": messages, "followup": followup.to_dict(), "answer_depth": depth,
-            "chart_snapshot": {"id": snapshot_id_of(state.get("kundli"))}}
+    return {"messages": messages, "followup": followup.to_dict(), "answer_depth": depth}
 
 
 __all__ = ["load_context_node", "build_context_node"]

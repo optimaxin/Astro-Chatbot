@@ -35,7 +35,7 @@ from app.rag.retriever import RetrievalResult
 
 # Bumped whenever the prompt's behaviour changes, and recorded on every turn's
 # metrics so evaluation scores can be compared per prompt version.
-PROMPT_VERSION = "kundli-chat-2.6"
+PROMPT_VERSION = "kundli-chat-2.3"
 
 # ── Static core ───────────────────────────────────────────────────────
 BASE_SYSTEM_PROMPT = """You are Tredev Astro's Vedic Astrology Assistant, speaking with a user about their own birth chart (Kundli).
@@ -52,7 +52,7 @@ ANSWER THE ACTUAL QUESTION
 - If the user continues a topic ("and my finances?"), use the earlier context and add only what is new.
 
 WHAT A GOOD ANSWER CONTAINS
-- The one or two chart factors that actually decide the answer, each with its real placement from the chart, what it means for this user and this question, and, when the chart gives something specific, guidance they can act on. Generic advice ("be patient", "plan well") is not guidance: leave it out. Mention a limitation only when it changes the advice.
+- The one or two chart factors that actually decide the answer, each with its real placement from the chart, what it means in the user's everyday life, and practical guidance they can act on. Mention a limitation only when it changes the advice.
 - Never let a vague verdict ("chances are average", "looks promising", "good opportunities ahead") stand in for that, and never turn the answer into a survey of every relevant house.
 
 SOURCE OF TRUTH
@@ -183,7 +183,6 @@ def build_system_prompt(
     previous_question: str | None = None,
     followup_line: str | None = None,
     length_line: str | None = None,
-    history: list[Message] | None = None,
 ) -> str:
     """Assemble the per-turn system prompt from its parts.
 
@@ -211,15 +210,10 @@ def build_system_prompt(
 
     known = user_facts(session_state)
     if known:
-        from app.safety.minimize import redact_for_model as _safe
-
         parts.append("WHAT THE USER HAS ALREADY TOLD YOU (do not ask again):\n"
-                     + "\n".join(f"- {key}: {_safe(str(value))}" for key, value in known.items()))
+                     + "\n".join(f"- {key}: {value}" for key, value in known.items()))
 
     parts.append(kundli.to_prompt_block(intent).strip())
-    from app.evaluation.identity import identity_notes
-
-    parts += identity_notes(question or "", kundli, history)
     parts.append(retrieval.to_prompt_block().strip())
     parts.append(ANTI_HALLUCINATION_RULES.strip())
     style = response_style if isinstance(response_style, ResponseStyle) else get_style(response_style)
@@ -280,17 +274,12 @@ def build_messages(
                 intent, kundli, retrieval, session_state, persona, chat_bubbles, response_style,
                 question=question, switch_only=switch_only,
                 previous_question=next((m.content for m in reversed(history) if m.role == "user"), None),
-                followup_line=followup_line, length_line=length_line, history=history,
+                followup_line=followup_line, length_line=length_line,
             ),
         }
     ]
-    from app.safety.minimize import redact_for_model
-
     for message in history:
-        # The user's own earlier words lose contact details and birth data; our earlier replies carry none (the prompt
-        # withholds them), so they pass unchanged.
-        messages.append({"role": message.role,
-                         "content": redact_for_model(message.content) if message.role == "user" else message.content})
+        messages.append({"role": message.role, "content": message.content})
     # Reminders on the CURRENT question, which the model weights above the
     # system prompt: the language note once there are earlier replies (see
     # language.turn_language_note), the length note on every chat turn (see
@@ -307,19 +296,7 @@ def build_messages(
             notes.append(language_note)
     if chat_bubbles and length_note:
         notes.append(length_note)
-    # One verdict per decision question, derived from the chart facts, identical in every language.
-    from app.prompts.chart_stance import stance_note
-
-    stance = stance_note(question, kundli)
-    if stance:
-        notes.append(stance)
-    from app.evaluation.identity import explained_note
-
-    explained = explained_note(history)
-    if explained and chat_bubbles:
-        notes.append(explained)
-    safe_question = redact_for_model(question)
-    content = "\n\n".join([safe_question, *notes]) if notes else safe_question
+    content = "\n\n".join([question, *notes]) if notes else question
     messages.append({"role": "user", "content": content})
     return messages
 

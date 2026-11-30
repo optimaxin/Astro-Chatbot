@@ -39,6 +39,8 @@ class ChatbotState(TypedDict, total=False):
     # ── load_context ──────────────────────────────────────────────────
     history: list[Message]
     kundli: KundliContext
+    # {"id": <hash>} of the immutable chart snapshot (app.kundli.chart_snapshot), set by build_context.
+    chart_snapshot: dict[str, Any]
     session_state: dict[str, Any]
 
     # Language decision for this turn (app.prompts.language_policy):
@@ -81,9 +83,21 @@ class ChatbotState(TypedDict, total=False):
     # retrieved: [{"id": "document::topic", "title": "..."}].
     citations: list[dict[str, Any]]
 
-    # ── quality_check (independent checker, shadow mode) ──────────────
-    # {"status": PASS|REPAIR|REJECT|UNAVAILABLE|SKIPPED|PENDING, ...}. Advisory only.
+    # ── quality_check (independent checker, BEFORE the humanizer: off | shadow | live) ──
+    # {"status": PASS|STYLE_ISSUE|POSSIBLE_ISSUE|UNSUPPORTED_CLAIM|CONFIRMED_ERROR|UNAVAILABLE|SKIPPED|PENDING,
+    #  "issues": [...], "final_action": ..., "correction": {...}, ...}. Carries issue descriptions, no reply text.
     quality_check: dict[str, Any]
+    # The checker's wording findings, handed to the humanizer as hints.
+    qc_style_hints: list[str]
+    # Full texts for benchmarks and review (original, correction outputs); never put in metrics or logs.
+    qc_artifacts: dict[str, Any]
+
+    # ── humanize (LAST: only ever sees a reply the checker has cleared) ──
+    # The validated reply before a live Humanizer rewrite was applied: what a rejected rewrite restores.
+    # Absent when nothing was rewritten.
+    pre_humanized_response: str
+    # Full texts for benchmarks and review: {"input", "output", "hints"}; never put in metrics or logs.
+    humanizer_artifacts: dict[str, Any]
 
     # ── evaluate_response ─────────────────────────────────────────────
     quality: dict[str, Any]

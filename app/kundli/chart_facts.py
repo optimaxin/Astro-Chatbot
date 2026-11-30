@@ -9,8 +9,11 @@ follow from it by fixed rule, never by judgement:
   sign's distance from the Lagna sign). If they do not, no house table is
   derived, because the derivation would then be wrong.
 * conjunctions — two grahas in the same sign (same house, whole-sign).
+* aspects (graha drishti) — the fixed Parashari rule over whole-sign houses: every
+  graha aspects the 7th house from itself; Mars also the 4th and 8th, Jupiter the
+  5th and 9th, Saturn the 3rd and 10th. Rahu/Ketu are left out (schools disagree).
 
-Everything else (aspects, transits, strength, yogas the engine did not
+Everything else (node aspects, transits, strength, yogas the engine did not
 evaluate) is NOT produced here; the prompt lists it as unavailable so the
 model says "I'd need to check" instead of inventing it.
 
@@ -49,8 +52,12 @@ _FOCUS_HOUSES = {
     "personal_growth": (1, 4, 5, 9), "general": (1, 4, 7, 10),
 }
 
+# Parashari graha drishti, counted inclusively from the graha's own house (7 = opposite).
+ASPECT_OFFSETS = {"sun": (7,), "moon": (7,), "mercury": (7,), "venus": (7,), "mars": (4, 7, 8),
+                  "jupiter": (5, 7, 9), "saturn": (3, 7, 10)}
+
 # What the engine does not compute, stated to the model explicitly.
-NOT_COMPUTED = ("planetary aspects (drishti)", "current transits (other than Sade Sati status)",
+NOT_COMPUTED = ("aspects of Rahu and Ketu", "current transits (other than Sade Sati status)",
                 "planetary strength (shadbala)", "Manglik/Mangal dosha", "divisional charts other than D9")
 
 
@@ -78,6 +85,8 @@ class ChartFacts:
     houses: dict[int, HouseFact] = field(default_factory=dict)
     whole_sign: bool = False
     conjunctions: list[tuple[str, ...]] = field(default_factory=list)
+    # graha -> houses it aspects (derived:parashari-graha-drishti; whole-sign charts only).
+    aspects: dict[str, tuple[int, ...]] = field(default_factory=dict)
     moon_sign: str | None = None
     moon_nakshatra: str | None = None
     mahadasha: str | None = None
@@ -144,6 +153,10 @@ class ChartFacts:
     def lord_of_house(self, house: int) -> str | None:
         fact = self.houses.get(house)
         return fact.lord if fact else None
+
+    def aspects_on(self, house: int) -> list[str]:
+        """Grahas whose Parashari drishti falls on `house` (empty when aspects are unknown)."""
+        return [g for g in GRAHAS if house in self.aspects.get(g, ())]
 
 
 def build_chart_facts(kundli: Any) -> ChartFacts:
@@ -215,6 +228,11 @@ def build_chart_facts(kundli: Any) -> ChartFacts:
         if p.get("sign"):
             by_sign.setdefault(p["sign"], []).append(graha)
     facts.conjunctions = [tuple(g) for g in by_sign.values() if len(g) > 1]
+    if facts.whole_sign:
+        for graha, offsets in ASPECT_OFFSETS.items():
+            home = facts.house_of(graha)
+            if home:
+                facts.aspects[graha] = tuple(sorted((home + k - 2) % 12 + 1 for k in offsets))
 
     md = kundli.current_mahadasha or {}
     if md.get("lord"):
@@ -278,14 +296,14 @@ def render_prompt_block(kundli: Any, intent: str = "general") -> str:
     lines = ["USER KUNDLI — computed by the Tredev Kundli engine (Swiss Ephemeris) from real birth data; "
              "treat as fact. Quote it exactly; never move a planet, change a house or sign, or add one "
              "that is not listed."]
-    birth = kundli.birth or {}
-    born = " ".join(str(x) for x in (birth.get("date"), birth.get("time")) if x)
-    if born:
-        place = birth.get("placeLabel")
-        lines.append(f"Birth: {born}{f', {place}' if place else ''}")
+    # Data minimisation (docs/nvidia-provider.md (Personal-data flow)): the date, time and place of birth, the user's name and the exact
+    # degrees never go to a model. The model needs the SIGNS, HOUSES and PERIODS below, not who was born when and where;
+    # a lagna degree alone pins the birth time to a few minutes. The chart facts object keeps the degrees for the local
+    # validator.
+    lines.append("Birth details (date, time, place) and the user's name are withheld from you for privacy: never ask "
+                 "for them, never guess them, never state them.")
     if facts.lagna:
-        deg = f" {facts.lagna_degree}°" if facts.lagna_degree is not None else ""
-        lines.append(f"Lagna (Ascendant, = 1st house): {facts.lagna}{deg}")
+        lines.append(f"Lagna (Ascendant, = 1st house): {facts.lagna}")
     if facts.moon_sign:
         lines.append(f"Moon sign (Rashi): {facts.moon_sign}; birth Nakshatra: {facts.moon_nakshatra or 'n/a'}")
 
@@ -300,7 +318,7 @@ def render_prompt_block(kundli: Any, intent: str = "general") -> str:
                      "house numbers and the house table are withheld. Never state or guess which house any "
                      "planet is in, which planet lords a house, or what a house contains; you may still use "
                      "signs, the Lagna, nakshatras and Dasha periods.")
-    lines.append("PLANETS — graha: sign (rashi) | house (bhava) | degree | nakshatra-pada:")
+    lines.append("PLANETS — graha: sign (rashi) | house (bhava) | nakshatra-pada:")
     for graha in GRAHAS:
         p = facts.planets.get(graha)
         if not p:
@@ -308,10 +326,9 @@ def render_prompt_block(kundli: Any, intent: str = "general") -> str:
         house = ORD.get(p["house"], "?") if p.get("house") else "?"
         if not p.get("house") and facts.house_sign_mismatch:
             house = "withheld (unreliable)"
-        deg = f"{p['degree']}°" if p.get("degree") is not None else "n/a"
         nak = f"{p['nakshatra']}-{p['pada']}" if p.get("nakshatra") else "n/a"
         retro = " | retrograde" if p.get("retrograde") else ""
-        lines.append(f"- {graha.capitalize()}: {p.get('sign')} | {house if 'withheld' in house else house + ' house'} | {deg} | {nak}{retro}")
+        lines.append(f"- {graha.capitalize()}: {p.get('sign')} | {house if 'withheld' in house else house + ' house'} | {nak}{retro}")
 
     if facts.houses:
         lines.append("HOUSES (whole-sign, derived from the Lagna) — house: sign, lord (where the lord sits), occupants:")
@@ -320,8 +337,22 @@ def render_prompt_block(kundli: Any, intent: str = "general") -> str:
             lord_at = ORD.get(h.lord_house, "?") if h.lord_house else "?"
             lines.append(f"- {ORD[n]} ({HOUSE_MEANINGS[n]}): {h.sign}, lord {h.lord.capitalize()} "
                          f"(in {lord_at}); occupants: {occ}")
+    from app.kundli.chart_rules import dignities
+
+    digs = dignities(facts)
+    if digs:
+        lines.append("Dignity (derived from each planet's sign): " + "; ".join(
+            f"{g.capitalize()} {d} in {facts.sign_of(g)}" for g, d in digs.items())
+            + ". Every other planet is in a neutral sign. Call a house or a planet strong or weak only by quoting a "
+              "dignity listed here (and never talk about how strength is or is not calculated); you may say how many "
+              "planets a house holds.")
     focus = _FOCUS_HOUSES.get(intent, _FOCUS_HOUSES["general"])
     lines.append(f"Houses that matter for a '{intent}' question: " + ", ".join(ORD[h] for h in focus))
+    if facts.aspects:
+        aspected = [f"{ORD[h]} <- " + ", ".join(g.capitalize() for g in facts.aspects_on(h))
+                    for h in focus if facts.aspects_on(h)]
+        lines.append("Aspects (Parashari graha drishti, derived from the house table) onto those houses: "
+                     + ("; ".join(aspected) if aspected else "none") + ". No other aspect is known.")
     if facts.conjunctions:
         lines.append("Conjunctions (same sign): " + "; ".join(
             " + ".join(g.capitalize() for g in c) for c in facts.conjunctions))
@@ -364,5 +395,5 @@ def render_prompt_block(kundli: Any, intent: str = "general") -> str:
     return "\n".join(lines)
 
 
-__all__ = ["ChartFacts", "HouseFact", "build_chart_facts", "render_prompt_block",
+__all__ = ["ChartFacts", "HouseFact", "build_chart_facts", "render_prompt_block", "ASPECT_OFFSETS",
            "SIGNS", "SIGN_LORDS", "GRAHAS", "HOUSE_MEANINGS", "ORD"]

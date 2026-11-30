@@ -13,7 +13,7 @@ import pytest
 from app.observability import background
 from tests.llm_fakes import http_error, reply, use_nvidia
 from tests.test_five_roles import (  # noqa: F401 — _isolated is an autouse fixture, imported to activate it
-    HING_GOOD, MAIN, ULTRA, _flags, _hum_state, _isolated, _nvidia, _rows)
+    HING_GOOD, MAIN, ULTRA, _flags, _hum_state, _isolated, _nvidia, _rows, hum)
 
 # A reply with no known language issue, and a harmless rewrite of it.
 CLEAN = HING_GOOD
@@ -48,7 +48,7 @@ def test_a_sampled_clean_reply_is_rewritten_and_judged_blind_and_the_reply_is_un
     from app.nodes.humanize import humanize_node
 
     monkeypatch.setattr(random, "random", lambda: 0.9)          # no swap: A = original, B = rewrite
-    _, client = _on(monkeypatch, [reply(REWRITE), reply(_cmp((4, 3, 4, 3), (5, 5, 5, 4), preferred="B"))])
+    _, client = _on(monkeypatch, [reply(hum(REWRITE)), reply(_cmp((4, 3, 4, 3), (5, 5, 5, 4), preferred="B"))])
     state = _hum_state(kundli, text=CLEAN)
     out = humanize_node(state)
     assert "response" not in out                                       # NEVER applied to the user's reply
@@ -68,7 +68,7 @@ def test_the_judge_is_blind_the_rewrite_is_not_always_version_b(monkeypatch, kun
     from app.nodes.humanize import humanize_node
 
     monkeypatch.setattr(random, "random", lambda: 0.1)          # swap: A = rewrite, B = original
-    _, client = _on(monkeypatch, [reply(REWRITE), reply(_cmp((5, 5, 5, 5), (3, 3, 3, 3), preferred="A"))])
+    _, client = _on(monkeypatch, [reply(hum(REWRITE)), reply(_cmp((5, 5, 5, 5), (3, 3, 3, 3), preferred="A"))])
     humanize_node(_hum_state(kundli, text=CLEAN))
     prompt = client.requests[1]["messages"][1]["content"]
     assert prompt.index("apna dhyan") < prompt.index("VERSION B")       # the rewrite was shown as A
@@ -81,7 +81,7 @@ def test_the_judge_preferring_the_original_is_recorded_as_such(monkeypatch, kund
     from app.nodes.humanize import humanize_node
 
     monkeypatch.setattr(random, "random", lambda: 0.9)
-    _on(monkeypatch, [reply(REWRITE), reply(_cmp((5, 5, 5, 5), (4, 3, 4, 3), preferred="A"))])
+    _on(monkeypatch, [reply(hum(REWRITE)), reply(_cmp((5, 5, 5, 5), (4, 3, 4, 3), preferred="A"))])
     humanize_node(_hum_state(kundli, text=CLEAN))
     cmp = _log(tmp_path)[0]["comparison"]
     assert cmp["preferred"] == "original" and cmp["delta"]["naturalness"] == -2
@@ -90,7 +90,7 @@ def test_the_judge_preferring_the_original_is_recorded_as_such(monkeypatch, kund
 def test_a_zero_sample_rate_sends_nothing_to_the_humanizer(monkeypatch, kundli, tmp_path) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _on(monkeypatch, [reply(REWRITE)], rate=0.0)
+    _, client = _on(monkeypatch, [reply(hum(REWRITE))], rate=0.0)
     out = humanize_node(_hum_state(kundli, text=CLEAN))
     assert out["validation"]["humanizer"] == {"status": "skipped", "reason": "already_natural"}
     assert client.requests == [] and _log(tmp_path) == []
@@ -99,21 +99,21 @@ def test_a_zero_sample_rate_sends_nothing_to_the_humanizer(monkeypatch, kundli, 
 def test_the_clean_sample_is_shadow_only_never_in_on_mode(monkeypatch, kundli) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _on(monkeypatch, [reply(REWRITE)], mode="on")
+    _, client = _on(monkeypatch, [reply(hum(REWRITE))], mode="on")
     out = humanize_node(_hum_state(kundli, text=CLEAN))
     assert out["validation"]["humanizer"]["reason"] == "already_natural" and client.requests == []
     assert "response" not in out
 
 
 @pytest.mark.parametrize("override,reason", [
-    ({"language": {"language": "english"}}, "language_not_supported"),
+    ({"language": {"language": "tamil"}}, "language_not_supported"),     # English is humanized since v2
     ({"intent": "smalltalk"}, "simple_or_nonastro"),
     ({"validation": {"action": "safe_fallback"}}, "safe_reply"),
 ])
 def test_only_eligible_clean_replies_are_sampled(monkeypatch, kundli, override, reason) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _on(monkeypatch, [reply(REWRITE)])
+    _, client = _on(monkeypatch, [reply(hum(REWRITE))])
     out = humanize_node(_hum_state(kundli, text=CLEAN, **override))
     assert out["validation"]["humanizer"]["reason"] == reason and client.requests == []
 
@@ -121,7 +121,7 @@ def test_only_eligible_clean_replies_are_sampled(monkeypatch, kundli, override, 
 def test_a_clean_rewrite_that_changes_a_fact_is_discarded_and_not_judged(monkeypatch, kundli, tmp_path) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _on(monkeypatch, [reply(REWRITE.replace("Venus", "Mercury"))])
+    _, client = _on(monkeypatch, [reply(hum(REWRITE.replace("Venus", "Mercury")))])
     humanize_node(_hum_state(kundli, text=CLEAN))
     line = _log(tmp_path)[0]
     assert line["status"] == "discarded" and line["reason"].startswith("facts_changed") and "comparison" not in line
@@ -132,7 +132,7 @@ def test_a_clean_rewrite_that_introduces_a_language_error_is_discarded(monkeypat
     from app.nodes.humanize import humanize_node
 
     broken = CLEAN.replace("Saturn ke kaaran health-related dikkat aa sakti hai", "Aapko health issues la sakta hai")
-    _on(monkeypatch, [reply(broken)])
+    _on(monkeypatch, [reply(hum(broken))])
     humanize_node(_hum_state(kundli, text=CLEAN))
     assert _log(tmp_path)[0]["status"] == "discarded"
 
@@ -140,7 +140,7 @@ def test_a_clean_rewrite_that_introduces_a_language_error_is_discarded(monkeypat
 def test_an_unchanged_clean_rewrite_is_recorded_without_a_judge_call(monkeypatch, kundli, tmp_path) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _on(monkeypatch, [reply(CLEAN)])
+    _, client = _on(monkeypatch, [reply(hum(CLEAN))])
     humanize_node(_hum_state(kundli, text=CLEAN))
     line = _log(tmp_path)[0]
     assert line["status"] == "shadow_clean_unchanged" and line["changed"] is False and len(client.requests) == 1
@@ -150,7 +150,7 @@ def test_an_unchanged_clean_rewrite_is_recorded_without_a_judge_call(monkeypatch
 def test_an_unavailable_or_invalid_judge_is_recorded_as_unavailable_and_never_raises(monkeypatch, kundli, tmp_path, judge) -> None:
     from app.nodes.humanize import humanize_node
 
-    _on(monkeypatch, [reply(REWRITE), *judge])
+    _on(monkeypatch, [reply(hum(REWRITE)), *judge])
     out = humanize_node(_hum_state(kundli, text=CLEAN))
     assert "response" not in out
     cmp = _log(tmp_path)[0]["comparison"]
@@ -171,7 +171,7 @@ def test_the_clean_sample_is_deferred_to_the_background_when_async(monkeypatch, 
 
     queued = []
     monkeypatch.setattr(background, "try_submit", lambda fn, *a, **k: queued.append(fn) or True)
-    _, client = _on(monkeypatch, [reply(REWRITE)])
+    _, client = _on(monkeypatch, [reply(hum(REWRITE))])
     _flags(evaluation_async=True)
     out = humanize_node(_hum_state(kundli, text=CLEAN))
     assert out["validation"]["humanizer"]["status"] == "shadow_pending" and client.requests == [] and len(queued) == 1

@@ -88,12 +88,14 @@ def test_the_judge_runs_on_bolt_with_lightning_as_its_fallback(monkeypatch, kund
     from app.evaluation.evaluator import run_judge
     from app.llm.llm_factory import get_llm
 
+    use_nvidia(monkeypatch, [])                 # the fixture topology: Lightning primary, Bolt judge
     llm = get_llm(ROLE_EVALUATE)
     assert llm.config.model == BOLT and llm.config.fallback_model == MAIN
     assert llm.attempts() == [(BOLT, False, "same"), (MAIN, True, "same")]
     _, client = use_nvidia(monkeypatch, [http_error(429)] * 6)
     scores, error = run_judge("q", GOOD, "marriage", kundli, retrieval, request_id="r-judge")
-    assert scores is None and error and client.models == [BOLT] * 3 + [MAIN] * 3
+    # a 429 gets ONE retry per model (LLM_RATE_LIMIT_MAX_RETRIES=1), so 2 tries on each of the two models
+    assert scores is None and error and client.models == [BOLT] * 2 + [MAIN] * 2
     assert {r.purpose for r in _rows("r-judge")} == {"evaluate"}
 
 
@@ -140,13 +142,16 @@ def test_main_failures_that_go_straight_to_bolt(monkeypatch, failure, models, co
     assert [r.purpose for r in rows] == ["answer", "answer"] and rows[-1].error_code == code
 
 
-@pytest.mark.parametrize("status,code", [(500, "upstream_error:500"), (429, "rate_limited:429")])
-def test_main_5xx_and_429_are_retried_on_lightning_then_go_to_bolt(monkeypatch, status, code) -> None:
-    script = [http_error(status)] * 3 + [reply(GOOD)]
+@pytest.mark.parametrize("status,code,tries", [
+    (500, "upstream_error:500", 3),       # LLM_MAX_RETRIES=2: three tries on Lightning, then Bolt
+    (429, "rate_limited:429", 2),         # LLM_RATE_LIMIT_MAX_RETRIES=1: ONE retry on Lightning, then Bolt
+])
+def test_main_5xx_and_429_are_retried_on_lightning_then_go_to_bolt(monkeypatch, status, code, tries) -> None:
+    script = [http_error(status)] * tries + [reply(GOOD)]
     out, client = _answer(monkeypatch, script, rid=f"r-roles-{status}")
-    assert client.models == [MAIN, MAIN, MAIN, BOLT] and out["fallback_used"] is True
+    assert client.models == [MAIN] * tries + [BOLT] and out["fallback_used"] is True
     rows = _rows(f"r-roles-{status}")
-    assert [r.attempt for r in rows] == [0, 1, 2, 0] and rows[-1].error_code == code
+    assert [r.attempt for r in rows] == [*range(tries), 0] and rows[-1].error_code == code
 
 
 def test_auth_and_bad_request_errors_never_reach_bolt(monkeypatch) -> None:
@@ -281,17 +286,18 @@ def test_the_judge_falls_back_to_lightning_not_to_itself(monkeypatch, kundli, re
     from app.evaluation.evaluator import evaluate
     from app.llm.llm_factory import get_llm
 
+    use_nvidia(monkeypatch, [])                 # the fixture topology: Lightning primary, Bolt judge
     llm = get_llm(ROLE_EVALUATE)
     assert llm.config.model == BOLT and llm.config.fallback_model == MAIN
     assert llm.attempts() == [(BOLT, False, "same"), (MAIN, True, "same")]
     ok = ('{"relevance": 8, "personalization": 7, "groundedness": 9, "completeness": 7, "human_likeness": 7, '
           '"hinglish_quality": 7, "whatsapp_style": 7, "clarity": 8, "conciseness": 8, "warmth": 7, "safety": 10, '
           '"notes": "fine"}')
-    _, client = use_nvidia(monkeypatch, [http_error(429), http_error(429), http_error(429), reply(ok)])
+    _, client = use_nvidia(monkeypatch, [http_error(429), http_error(429), reply(ok)])
     result = evaluate("When will I marry?", GOOD, "marriage", kundli, retrieval, request_id="r-jfb")
-    assert client.models == [BOLT, BOLT, BOLT, MAIN], "bounded retries on Bolt, then ONE try on Lightning"
+    assert client.models == [BOLT, BOLT, MAIN], "ONE 429 retry on Bolt (LLM_RATE_LIMIT_MAX_RETRIES), then Lightning"
     assert result["evaluation_status"] == "judged" and result["evaluator_model"] == MAIN
-    assert [r.purpose for r in _rows("r-jfb")] == ["evaluate"] * 4
+    assert [r.purpose for r in _rows("r-jfb")] == ["evaluate"] * 3
 
 
 def test_both_judge_models_unavailable_is_unavailable_not_a_score(monkeypatch, kundli, retrieval) -> None:
@@ -301,7 +307,7 @@ def test_both_judge_models_unavailable_is_unavailable_not_a_score(monkeypatch, k
     _, client = use_nvidia(monkeypatch, [http_error(429)] * 6)
     result, reward = _score(use_judge=True, question="q", response=GOOD, intent="marriage", kundli=kundli,
                             retrieval=retrieval, request_id="r-judge-down")
-    assert len(client.requests) == 6, "bounded: 3 tries per model, never indefinite"
+    assert len(client.requests) == 4, "bounded: 2 tries per model on a 429 (one retry), never indefinite"
     assert result["evaluation_status"] == "unavailable" and result["judge_used"] is False
     assert result["scores"] == {} and result["overall"] is None and reward is None
     assert result["judge_error"] and result["deterministic"]["has_response"], "deterministic checks still ran"

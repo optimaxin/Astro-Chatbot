@@ -11,7 +11,7 @@ from app.llm.usage_tracker import usage_tracker
 from app.logging_setup import get_logger
 from app.evaluation.response_quality import VALIDATOR_VERSION
 from app.memory.redis_memory import memory
-from app.observability.llm_trace import build_trace, shipped, turn_outcome, validation_status
+from app.observability.llm_trace import build_trace, shipped, stage_summary, turn_outcome, validation_status
 from app.prompts.builder import PROMPT_VERSION
 from app.state.chatbot_state import ChatbotState
 
@@ -102,6 +102,20 @@ def generate_response_node(state: ChatbotState) -> dict[str, Any]:
         "fallback_used": result.usage.fallback_used,
         "generation_failed": False,
     }
+
+
+def _snapshot_check(state: ChatbotState) -> dict[str, Any]:
+    """Final check that every stage of the turn worked from the chart snapshot the context
+    stage recorded: the chart is hashed again here and compared."""
+    recorded = (state.get("chart_snapshot") or {}).get("id")
+    if not recorded:
+        return {"id": None, "consistent": None}
+    from app.kundli.chart_snapshot import snapshot_id_of
+
+    now = snapshot_id_of(state.get("kundli"))
+    if now != recorded:
+        log.error("chart snapshot changed during the turn", extra={"recorded": recorded, "now": now})
+    return {"id": recorded, "consistent": now == recorded}
 
 
 def save_metrics_node(state: ChatbotState) -> dict[str, Any]:
@@ -222,12 +236,17 @@ def save_metrics_node(state: ChatbotState) -> dict[str, Any]:
         "reward": state.get("reward", 0.0),
         # Every model call of this turn and what validation made of it (no text).
         "llm_trace": build_trace(calls, state),
+        # Per-stage (intent / primary / fallback / quality / humanization) and per-request usage.
+        "stage_summary": stage_summary(calls, {**state, "chart_snapshot": _snapshot_check(state)}),
         "validation_outcome": turn_outcome(state),
         "errors": state.get("errors", []),
         "generation_failed": failed,
         "history_persisted": not failed,
         "redis_configured": settings.redis.configured,
     }
+    from app.observability import stage_metrics
+
+    stage_metrics.record(metrics["stage_summary"])
 
     log.info(
         "turn complete",

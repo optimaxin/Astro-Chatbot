@@ -19,10 +19,31 @@ MAIN = "nvidia/nemotron-3.5-lightning-30b-a3b"
 BOLT = "nvidia/nemotron-3.5-bolt-e4b"
 ULTRA = "nvidia/nemotron-3-ultra-550b-a55b"
 GOOD = "Your 7th lord Jupiter sits in your 3rd house, which traditionally favours meeting someone through your circle."
-VERDICT_PASS = json.dumps({"quality_score": 9, "factual_accuracy": 9, "chart_consistency": 9, "relevance": 9,
-                           "language_quality": 9, "policy_compliance": 10, "issues": [], "decision": "PASS"})
-VERDICT_REJECT = json.dumps({"quality_score": 3, "factual_accuracy": 2, "chart_consistency": 3, "relevance": 8,
-                             "language_quality": 8, "policy_compliance": 9, "issues": ["wrong house"], "decision": "REJECT"})
+WRONG_QUOTE = "Your 7th lord Jupiter sits in your 5th house"          # what the wrong-house reply says
+CHART_LINE = "7th (marriage, partnership): Pisces, lord Jupiter (in 3rd); occupants: Moon"   # a line of the test chart
+
+
+def issue(check: str = "kundli_accuracy", severity: str = "CONFIRMED_ERROR", quote: str = WRONG_QUOTE,
+          evidence: str = CHART_LINE, description: str = "Jupiter is placed in the 3rd house, not the 5th.") -> dict:
+    return {"check": check, "severity": severity, "quote": quote, "evidence": evidence, "description": description}
+
+
+def verdict(*issues: dict, score: int = 95) -> str:
+    """A Quality Checker reply in the v3 contract: a list of issues, none = pass."""
+    return json.dumps({"status": "evaluated", "overall_score": score, "issues": list(issues)})
+
+
+def hum(text: str, language: str = "hinglish", **over) -> str:
+    """A Humanizer reply in the v2 contract: one bubble per paragraph of `text`."""
+    bubbles = [p.strip() for p in text.split(chr(10) * 2) if p.strip()]
+    return json.dumps({"status": "success", "humanized_bubbles": bubbles, "language": language,
+                       "meaning_preserved": True, **over}, ensure_ascii=False)
+
+
+VERDICT_PASS = verdict()
+# A CONFIRMED_ERROR about the wrong-house reply: the quote is in it, the evidence is a line of the chart.
+WRONG_HOUSE_REPLY = GOOD.replace("3rd house", "5th house")
+VERDICT_REJECT = verdict(issue(), score=30)
 
 
 @pytest.fixture(autouse=True)
@@ -35,6 +56,10 @@ def _isolated(tmp_path, monkeypatch):
     monkeypatch.setattr(usage_ledger, "_increment_redis", lambda record: False)
     from app.nodes import humanize
 
+    from app.llm import reliability
+
+    reliability.checker_guard.reset()
+    reliability.humanizer_guard.reset()
     monkeypatch.setattr(quality_check, "SHADOW_LOG", tmp_path / "qc.jsonl")
     monkeypatch.setattr(humanize, "SHADOW_LOG", tmp_path / "hm.jsonl")
     s = settings_module.settings
@@ -98,16 +123,20 @@ def _answer_call(state):
                                     request_id=state["request_id"])
 
 
-def test_the_shipped_defaults_are_advisory_shadow_roles(monkeypatch) -> None:
+def test_the_shipped_defaults_are_off_and_shadow_is_opt_in(monkeypatch) -> None:
     from app.config.settings import NvidiaSettings, PipelineFlags
 
     for name in ("QUALITY_CHECKER_MODE", "QUALITY_CHECKER_SAMPLE_RATE", "HUMANIZER_MODE",
-                 "NVIDIA_QUALITY_CHECKER_MODEL", "NVIDIA_HUMANIZER_MODEL"):
+                 "NVIDIA_QUALITY_CHECKER_MODEL", "NVIDIA_HUMANIZER_MODEL", "QUALITY_MODEL", "HUMANIZATION_MODEL"):
         monkeypatch.delenv(name, raising=False)
     flags, nvidia = PipelineFlags(), NvidiaSettings()
     assert (flags.quality_checker_mode, flags.quality_checker_sample_rate) == ("shadow", 0.1)
-    assert flags.humanizer_mode == "shadow"                        # never "on" by default
-    assert nvidia.quality_checker == ULTRA and nvidia.humanizer == ""
+    assert flags.humanizer_mode == "live"                          # approved 2026-11-29; "off" needs an explicit value
+    assert nvidia.quality_checker == ULTRA and nvidia.humanizer == "nvidia/nemotron-3.5-lightning-30b-a3b"
+    monkeypatch.setenv("QUALITY_CHECKER_MODE", "shadow")
+    monkeypatch.setenv("HUMANIZER_MODE", "shadow")
+    opted_in = PipelineFlags()
+    assert (opted_in.quality_checker_mode, opted_in.humanizer_mode) == ("shadow", "shadow")
 
 
 def test_a_switched_off_checker_does_nothing(kundli) -> None:
@@ -120,11 +149,11 @@ def test_a_switched_off_checker_does_nothing(kundli) -> None:
 def test_shadow_mode_records_a_verdict_on_the_checker_model_and_leaves_the_reply_alone(monkeypatch, kundli) -> None:
     from app.nodes.quality_check import quality_check_node
 
-    _, client = _qc_on(monkeypatch, [reply(GOOD), reply(VERDICT_REJECT)])
-    state = _qc_state(kundli)
+    _, client = _qc_on(monkeypatch, [reply(WRONG_HOUSE_REPLY), reply(VERDICT_REJECT)])
+    state = _qc_state(kundli, response=WRONG_HOUSE_REPLY)
     _answer_call(state)
     out = quality_check_node(state)
-    assert out["quality_check"]["status"] == "REJECT" and "response" not in out      # advisory: nothing is rewritten
+    assert out["quality_check"]["status"] == "CONFIRMED_ERROR" and "response" not in out      # advisory: nothing is rewritten
     assert client.models == [MAIN, ULTRA]
     check = [r for r in _rows(state["request_id"]) if r.purpose == "quality_check"]
     assert len(check) == 1 and check[0].model == ULTRA and check[0].success
@@ -182,7 +211,7 @@ def test_the_checker_never_grades_its_own_work(monkeypatch, kundli) -> None:
 
 @pytest.mark.parametrize("override,reason", [
     ({"intent": "smalltalk"}, "simple_or_nonastro"),
-    ({"answer_depth": "simple"}, "simple_or_nonastro"),
+    ({"answer_depth": "simple", "question": "What is my Lagna?"}, "simple_or_nonastro"),
     ({"generation_failed": True}, "no_answer"),
     ({"response": ""}, "no_answer"),
 ])
@@ -195,6 +224,18 @@ def test_turns_with_nothing_to_judge_make_no_checker_call(monkeypatch, kundli, o
     out = quality_check_node(state)["quality_check"]
     assert out == {"status": "SKIPPED", "reason": reason}
     assert client.models == [MAIN]                                      # only the answer call, no checker call
+
+
+def test_a_short_direct_question_is_still_checked(monkeypatch, kundli) -> None:
+    """Optimization round: "Mera career kaisa rahega?" is `simple` depth (one 15–35 word message) but it is a real
+    chart reading, so the checker still judges it; only a bare fact lookup or an acknowledgement is skipped."""
+    from app.nodes.quality_check import skip_reason
+
+    state = _qc_state(kundli, answer_depth="simple", question="Mera career kaisa rahega?")
+    delivered = {"source": "primary", "model": MAIN, "call": None}
+    _qc_on(monkeypatch, [reply(GOOD)])
+    assert skip_reason(state, delivered) is None
+    assert skip_reason({**state, "question": "What is my Lagna?"}, delivered) == "simple_or_nonastro"
 
 
 def test_a_safe_or_deterministic_reply_is_not_sent_to_the_checker(monkeypatch, kundli) -> None:
@@ -253,7 +294,7 @@ def test_the_checker_is_inert_when_nvidia_is_not_the_active_provider(monkeypatch
 
     other = dataclasses.replace(settings_module.settings, llm_provider="openrouter")
     monkeypatch.setattr(llm_factory, "settings", other)
-    monkeypatch.setattr(quality_check, "get_llm", lambda *a, **k: pytest.fail("no model call is allowed"))
+    monkeypatch.setattr(quality_check, "optional_llm", lambda *a, **k: pytest.fail("no model call is allowed"))
     _flags(quality_checker_mode="shadow", quality_checker_sample_rate=1.0)
     _nvidia(quality_checker=ULTRA)
     assert quality_check_node(_qc_state(kundli)) == {}
@@ -275,7 +316,9 @@ def test_the_shadow_log_holds_ids_and_scores_but_no_reply_or_question_text(monke
 
 @pytest.mark.parametrize("status,det,expected", [
     ("PASS", "passed", "both_clean"), ("PASS", "regenerated", "deterministic_only"),
-    ("REPAIR", "passed", "checker_only"), ("REJECT", "safe_fallback", "both_flagged"),
+    ("STYLE_ISSUE", "passed", "both_clean"),                              # wording is the Humanizer's business
+    ("CONFIRMED_ERROR", "passed", "checker_only"), ("UNSUPPORTED_CLAIM", "passed", "checker_only"),
+    ("CONFIRMED_ERROR", "safe_fallback", "both_flagged"),
     ("UNAVAILABLE", "passed", "checker_unavailable"),
 ])
 def test_agreement_between_the_checker_and_the_deterministic_layer(status, det, expected) -> None:
@@ -285,7 +328,9 @@ def test_agreement_between_the_checker_and_the_deterministic_layer(status, det, 
 
 
 @pytest.mark.parametrize("raw", ["", "PASS", '{"decision": "PASS"}', '{"quality_score": 99, "decision": "PASS"}',
-                                 VERDICT_PASS.replace("PASS", "MAYBE")])
+                                 VERDICT_PASS.replace("evaluated", "done"),
+                                 verdict(issue(severity="MAYBE")),                      # not a documented severity
+                                 verdict(issue(check="vibes"))])                        # not a documented check
 def test_a_malformed_verdict_is_not_a_verdict(raw) -> None:
     from app.prompts.roles.quality_checker import parse_verdict
 
@@ -295,11 +340,14 @@ def test_a_malformed_verdict_is_not_a_verdict(raw) -> None:
 def test_a_verdict_wrapped_in_prose_is_still_parsed() -> None:
     from app.prompts.roles.quality_checker import parse_verdict
 
-    assert parse_verdict(f"Here you go:\n{VERDICT_REJECT}\nThanks").decision == "REJECT"
+    parsed = parse_verdict(f"Here you go:\n{VERDICT_REJECT}\nThanks", reply=WRONG_HOUSE_REPLY, facts_block=CHART_LINE)
+    assert parsed.decision == "CONFIRMED_ERROR"
 
 
 # ═════════════════════════ Humanizer ═════════════════════════
-HING_BAD = "Abhi aap Venus Mahadasha chal rahe hain.\n\nAapko health issues la sakta hai, isliye dhyan rakhiye."
+# A rewrite may not add a planet (post_rewrite: "planet_added"), so Saturn is already in the original.
+HING_BAD = ("Abhi aap Venus Mahadasha chal rahe hain.\n\n"
+            "Saturn ke kaaran aapko health issues la sakta hai, isliye dhyan rakhiye.")
 HING_GOOD = "Abhi aapki Venus Mahadasha chal rahi hai.\n\nSaturn ke kaaran health-related dikkat aa sakti hai, isliye dhyan rakhiye."
 
 
@@ -328,7 +376,7 @@ def test_the_humanizer_is_off_by_default(kundli) -> None:
 def test_a_better_rewrite_that_keeps_every_fact_is_applied_with_one_call(monkeypatch, kundli) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _hum_on(monkeypatch, [reply(HING_GOOD)])
+    _, client = _hum_on(monkeypatch, [reply(hum(HING_GOOD))])
     state = _hum_state(kundli)
     out = humanize_node(state)
     report = out["validation"]["humanizer"]
@@ -341,7 +389,7 @@ def test_a_better_rewrite_that_keeps_every_fact_is_applied_with_one_call(monkeyp
 def test_shadow_mode_records_the_decision_but_keeps_the_original(monkeypatch, kundli, tmp_path) -> None:
     from app.nodes.humanize import humanize_node
 
-    _hum_on(monkeypatch, [reply(HING_GOOD)], mode="shadow", evaluation_async=False)
+    _hum_on(monkeypatch, [reply(hum(HING_GOOD))], mode="shadow", evaluation_async=False)
     state = _hum_state(kundli)
     out = humanize_node(state)
     assert out["validation"]["humanizer"]["status"] == "shadow_recorded" and "response" not in out
@@ -357,7 +405,7 @@ def test_the_shadow_humanizer_never_waits_for_the_model(monkeypatch, kundli) -> 
 
     submitted = []
     monkeypatch.setattr(background, "try_submit", lambda fn, *a, **k: submitted.append(fn) or True)
-    _, client = _hum_on(monkeypatch, [reply(HING_GOOD)], mode="shadow", evaluation_async=True)
+    _, client = _hum_on(monkeypatch, [reply(hum(HING_GOOD))], mode="shadow", evaluation_async=True)
     out = humanize_node(_hum_state(kundli))
     assert out["validation"]["humanizer"]["status"] == "shadow_pending" and "response" not in out
     assert client.requests == [] and len(submitted) == 1                # the model call is deferred to the worker
@@ -379,14 +427,14 @@ def test_a_shadow_humanizer_failure_is_recorded_and_never_reaches_the_reply(monk
     (HING_GOOD.replace("Abhi aapki", "Aapki").replace("chal rahi hai", "chal chuki thi"), "facts_changed"),        # present turned into past
     (HING_GOOD.replace("aa sakti hai", "zaroor aayegi"), "facts_changed"),          # certainty raised
     (HING_GOOD + " Aapki Jupiter 10th house mein hai.", None),                      # a new claim / structure change
-    (HING_GOOD.replace("\n\n", " "), "paragraph_structure_changed"),                # bubbles merged
+    (HING_GOOD.replace("\n\n", " "), "merge_without_saving"),       # bubbles merged with nothing removed
     ("```json\n{\"reply\": \"x\"}\n```", None),                                       # a JSON fragment
     ("Here is the improved reply: " + HING_GOOD, None),                             # chatter around the answer
 ])
 def test_a_rewrite_that_breaks_a_rule_is_discarded_and_the_original_kept(monkeypatch, kundli, rewrite, why) -> None:
     from app.nodes.humanize import humanize_node
 
-    _hum_on(monkeypatch, [reply(rewrite)])
+    _hum_on(monkeypatch, [reply(hum(rewrite))])
     out = humanize_node(_hum_state(kundli))
     report = out["validation"]["humanizer"]
     assert report["status"] == "discarded", report
@@ -403,19 +451,29 @@ def test_an_empty_answer_from_the_humanizer_keeps_the_original(monkeypatch, kund
     assert out["validation"]["humanizer"]["status"] in ("failed", "discarded") and "response" not in out
 
 
-def test_a_rewrite_that_is_not_better_is_discarded(monkeypatch, kundli) -> None:
+def test_a_reply_returned_unchanged_is_a_valid_outcome_not_a_rejection(monkeypatch, kundli) -> None:
     from app.nodes.humanize import humanize_node
 
-    _hum_on(monkeypatch, [reply(HING_BAD)])                              # returns the text unchanged
+    _hum_on(monkeypatch, [reply(hum(HING_BAD))])                              # the model judged it already natural
+    out = humanize_node(_hum_state(kundli))
+    report = out["validation"]["humanizer"]
+    assert report["status"] == "unchanged" and report["post_validation"]["passed"] and "response" not in out
+
+
+def test_a_changed_rewrite_that_is_not_better_is_discarded(monkeypatch, kundli) -> None:
+    from app.nodes.humanize import humanize_node
+
+    worse = HING_BAD.replace("chal rahe hain", "chal rahe hain, jaise ki aap jaante hain")
+    _hum_on(monkeypatch, [reply(hum(worse))])
     report = humanize_node(_hum_state(kundli))["validation"]["humanizer"]
-    assert report["status"] == "discarded" and report["reason"] == "not_better"
+    assert report["status"] == "discarded" and report["reason"] == "not_better" and report["restored_validated"]
 
 
 def test_a_rewrite_in_the_wrong_script_is_discarded(monkeypatch, kundli) -> None:
     from app.nodes.humanize import humanize_node
 
     deva = "अभी आपकी बुध महादशा चल रही है।\n\nशनि के कारण स्वास्थ्य संबंधी दिक्कत आ सकती है, इसलिए ध्यान रखिए।"
-    _hum_on(monkeypatch, [reply(deva)])
+    _hum_on(monkeypatch, [reply(hum(deva))])
     report = humanize_node(_hum_state(kundli))["validation"]["humanizer"]
     assert report["status"] == "discarded"
 
@@ -430,9 +488,9 @@ def test_a_failed_humanizer_call_keeps_the_original_and_is_not_retried_into_a_pa
 
 
 @pytest.mark.parametrize("override,reason", [
-    ({"language": {"language": "english"}}, "language_not_supported"),
+    ({"language": {"language": "tamil"}}, "language_not_supported"),     # English is humanized since v2
     ({"intent": "smalltalk"}, "simple_or_nonastro"),
-    ({"answer_depth": "simple"}, "simple_or_nonastro"),
+    ({"answer_depth": "simple", "question": "What is my Lagna?"}, "simple_or_nonastro"),
     ({"generation_failed": True}, "no_answer"),
     ({"model_used": "rule:language-switch"}, "deterministic_reply"),
     ({"validation": {"action": "safe_fallback"}}, "safe_reply"),
@@ -440,7 +498,7 @@ def test_a_failed_humanizer_call_keeps_the_original_and_is_not_retried_into_a_pa
 def test_replies_that_should_not_be_polished_make_no_model_call(monkeypatch, kundli, override, reason) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _hum_on(monkeypatch, [reply(HING_GOOD)])
+    _, client = _hum_on(monkeypatch, [reply(hum(HING_GOOD))])
     report = humanize_node(_hum_state(kundli, **override))["validation"]["humanizer"]
     assert report == {"status": "skipped", "reason": reason}, report
     assert client.requests == []
@@ -449,7 +507,7 @@ def test_replies_that_should_not_be_polished_make_no_model_call(monkeypatch, kun
 def test_an_already_natural_reply_is_not_sent_to_the_humanizer(monkeypatch, kundli) -> None:
     from app.nodes.humanize import humanize_node
 
-    _, client = _hum_on(monkeypatch, [reply(HING_GOOD)])
+    _, client = _hum_on(monkeypatch, [reply(hum(HING_GOOD))])
     report = humanize_node(_hum_state(kundli, text=HING_GOOD))["validation"]["humanizer"]
     assert report == {"status": "skipped", "reason": "already_natural"} and client.requests == []
 
@@ -458,11 +516,11 @@ def test_the_humanizer_has_its_own_prompt_and_low_temperature(monkeypatch, kundl
     from app.nodes.humanize import humanize_node
     from app.prompts.roles.humanizer import HUMANIZER_SYSTEM_PROMPT
 
-    _, client = _hum_on(monkeypatch, [reply(HING_GOOD)])
+    _, client = _hum_on(monkeypatch, [reply(hum(HING_GOOD))])
     humanize_node(_hum_state(kundli))
     request = client.requests[0]
     assert request["messages"][0]["content"].startswith(HUMANIZER_SYSTEM_PROMPT[:80])
-    assert request["temperature"] <= 0.3 and request["max_tokens"] <= 700
+    assert request["temperature"] <= 0.3 and request["max_tokens"] <= 900
 
 
 def test_the_humanizer_runs_after_validation_in_the_graph() -> None:
@@ -548,13 +606,13 @@ def _turn(monkeypatch, script, rid_suffix, **flags):
     [reply(VERDICT_REJECT)], [http_error(500)] * 4, [reply("garbage")], [reply(VERDICT_PASS)]])
 def test_shadow_roles_do_not_change_the_delivered_reply(monkeypatch, turn_env, checker_script) -> None:
     baseline = _turn(monkeypatch, [reply(HING_BAD)], "off", humanizer_mode="off", quality_checker_mode="off")
-    shadow = _turn(monkeypatch, [reply(HING_BAD), reply(HING_GOOD), *checker_script], "on",
+    shadow = _turn(monkeypatch, [reply(HING_BAD), reply(hum(HING_GOOD)), *checker_script], "on",
                    humanizer_mode="shadow", quality_checker_mode="shadow", quality_checker_sample_rate=1.0)
     assert shadow["response"] == baseline["response"] and shadow["response"].strip()
     for key in ("model", "response_source", "response_purpose", "final_validation", "response_edits"):
         assert shadow["metrics"][key] == baseline["metrics"][key], key
     assert shadow["metrics"]["humanizer"]["status"] == "shadow_recorded"
-    assert shadow["metrics"]["quality_check"]["status"] in ("REJECT", "PASS", "UNAVAILABLE")
+    assert shadow["metrics"]["quality_check"]["status"] in ("FAIL", "PASS", "UNAVAILABLE")
     assert "humanizer" not in shadow["metrics"]["response_edits"]
 
 

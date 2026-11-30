@@ -39,6 +39,7 @@ class NvidiaProvider(ProviderAdapter):
             benchmark=n.benchmark,
             quality=n.quality_checker,
             humanizer=n.humanizer,
+            classifier_fallback=n.classifier_fallback,
         )
 
     def prepare(

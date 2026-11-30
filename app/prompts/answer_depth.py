@@ -55,10 +55,34 @@ _SECOND_QUESTION = re.compile(
 # is normal depth even inside a broad life area.
 _SPECIFIC_FACTOR = re.compile(
     r"\b\d{1,2}(?:st|nd|rd|th)\s+(?:house|lord|bhav)\b|\blord\b|\bnavamsa\b|\bD9\b|\bwhich\s+period\b"
-    r"|भाव|स्वामी",
+    # Whole Devanagari words only: "भाव" (house) must not match inside "स्वभाव" (nature) or "प्रभाव" (effect).
+    r"|(?<![ऀ-ॿ])भाव(?![ऀ-ॿ])|(?<![ऀ-ॿ])स्वामी(?![ऀ-ॿ])",
     re.I)
 # Tag questions are not a second question: "My Mercury is in the 7th, right?"
 _TAG_QUESTION = re.compile(r"\b(?:right|correct|na|hai\s+na)\s*\?", re.I)
+
+# A short, single, question-form ask about one life area ("Mera career kaisa rahega?",
+# "Love marriage hogi ya arranged?"): answered directly, in one message. An open request
+# ("Tell me about my career", "shaadi ke baare mein batao") is not this: it asks for more.
+DIRECT_MAX_WORDS = 8
+_OPEN_REQUEST = re.compile(
+    r"\b(?:tell\s+me|describe|explain|elaborate|batao|bataiye|batayiye|bataye|samjhao|samjhaiye|baare\s+mein|"
+    r"bare\s+mein|about\s+my)\b|बताइए|बताओ|बताएं|समझाइए|बारे\s+में",
+    re.I)
+_QUESTION_FORM = re.compile(
+    r"\?|\b(?:kya|kaisa|kaisi|kaise|kab|kitna|kitni|kitne|kaun|hogi|hoga|rahega|rahegi|milegi|milega|how|when|"
+    r"will|should|can|is|are|do|does|which)\b|क्या|कैसा|कैसी|कैसे|कब|कितना|होगी|होगा|रहेगा|रहेगी",
+    re.I)
+
+
+def is_direct_question(question: str | None) -> bool:
+    """Pure. A short single question about the user's life, with no request for depth."""
+    q = (question or "").strip()
+    if not q or len(q.split()) > DIRECT_MAX_WORDS or _ACKNOWLEDGEMENT.match(q) or _FACT_LOOKUP.search(q):
+        return False
+    if _OPEN_REQUEST.search(q) or _DEPTH_REQUEST.search(q) or _SPECIFIC_FACTOR.search(q) or _SECOND_QUESTION.search(q):
+        return False
+    return q.count("?") - len(_TAG_QUESTION.findall(q)) <= 1 and bool(_QUESTION_FORM.search(q))
 
 
 @dataclass(frozen=True)
@@ -77,26 +101,31 @@ class Budget:
 # and the advice taking two of its four messages.
 MESSAGE_SIZE = "1–2 short sentences (15–30 words)"
 
+# Optimization round (2026-11-29), targets revised on approval: simple 15–35 words, normal 35–65, detailed
+# 65–100 — the earlier 40–80 / 70–110 / 100–140 budgets were the "excessively long" replies, while the first
+# 35–55 / 55–90 trial over-compressed (judged helpfulness fell), so the bands were widened. Never trade a chart
+# fact or a useful answer for the word count.
 BUDGETS: dict[str, Budget] = {
-    SIMPLE: Budget("ONE message", "15–30 words"),
-    NORMAL: Budget("TWO or THREE messages", "40–80 words in total"),
-    DETAILED: Budget("FOUR messages", "70–110 words in total"),
-    COMPLEX: Budget("FOUR messages", "100–140 words in total"),
+    SIMPLE: Budget("ONE message", "15–35 words"),
+    NORMAL: Budget("TWO or THREE messages", "35–65 words in total"),
+    DETAILED: Budget("FOUR messages", "65–100 words in total"),
+    COMPLEX: Budget("FOUR messages", "70–100 words in total"),
 }
 
 # The order of the content messages, per depth. Simple answers have one.
 _STRUCTURE = {
     NORMAL: ("the direct answer to their concern, warmly and in plain words; then the chart fact behind it and "
-             "what it means for them; then, if it helps, one practical suggestion"),
+             "what it means for them; then, if it helps, what they can do about it"),
     DETAILED: ("(1) the direct answer: the main thing their chart shows for this question, in warm, simple words — "
-               "not a greeting; (2) what that means in their everyday life — the human side, no new placement; "
+               "not a greeting; (2) what that means for this person in the situation they asked about — in plain words, no new placement, "
+               "no stock lead-in; "
                "(3) one supporting chart factor, or the running period when it matters for this question — leave "
-               "this message out if it adds nothing new; (4) practical guidance — one or two concrete things they "
-               "can do or be careful about"),
+               "this message out if it adds nothing new; (4) what they can do or watch for, following from the "
+               "chart factor you named; leave out generic advice"),
     COMPLEX: ("(1) the direct answer: the main thing their chart shows for each part of the question, in warm, "
-              "simple words; (2) the most important chart factor and what it means in their everyday life; (3) one "
-              "more relevant chart factor, or the running period when timing matters; (4) practical guidance — "
-              "what they can do, what to consider, what to be careful about"),
+              "simple words; (2) the most important chart factor and what it means for this person; (3) one "
+              "more relevant chart factor, or the running period when timing matters; (4) what they "
+              "can do, what to consider, what to be careful about, only what follows from the chart"),
 }
 
 
@@ -110,6 +139,8 @@ def classify_depth(question: str, intent: str | None = None, switch_only: bool =
     questions = q.count("?") - len(_TAG_QUESTION.findall(q))
     if _DEPTH_REQUEST.search(q) or questions >= 2 or _SECOND_QUESTION.search(q):
         return COMPLEX
+    if (intent or "") in _BROAD_INTENTS and is_direct_question(q):
+        return SIMPLE
     if (intent or "") in _BROAD_INTENTS and not _SPECIFIC_FACTOR.search(q):
         return DETAILED
     return NORMAL
@@ -122,8 +153,12 @@ def length_line(depth: str, question: str | None = None, followup: bool = False)
     # simple budget: the one line of meaning is what makes it an answer.
     # Acknowledgements and language switches stay one short sentence.
     lookup = is_fact_lookup(depth, question)
+    direct = depth == SIMPLE and not lookup and is_direct_question(question)
     shape = (" — the fact, plus one short clause on what it traditionally means or one related placement from "
              "the chart" if lookup else
+             " — the direct answer first, in plain words, then at most ONE chart reason named in a few words "
+             "(the running period only if they asked about timing); no list of placements, no planet-by-planet "
+             "explanation" if direct else
              " — one or two chart factors, each named once, no Dasha unless the question is about timing"
              if depth == NORMAL else "")
     order = f" In this order: {_STRUCTURE[depth]}." if depth in _STRUCTURE and not lookup else ""
@@ -164,8 +199,11 @@ def turn_length_note(depth: str, question: str | None = None) -> str:
     where earlier long replies otherwise set the length)."""
     budget = BUDGETS.get(depth, BUDGETS[NORMAL])
     if is_fact_lookup(depth, question):
-        return (f"[Answer length: {budget.messages} of {budget.words}: state the fact, then add in your own words "
-                "what it traditionally means for the user — not the bare fact alone.]")
+        return (f"[Answer length: {budget.messages} of {budget.words} (never more than {65 if depth == NORMAL else 55} words): state the fact, "
+                "then add in your own words what it traditionally means for the user — not the bare fact alone.]")
+    if depth == SIMPLE and is_direct_question(question):
+        return ("[Answer directly in ONE message of 15–35 words: the answer or your honest lean first, then at most "
+                "one short chart reason. Do not explain planets or houses one by one.]")
     if depth == SIMPLE:
         return f"[Answer length: {budget.messages}, about {budget.words}.]"
     # Exact wording matters: this enumerated one-sentence form averaged 102 and
@@ -173,16 +211,20 @@ def turn_length_note(depth: str, question: str | None = None) -> str:
     # "Answer length:" with a follow-up clause and a history clause, 175 and 143.
     if depth == DETAILED:
         return ("[Reply as FOUR short chat messages separated by blank lines, each ONE sentence of at most 25 "
-                "words: 1) the main thing their chart shows for this, 2) what it means in their daily life, 3) one "
-                "supporting chart factor — skip it if it adds nothing new, 4) one practical tip. Name at most two "
-                "chart factors in the whole reply.]")
+                "words: 1) the main thing their chart shows for this, 2) what it means for them, 3) one "
+                "supporting chart factor — skip it if it adds nothing new, 4) what they can do about it. "
+                "Start each message differently; name at most two chart factors in the whole reply. "
+                "Together the four messages should run about 65–100 words: do not stop at a few short ones.]")
     if depth == NORMAL:
+        # 20 words a message (was 25 before the optimization round, 18 in its first trial, 22 in the approved run, which
+        # averaged 63 words with 7 of 15 turns over 65). The whole reply should be about 60 words, 65 at most.
         return ("[Reply as TWO or THREE short chat messages separated by blank lines, each ONE sentence of at most "
-                "25 words: the direct answer, the chart fact behind it, then one practical suggestion if it helps. "
-                "Name at most two chart factors in the whole reply.]")
+                "20 words (about 60 words in total, 65 at most): the direct answer, the chart fact behind it, then, if it "
+                "helps, what they can do about it. Name at most two chart factors in the whole reply.]")
     return (f"[Answer length: {budget.messages}, about {budget.words}, whatever the length of earlier replies. "
             f"Each message {MESSAGE_SIZE}, separated by a blank line; name at most two chart factors.]")
 
 
-__all__ = ["classify_depth", "length_line", "turn_length_note", "is_fact_lookup", "BUDGETS", "MESSAGE_SIZE", "SIMPLE",
+__all__ = ["classify_depth", "is_direct_question", "length_line", "turn_length_note", "is_fact_lookup", "BUDGETS",
+           "MESSAGE_SIZE", "SIMPLE",
            "NORMAL", "DETAILED", "COMPLEX"]

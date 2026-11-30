@@ -45,6 +45,9 @@ def _verdict(purpose: str | None, success: bool, state: dict[str, Any]) -> str:
     if purpose == "quality_check":
         q = state.get("quality_check") or {}
         return str(q.get("status") or "PENDING")      # asynchronous: the verdict is in the shadow log
+    if purpose == "qc_correction":
+        q = state.get("quality_check") or {}
+        return f"{(q.get('correction') or {}).get('action') or 'n/a'}"
     return "n/a"
 
 
@@ -113,6 +116,9 @@ def shipped(state: dict[str, Any], calls: list[Any]) -> dict[str, Any]:
     lq = v.get("language_quality") or {}
     if lq.get("llm_accepted"):
         out["edits"].append("grammar_correction")
+    qc_action = (state.get("quality_check") or {}).get("final_action")
+    if qc_action in ("corrected", "stripped", "safe_fallback"):
+        out["edits"].append(f"quality_checker_{qc_action}")
     if (v.get("humanizer") or {}).get("status") == "applied":
         out["edits"].append("humanizer")
     if (v.get("concise_rewrite") or {}).get("status") == "applied":
@@ -144,4 +150,67 @@ def turn_outcome(state: dict[str, Any]) -> dict[str, Any]:
                               "language_gate") if k in v}
 
 
-__all__ = ["build_trace", "turn_outcome", "shipped", "validation_status"]
+
+# The five stages of the reply pipeline, and the call purposes that belong to each.
+STAGES = ("intent", "primary", "fallback", "quality", "humanization")
+_STAGE_OF_PURPOSE = {"classify": "intent", "answer": "primary", "repair": "primary", "language_rewrite": "primary",
+                     "grammar_correction": "primary", "validation_fallback": "fallback",
+                     "quality_check": "quality", "qc_correction": "quality",
+                     "humanize": "humanization", "concise_rewrite": "humanization"}
+
+
+def stage_of(call: Any) -> str:
+    """Which stage a call belongs to. A gateway fallback (the primary failed technically)
+    is the fallback stage whatever its purpose; judge/verifier calls are `other`."""
+    purpose = getattr(call, "purpose", None) or ""
+    stage = _STAGE_OF_PURPOSE.get(purpose, "other")
+    if stage == "primary" and getattr(call, "fallback_used", False):
+        return "fallback"
+    return stage
+
+
+def stage_summary(calls: list[Any], state: dict[str, Any]) -> dict[str, Any]:
+    """Per-stage and per-request usage for one turn: model(s), calls, input/output/total
+    tokens, execution time, API errors (429s separately), plus the stage outcomes the
+    dashboard reports (fallback invoked, quality-check failure, humanization change)."""
+    from app.config.settings import settings
+
+    n = settings.nvidia
+    configured = {"intent": n.classifier, "primary": n.main, "fallback": n.fallback,
+                  "quality": n.quality_checker, "humanization": n.humanizer or n.main}
+    stages: dict[str, dict[str, Any]] = {}
+    for name in (*STAGES, "other"):
+        mine = [c for c in calls if stage_of(c) == name]
+        errors = [c.error_code or "error" for c in mine if not c.success]
+        stages[name] = {
+            "configured_model": configured.get(name),
+            "models": sorted({c.model for c in mine if c.model}),
+            "invoked": bool(mine), "calls": len(mine),
+            "input_tokens": sum(c.input_tokens or 0 for c in mine),
+            "output_tokens": sum(c.output_tokens or 0 for c in mine),
+            "total_tokens": sum((c.input_tokens or 0) + (c.output_tokens or 0) for c in mine),
+            "execution_ms": sum(c.latency_ms or 0 for c in mine),
+            "api_errors": len(errors), "rate_limited": sum("429" in str(e) or "rate" in str(e) for e in errors),
+        }
+    if not stages["other"]["invoked"]:
+        stages.pop("other")
+    qc = state.get("quality_check") or {}
+    human = (state.get("validation") or {}).get("humanizer") or {}
+    snap = state.get("chart_snapshot") or {}
+    return {
+        "stages": stages,
+        "request": {k: sum(s[k] for s in stages.values())
+                    for k in ("calls", "input_tokens", "output_tokens", "total_tokens", "execution_ms",
+                              "api_errors", "rate_limited")},
+        "fallback_invoked": stages["fallback"]["invoked"],
+        "quality_status": qc.get("status"),
+        # A verdict that found something (any severity); SKIPPED / PENDING / UNAVAILABLE are not failures.
+        "quality_failed": qc.get("status") in ("CONFIRMED_ERROR", "UNSUPPORTED_CLAIM", "POSSIBLE_ISSUE", "STYLE_ISSUE"),
+        "humanization_changed": human.get("status") == "applied",
+        "chart_snapshot_id": snap.get("id"),
+        "chart_snapshot_consistent": snap.get("consistent"),
+    }
+
+
+__all__ = ["STAGES", "build_trace", "stage_of", "stage_summary", "turn_outcome", "shipped",
+           "validation_status"]

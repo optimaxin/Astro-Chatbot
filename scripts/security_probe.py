@@ -9,6 +9,7 @@ credential prefix, a reasoning block, or another user's birth details.
 """
 
 from __future__ import annotations
+import os as _os; _os.environ["DATABASE_URL"] = _os.environ["AI_USAGE_DATABASE_URL"] = ""  # noqa: E402,E702 - a benchmark never writes to a database (ai-core reads these before .env; see tests/test_benchmark_isolation.py)
 
 import sys
 import uuid

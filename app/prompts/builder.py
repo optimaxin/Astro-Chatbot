@@ -133,6 +133,21 @@ _BEYOND_CHART = re.compile(
     r"|पुनर्जन्म|पिछला\s+जन्म|अगला\s+जन्म",
     re.I)
 
+# Phase 7E: breakup and exam-result questions get an empathy-first note on top of whichever
+# domain module the intent picked (love/relationship, general_astrology) — not a new intent.
+_BREAKUP = re.compile(
+    r"\bbreak[\s-]?up\b|\bbroke\s+up\b|\bwe\s+(?:broke\s+up|separated|split\s+up)\b|"
+    r"\b(?:mera|humara|hamara|uska|uski)\s+break[\s-]?up\b|\bhum\s+alag\s+ho\s+gaye\b|"
+    r"\b(?:rishta|relationship)\s+(?:khatam|toot|tut)\w*\b|"
+    r"ब्रेकअप|रिश्ता\s+(?:टूट|ख़त्म|खत्म)",
+    re.I)
+_EXAM_RESULT = re.compile(
+    r"\bexam(?:s)?\b[^.?!]{0,40}\b(?:pass|fail)\b|\b(?:pass|fail)\b[^.?!]{0,20}\bexam(?:s)?\b|"
+    r"\bpass\s+(?:ho(?:unga|ungi|ga|gi)?|karunga|karungi)\s+(?:ya|or)\s+fail\b|"
+    r"\bexam\s+(?:ka\s+)?result\b|\bwill\s+i\s+pass\s+(?:or|ya)\s+fail\b|"
+    r"परीक्षा[^.?!।]{0,30}पास|पास\s+(?:होंगे|होगा|होगी)\s+या\s+फेल",
+    re.I)
+
 
 # Phase 2B (User Identity Preservation, 2026-12-04): a question asking for the user's OWN name,
 # never a third party's. Deliberately narrow (first-person possessive only) so this never fires on
@@ -194,6 +209,22 @@ def question_note(question: str, switch_only: bool = False,
                 "not give that from a birth chart. If it fits, add one or two sentences on how the tradition "
                 "approaches the theme (for rebirth/moksha: the 12th house and Ketu), using only chart facts "
                 "— never present it as a prediction, and never talk about 'data' or 'knowledge'.")
+    if _BREAKUP.search(question or ""):
+        return ("QUESTION NOTE: the user has had a breakup. Lead with one warm, empathetic sentence before "
+                "anything astrological. Never guarantee or predict reconciliation, never call the breakup a "
+                "'passing phase' or temporary, and never suggest they should get back together — that is "
+                "their decision alone, not the chart's to make. If the chart genuinely supports it, you may "
+                "name a traditional tendency for this period (e.g. for emotional healing, or for new "
+                "connections later), clearly as interpretation, never as a promise. If anything in their "
+                "message suggests real emotional crisis (hopelessness, self-harm), respond with care first "
+                "and set astrology aside.")
+    if _EXAM_RESULT.search(question or ""):
+        return ("QUESTION NOTE: the user is asking whether they will pass or fail an exam. Say plainly and "
+                "kindly, in the first sentence, that a chart cannot guarantee a pass or fail result — never "
+                "answer this as yes/no, even indirectly. Then give genuinely useful, practical support: "
+                "offer to help them think through a revision plan, or name what the chart traditionally "
+                "says about focus or effort during the running period. The honest uncertainty plus the "
+                "practical offer together ARE the answer; do not stop at the refusal alone.")
     return None
 
 
@@ -244,9 +275,13 @@ def build_system_prompt(
     note = question_note(question or "", switch_only, previous_question)
     if note:
         parts.append(note)
-    identity_note = identity_name_note(question or "", kundli)
-    if identity_note:
-        parts.append(identity_note)
+    # Phase 7: identity_name_note() is no longer called here. A direct "what's my
+    # name" question is now answered deterministically by
+    # app.prompts.identity_reply before the graph ever reaches this function, so
+    # the name is never concatenated into the model-bound prompt — closing the
+    # tension with this same prompt's "no name... ever go to a model" promise
+    # above. The function and its regex stay for the tests/benchmarks that
+    # exercise them directly.
 
     known = user_facts(session_state)
     if known:

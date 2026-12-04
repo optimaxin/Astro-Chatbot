@@ -14,6 +14,10 @@ gate (nodes/safety.py) runs before that and cannot.
 2. Closings ("bye", "thank you", "dhanyawad", "bas itna hi") get one short
    localized line with no model call (app/prompts/closing.py). Safety is
    always checked first, so "bye, I am going to die" is never a goodbye.
+3. Phase 7: "mera naam kya hai" / "what's my name", and nothing else in the
+   same message, gets a deterministic reply built from the verified profile
+   name already on `state["kundli"]` — no model call, so the name is never
+   sent to NVIDIA (app/prompts/identity_reply.py).
 """
 
 from __future__ import annotations
@@ -139,6 +143,23 @@ def conversation_gate_node(state: ChatbotState) -> dict[str, Any]:
                 "model_used": "rule:closing", "fallback_used": False, "generation_failed": False,
                 "intent": "closing", "intent_confidence": 1.0, "intent_method": "rule:closing",
                 "closing": {"kind": kind, "method": "deterministic"}}
+
+    from app.prompts.identity_reply import identity_reply, is_identity_only_question
+
+    if is_identity_only_question(question):
+        # Trust the name ONLY when birth details were submitted on THIS request
+        # (`preset_kundli` — a logged-out visitor's own birth form, BirthDetails.name).
+        # A chart resolved by user_id lookup (`state["kundli"]` without a matching
+        # `preset_kundli`) has its `birth` populated from the static terminal-testing
+        # sample fixture for every logged-in user today (TredevBackendKundliProvider
+        # ._birth_details(), kundli_service.py) — never a real per-user value — so it
+        # must NOT be read here; doing so would confidently state a wrong placeholder
+        # name instead of honestly saying it is not known.
+        preset = state.get("preset_kundli")
+        name = (getattr(preset, "birth", None) or {}).get("name") if preset is not None else None
+        return {"response": identity_reply(name, lang), "model_used": "rule:identity",
+                "fallback_used": False, "generation_failed": False, "intent": "identity",
+                "intent_confidence": 1.0, "intent_method": "rule:identity"}
     return {}
 
 
@@ -157,7 +178,7 @@ def closing_reply_node(state: ChatbotState) -> dict[str, Any]:
 
 def route_after_conversation_gate(state: ChatbotState) -> str:
     """A turn the gate answered goes straight to persistence; otherwise the usual route."""
-    if state.get("model_used") in ("safety-gate", "rule:closing"):
+    if state.get("model_used") in ("safety-gate", "rule:closing", "rule:identity"):
         return "save_metrics"
     from app.nodes.clarify import route_after_load_context
 

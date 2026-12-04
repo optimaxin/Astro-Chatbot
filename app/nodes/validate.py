@@ -102,9 +102,9 @@ def validate_reply_node(state: ChatbotState) -> dict[str, Any]:
         from app.nodes.language_quality import apply_language_quality
 
         out = apply_language_quality(state, out)
-        from app.evaluation.names import apply_name_guard
+        from app.evaluation.identity import apply_identity_guards
 
-        out = apply_name_guard(state, out)
+        out = apply_identity_guards(state, out)
         from app.nodes.repeat_guard import apply_repeat_guard
 
         out = apply_repeat_guard(state, out)
@@ -143,8 +143,10 @@ def _segment_language_ok(style_id: str | None, segment: str) -> bool:
         return reply_matches(style_id, segment)
     if re.search(r"[ऀ-ॿ]", segment):
         return False
-    words = re.findall(r"[A-Za-z]+", segment)
-    return len(words) < 12 or bool(_HINDI_FUNCTION.search(segment))
+    from app.prompts.language import has_english_sentence
+
+    whole_ok = len(re.findall(r"[A-Za-z]+", segment)) < 12 or bool(_HINDI_FUNCTION.search(segment))
+    return whole_ok and not has_english_sentence(segment)
 
 
 def _language_gate(state: ChatbotState, out: dict[str, Any]) -> dict[str, Any]:
@@ -382,9 +384,13 @@ def _validate(state: ChatbotState) -> dict[str, Any]:
     # Prompt/instruction leakage is never repaired by asking the same model
     # again — the reply is replaced outright with a polite deflection.
     if leaks_prompt(draft):
-        log.warning("reply recited internal instructions; replaced")
+        from app.prompts.language import leak_marker
+
+        marker = leak_marker(draft)
+        log.warning("reply recited internal instructions; replaced", extra={"leak_marker": marker})
         return {"response": deflection(style_id),
-                "validation": {"mode": settings.flags.chart_validation_mode, "action": "prompt_leak_blocked"}}
+                "validation": {"mode": settings.flags.chart_validation_mode, "action": "prompt_leak_blocked",
+                               "leak_marker": marker}}
     mode = settings.flags.chart_validation_mode
     kundli = state.get("kundli")
     if kundli is None or not getattr(kundli, "available", False):

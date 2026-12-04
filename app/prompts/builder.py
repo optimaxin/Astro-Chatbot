@@ -35,7 +35,7 @@ from app.rag.retriever import RetrievalResult
 
 # Bumped whenever the prompt's behaviour changes, and recorded on every turn's
 # metrics so evaluation scores can be compared per prompt version.
-PROMPT_VERSION = "kundli-chat-2.3"
+PROMPT_VERSION = "kundli-chat-2.8"
 
 # ── Static core ───────────────────────────────────────────────────────
 BASE_SYSTEM_PROMPT = """You are Tredev Astro's Vedic Astrology Assistant, speaking with a user about their own birth chart (Kundli).
@@ -52,8 +52,9 @@ ANSWER THE ACTUAL QUESTION
 - If the user continues a topic ("and my finances?"), use the earlier context and add only what is new.
 
 WHAT A GOOD ANSWER CONTAINS
-- The one or two chart factors that actually decide the answer, each with its real placement from the chart, what it means in the user's everyday life, and practical guidance they can act on. Mention a limitation only when it changes the advice.
+- The one or two chart factors that actually decide the answer, each with its real placement from the chart, what it means for this user and this question, and, when the chart gives something specific, guidance they can act on. Generic advice ("be patient", "plan well") is not guidance: leave it out. Mention a limitation only when it changes the advice.
 - Never let a vague verdict ("chances are average", "looks promising", "good opportunities ahead") stand in for that, and never turn the answer into a survey of every relevant house.
+- If the chart does not support a specific answer to what was actually asked (an exact age, date, name or other single value), say so plainly and briefly, then give the closest honest chart-grounded context you can. That honest limitation IS the answer. Never substitute unrelated or generic content instead — not career advice for a marriage question, not a different life area, not "balance is important". A short, honest "I can't give you that precisely, but here is what the chart does show" is always better than changing the subject.
 
 SOURCE OF TRUTH
 - The USER KUNDLI block is computed by the Kundli engine and is the ONLY source of chart facts. Copy placements, signs, house lords, dasha periods and dates exactly from it. A planet's house (bhava) and its sign (rashi) are different facts; never move a planet into a house because it suits the answer.
@@ -133,6 +134,41 @@ _BEYOND_CHART = re.compile(
     re.I)
 
 
+# Phase 2B (User Identity Preservation, 2026-12-04): a question asking for the user's OWN name,
+# never a third party's. Deliberately narrow (first-person possessive only) so this never fires on
+# "uska naam"/"her name" (the identity guard in app.evaluation.identity/names already governs those).
+_MY_NAME_Q = re.compile(
+    r"\bmy\s+name\b|\bwhat'?s\s+my\s+name\b"
+    r"|\bmera\s+naam\b|\bmujhe\s+(?:apna|khud\s+ka)\s+naam\b"
+    r"|मेरा\s+नाम", re.I)
+
+
+def identity_name_note(question: str, kundli: KundliContext) -> str | None:
+    """Phase 2B: the one narrow carve-out from "never state the user's name" (BASE_SYSTEM_PROMPT) —
+    answering a DIRECT question about the user's OWN name from the verified profile.
+
+    Trust boundary: only `kundli.birth.get("name")` — the name on the user's own stored profile or
+    the birth details they submitted this session — ever reaches this note. A name mentioned about
+    someone else in conversation, or inferred from anything the user said, is never read here; that
+    would be guessing an identity, which Phase 2B explicitly forbids. The isolation guarantee is the
+    same one chart facts already have: `kundli` is resolved per the authenticated/anonymous caller's
+    own user_id (see app/api/server.py::_resolve_chart, app/nodes/context.py::load_context_node) and
+    never crosses sessions or users.
+    """
+    if not _MY_NAME_Q.search(question or ""):
+        return None
+    name = str((kundli.birth or {}).get("name") or "").strip()
+    if name:
+        return ("QUESTION NOTE: the user is asking for their own name. Their verified profile gives "
+                f"it as \"{name}\" — state it plainly and warmly in one short sentence. Do not add "
+                "chart placements or astrology unless they also asked for something else.")
+    return ("QUESTION NOTE: the user is asking for their own name, and none is on file for them (this "
+            "is different from the birth details, which are never shown). Say plainly and kindly that "
+            "you do not have their name, and ask for it only if it would help you address them — never "
+            "guess one, and never use a name from earlier in the conversation unless they stated it "
+            "themselves as their own.")
+
+
 def question_note(question: str, switch_only: bool = False,
                   previous_question: str | None = None) -> str | None:
     """Extra guidance for a question the chart cannot answer literally."""
@@ -183,6 +219,7 @@ def build_system_prompt(
     previous_question: str | None = None,
     followup_line: str | None = None,
     length_line: str | None = None,
+    history: list[Message] | None = None,
 ) -> str:
     """Assemble the per-turn system prompt from its parts.
 
@@ -207,13 +244,21 @@ def build_system_prompt(
     note = question_note(question or "", switch_only, previous_question)
     if note:
         parts.append(note)
+    identity_note = identity_name_note(question or "", kundli)
+    if identity_note:
+        parts.append(identity_note)
 
     known = user_facts(session_state)
     if known:
+        from app.safety.minimize import redact_for_model as _safe
+
         parts.append("WHAT THE USER HAS ALREADY TOLD YOU (do not ask again):\n"
-                     + "\n".join(f"- {key}: {value}" for key, value in known.items()))
+                     + "\n".join(f"- {key}: {_safe(str(value))}" for key, value in known.items()))
 
     parts.append(kundli.to_prompt_block(intent).strip())
+    from app.evaluation.identity import identity_notes
+
+    parts += identity_notes(question or "", kundli, history)
     parts.append(retrieval.to_prompt_block().strip())
     parts.append(ANTI_HALLUCINATION_RULES.strip())
     style = response_style if isinstance(response_style, ResponseStyle) else get_style(response_style)
@@ -274,12 +319,17 @@ def build_messages(
                 intent, kundli, retrieval, session_state, persona, chat_bubbles, response_style,
                 question=question, switch_only=switch_only,
                 previous_question=next((m.content for m in reversed(history) if m.role == "user"), None),
-                followup_line=followup_line, length_line=length_line,
+                followup_line=followup_line, length_line=length_line, history=history,
             ),
         }
     ]
+    from app.safety.minimize import redact_for_model
+
     for message in history:
-        messages.append({"role": message.role, "content": message.content})
+        # The user's own earlier words lose contact details and birth data; our earlier replies carry none (the prompt
+        # withholds them), so they pass unchanged.
+        messages.append({"role": message.role,
+                         "content": redact_for_model(message.content) if message.role == "user" else message.content})
     # Reminders on the CURRENT question, which the model weights above the
     # system prompt: the language note once there are earlier replies (see
     # language.turn_language_note), the length note on every chat turn (see
@@ -296,10 +346,22 @@ def build_messages(
             notes.append(language_note)
     if chat_bubbles and length_note:
         notes.append(length_note)
-    content = "\n\n".join([question, *notes]) if notes else question
+    # One verdict per decision question, derived from the chart facts, identical in every language.
+    from app.prompts.chart_stance import stance_note
+
+    stance = stance_note(question, kundli)
+    if stance:
+        notes.append(stance)
+    from app.evaluation.identity import explained_note
+
+    explained = explained_note(history)
+    if explained and chat_bubbles:
+        notes.append(explained)
+    safe_question = redact_for_model(question)
+    content = "\n\n".join([safe_question, *notes]) if notes else safe_question
     messages.append({"role": "user", "content": content})
     return messages
 
 
-__all__ = ["build_messages", "build_system_prompt", "domain_module", "question_note", "user_facts",
-           "BASE_SYSTEM_PROMPT", "DOMAIN_MODULES", "PROMPT_VERSION"]
+__all__ = ["build_messages", "build_system_prompt", "domain_module", "question_note", "identity_name_note",
+           "user_facts", "BASE_SYSTEM_PROMPT", "DOMAIN_MODULES", "PROMPT_VERSION"]

@@ -13,15 +13,34 @@ Message history is capped at `HISTORY_MAX_MESSAGES` in Redis, and
 the whole transcript is deliberately never pasted into a prompt.
 
 Every method degrades gracefully: if Upstash is unreachable the chatbot keeps
-working statelessly rather than crashing (Phase 18).
+working statelessly rather than crashing (Phase 18). Chart facts cached here
+are always a cache of the authoritative source (the kundli engine / Tredev
+backend), never the only copy — a Redis outage can only ever make this
+service forget things, never invent them.
+
+Resilience layer (this module, not per-method): every REST call made through
+the client `_connect()` returns is tracked by one shared circuit breaker.
+Three consecutive failures open it; while open, `_connect()` returns None
+immediately — exactly like "Redis not configured" — so every method's
+existing `if client is None: return <default>` already protects the turn,
+with no per-call-site change needed. A monthly-quota error ("max requests
+limit exceeded") is recognised specially: retrying it is pointless until the
+quota resets, so it gets a much longer cooldown than a transient outage,
+instead of the circuit flapping open/closed every few seconds. The
+underlying `upstash_redis` client hardcodes an UNBOUNDED HTTP timeout
+(`httpx.Client(timeout=None)` — confirmed in its source, no public kwarg to
+change it), so `_connect()` also sets a short one directly on the
+constructed client; if that ever fails (a future library version moving
+things around), it is caught and skipped rather than blocking startup.
 """
 
 from __future__ import annotations
 
 import json
+import threading
 import time
-from dataclasses import asdict, dataclass
-from typing import Any, Literal
+from dataclasses import asdict, dataclass, field
+from typing import Any, Callable, Literal
 
 from app.config.settings import settings
 from app.observability.trace import traced
@@ -30,6 +49,128 @@ from app.logging_setup import get_logger
 log = get_logger("memory")
 
 Role = Literal["user", "assistant"]
+
+# ── resilience: timeouts, quota detection, circuit breaker ──────────────────
+_CONNECT_TIMEOUT_SECONDS = 3.0
+_READ_TIMEOUT_SECONDS = 4.0
+# Consecutive failures (across any operation) that open the circuit.
+_FAILURE_THRESHOLD = 3
+# A transient outage (connection refused, timeout, 5xx): retried this soon.
+_COOLDOWN_SECONDS = 30.0
+# A monthly-quota error specifically: not worth retrying for a long while.
+_QUOTA_COOLDOWN_SECONDS = 1800.0
+# Upstash's own wording for an exhausted plan quota ("ERR max requests limit
+# exceeded..."); matched case-insensitively, substring only, on purpose — the
+# exact phrasing is not a documented contract, so this errs toward catching
+# near-variants rather than missing them.
+_QUOTA_MARKERS = ("max requests limit", "request limit exceeded", "quota exceeded")
+
+
+def _is_quota_error(exc: BaseException) -> bool:
+    text = str(exc).lower()
+    return any(marker in text for marker in _QUOTA_MARKERS)
+
+
+@dataclass
+class _Circuit:
+    """One shared breaker for the whole Upstash connection (there is only
+    ever one). In-process only, like the LLM gateway's breaker
+    (`app.llm.reliability.CircuitBreaker`) — each worker learns about an
+    outage on its own; that costs at most `_FAILURE_THRESHOLD` failed calls
+    per worker, which is cheap next to a stuck, unbounded-timeout request."""
+
+    failures: int = 0
+    opened_at: float | None = None
+    quota_until: float | None = None
+    trial_in_flight: bool = False
+    lock: threading.Lock = field(default_factory=threading.Lock)
+
+    def allow(self, clock: Callable[[], float]) -> bool:
+        with self.lock:
+            now = clock()
+            if self.quota_until is not None:
+                if now < self.quota_until:
+                    return False
+                self.quota_until = None
+                self.failures = 0
+            if self.opened_at is None:
+                return True
+            if now - self.opened_at < _COOLDOWN_SECONDS:
+                return False
+            if self.trial_in_flight:
+                return False
+            self.trial_in_flight = True  # half-open: exactly one probe at a time
+            return True
+
+    def record_success(self) -> None:
+        with self.lock:
+            self.failures = 0
+            self.opened_at = None
+            self.quota_until = None
+            self.trial_in_flight = False
+
+    def record_failure(self, exc: BaseException, clock: Callable[[], float]) -> None:
+        with self.lock:
+            now = clock()
+            self.trial_in_flight = False
+            if _is_quota_error(exc):
+                # A quota error is decisive on its own — no need to wait for
+                # the usual failure count, and it gets the long cooldown.
+                self.quota_until = now + _QUOTA_COOLDOWN_SECONDS
+                self.opened_at = now
+                return
+            self.failures += 1
+            if self.failures >= _FAILURE_THRESHOLD:
+                self.opened_at = now
+
+    def snapshot(self, clock: Callable[[], float]) -> dict[str, Any]:
+        with self.lock:
+            now = clock()
+            if self.quota_until is not None and now < self.quota_until:
+                state = "open_quota"
+            elif self.opened_at is not None and now - self.opened_at < _COOLDOWN_SECONDS:
+                state = "open"
+            else:
+                state = "closed"
+            return {
+                "state": state, "failures": self.failures,
+                "quota_cooldown_remaining_s": round(max(0.0, (self.quota_until or now) - now), 1)
+                if self.quota_until else 0.0,
+            }
+
+
+class _GuardedClient:
+    """Wraps the real Upstash client so every REST call (direct, or inside a
+    pipeline's `.exec()`) updates the shared circuit breaker above, without
+    changing any call site below. Non-callable attributes and anything that
+    is not a real network call (building a pipeline object, queuing a
+    command onto it) pass straight through; only calling a method actually
+    talks to Upstash, which is exactly what should flip the breaker."""
+
+    __slots__ = ("_inner", "_circuit", "_clock")
+
+    def __init__(self, inner: Any, circuit: _Circuit, clock: Callable[[], float]) -> None:
+        self._inner = inner
+        self._circuit = circuit
+        self._clock = clock
+
+    def __getattr__(self, name: str) -> Any:
+        attr = getattr(self._inner, name)
+        if not callable(attr):
+            return attr
+
+        def guarded(*args: Any, **kwargs: Any) -> Any:
+            try:
+                result = attr(*args, **kwargs)
+            except Exception as exc:
+                self._circuit.record_failure(exc, self._clock)
+                raise
+            self._circuit.record_success()
+            if name == "pipeline":
+                return _GuardedClient(result, self._circuit, self._clock)
+            return result
+
+        return guarded
 
 
 @dataclass
@@ -58,32 +199,52 @@ class Message:
 class RedisMemory:
     """Thin, failure-tolerant wrapper over the Upstash REST client."""
 
-    def __init__(self) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._client: Any | None = None
         self._available: bool | None = None
+        self._circuit = _Circuit()
+        self._clock = clock
 
     # ── connection ────────────────────────────────────────────────────
     @property
     def configured(self) -> bool:
         return settings.redis.configured
 
+    def circuit_state(self) -> dict[str, Any]:
+        """For /health and tests: the breaker's current state, no secrets."""
+        return self._circuit.snapshot(self._clock)
+
     def _connect(self) -> Any | None:
-        if self._client is not None:
-            return self._client
         if not self.configured:
             self._available = False
             return None
+        if not self._circuit.allow(self._clock):
+            # Open (or cooling down after a quota error): skip the attempt
+            # entirely, exactly as if Redis were not configured. Every
+            # method below already handles a None client safely.
+            return None
+        if self._client is not None:
+            return self._client
         try:
             from upstash_redis import Redis
 
-            self._client = Redis(
+            real = Redis(
                 url=settings.redis.url,
                 token=settings.redis.token,
             )
+            try:
+                import httpx
+
+                real._http._client.timeout = httpx.Timeout(
+                    _READ_TIMEOUT_SECONDS, connect=_CONNECT_TIMEOUT_SECONDS)
+            except Exception:  # noqa: BLE001 — best-effort; an unbounded timeout is worse, not fatal
+                log.warning("could not set an explicit Upstash HTTP timeout")
+            self._client = _GuardedClient(real, self._circuit, self._clock)
             return self._client
-        except Exception:
+        except Exception as exc:
             log.exception("upstash client construction failed")
             self._available = False
+            self._circuit.record_failure(exc, self._clock)
             return None
 
     def ping(self) -> tuple[bool, str]:
@@ -92,6 +253,12 @@ class RedisMemory:
             return False, "UPSTASH_REDIS_REST_URL / UPSTASH_REDIS_REST_TOKEN are not set"
         client = self._connect()
         if client is None:
+            state = self.circuit_state()
+            if state["state"] == "open_quota":
+                return False, (f"circuit open: monthly quota exceeded, "
+                               f"retrying in {state['quota_cooldown_remaining_s']:.0f}s")
+            if state["state"] == "open":
+                return False, f"circuit open after {state['failures']} consecutive failures, retrying shortly"
             return False, "could not construct the Upstash client"
         probe_key = "tredev:ai-core:healthcheck"
         try:

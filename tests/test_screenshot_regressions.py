@@ -1267,10 +1267,10 @@ def test_mechanical_hinglish_reference_pairs_are_fixed_deterministically() -> No
 def test_detailed_life_area_questions_are_described_in_the_segment_rules() -> None:
     from app.prompts.answer_depth import classify_depth, length_line
 
-    for question, intent in [("Tell me about my career.", "career"), ("Meri shaadi kab hogi?", "marriage"),
-                             ("मेरी आर्थिक स्थिति कैसी रहेगी?", "finance")]:
+    for question, intent in [("Tell me about my career.", "career"), ("Meri shaadi ke baare mein batao", "marriage"),
+                             ("मुझे मेरी आर्थिक स्थिति के बारे में बताइए।", "finance")]:
         assert classify_depth(question, intent) == "detailed", question
-    assert "FOUR messages" in length_line("detailed") and "70–110 words" in length_line("detailed")
+    assert "FOUR messages" in length_line("detailed") and "65–100 words" in length_line("detailed")
 
 
 def test_a_self_description_instead_of_an_answer_is_repaired() -> None:

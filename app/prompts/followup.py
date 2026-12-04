@@ -105,6 +105,11 @@ def decide(question: str, intent: str | None, language: str, previous_assistant:
         return FollowUpDecision(False, "previous turn already asked a question")
     if _SIMPLE_FACT.search(q) or len(q.split()) <= 3:
         return FollowUpDecision(False, "simple factual question")
+    from app.prompts.answer_depth import SIMPLE, classify_depth
+
+    if classify_depth(q, intent) == SIMPLE:
+        # A short direct question is answered in one 15–35 word message: a follow-up would be a second message.
+        return FollowUpDecision(False, "short direct question answered in one message")
     if _LIFE_FACT.search(q) or _BEYOND_CHART.search(q):
         return FollowUpDecision(False, "question a chart cannot answer literally")
     suggestion = _SUGGESTIONS.get(intent or "", {}).get(language, "")
@@ -209,12 +214,22 @@ def apply_followup(state: dict, out: dict) -> dict:
     When the follow-up is allowed for this turn and the model did not write one
     (live 2026-11-18: 0/11 advice answers), add the intent's own offer — but
     only if it passes `is_good_followup` (specific, not already covered, not a
-    repeat of the last turn's question). Otherwise the answer ends as it is."""
+    repeat of the last turn's question). Otherwise the answer ends as it is.
+
+    Phase 1 (Direct Answer Intelligence): also skipped when the answer itself already
+    contains a detected generic-filler phrase (app.evaluation.response_quality.filler_phrases)
+    — a reply that substituted generic content for a direct answer must not then look
+    "complete" by ending on an engaging follow-up question; see Stage D of
+    docs/implementation/phase1-direct-answer-intelligence/."""
     decision = state.get("followup") or {}
     text = out.get("response", state.get("response") or "")
     if not decision.get("allowed") or not text or text.rstrip().endswith(("?", "？")):
         return out
     if state.get("answer_depth") == "simple" or "safe_fallback" in str((out.get("validation") or {}).get("action", "")):
+        return out
+    from app.evaluation.response_quality import filler_phrases
+
+    if filler_phrases(text):
         return out
     language = (state.get("language") or {}).get("language")
     question = fallback_followup(state.get("intent"), language)

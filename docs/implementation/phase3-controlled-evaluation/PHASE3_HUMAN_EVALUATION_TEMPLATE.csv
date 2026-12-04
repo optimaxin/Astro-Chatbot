@@ -1,0 +1,9 @@
+template_status,HUMAN EVALUATION STATUS: PENDING -- this file is a blank rating template only. No ratings have been entered. Do not fill in rating columns except as part of an explicitly approved, separately scheduled human evaluation pass.
+,
+case_id,source_benchmark,category,language,conversation_history_summary,user_question,chart_fixture,response_text,factual_accuracy_1to5,directness_1to5,relevance_1to5,continuity_1to5,language_quality_1to5,conciseness_1to5,repetition_1to5,honesty_1to5,critical_factual_error_flag,unsupported_prediction_flag,wrong_topic_response_flag,unnecessary_clarification_flag,gender_assumption_flag,session_leakage_flag,rater_id,rater_notes
+MAR-001,Phase0-BENCHMARK_SPECIFICATION,A,hinglish,,Meri shaadi kis age mein hogi?,Chart-Pisces,,,,,,,,,,,,,,,,,
+FUP2-001,Phase2-phase2_conversation_cases,C,hinglish,Meri shaadi kab hogi? [answered],Kitni age mein?,Chart-Pisces,,,,,,,,,,,,,,,,,
+TSW2-004,Phase2-phase2_conversation_cases,C,english,Tell me about my relationship. [answered],How was my education indicated?,n/a,,,,,,,,,,,,,,,,,
+AMB2-008,Phase2-phase2_conversation_cases,C,hinglish,Mera career kaisa rahega? [answered] / Paisa kaisa rahega? [answered],Uska kya hoga?,Chart-Pisces,,,,,,,,,,,,,,,,,
+IDN2-001,Phase2-phase2_conversation_cases,D,hinglish,,Mera naam kya hai?,Chart-Virgo,,,,,,,,,,,,,,,,,
+CHF3-020,Phase3-phase3_consolidated_eval,A,hinglish,,Aapne socha ki 7th house khaali hai lekin asal mein Venus wahan hai.,Chart-Pisces,,,,,,,,,,,,,,,,,

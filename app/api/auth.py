@@ -101,6 +101,62 @@ def check_session_secret() -> None:
                 "and break across workers and restarts")
 
 
+def warn_if_legacy_auth_mode() -> None:
+    """Startup check (Phase 2D, 2026-12-04): `AUTH_MODE=off` trusts the request
+    body's `user_id` outright and `scoped_session()` below does not prefix the
+    Redis key with any server-derived identity in that mode — this is a
+    deliberately preserved rollback contract (tests/test_auth.py::
+    test_off_mode_restores_the_legacy_contract pins the exact unprefixed key),
+    not a bug to silently change here. Changing the key format would also risk
+    making a real emergency rollback unable to read its own pre-existing
+    history. The safe, non-breaking mitigation is to make the operational risk
+    loud rather than silent: this mode must never run with real, multiple
+    users, because any two callers who send the same `user_id` (and no
+    `session_id`) then share one conversation with no identity check at all."""
+    if settings.auth.mode == "off":
+        log.warning("AUTH_MODE=off: the body's user_id is trusted directly and conversation history is "
+                    "scoped by it with no server-side verification. This is a rollback-only legacy mode — "
+                    "it must never run against real, multiple users in production, or one caller's chosen "
+                    "user_id/session_id can reach another caller's conversation history.")
+
+
+class AuthConfigurationError(RuntimeError):
+    """Raised at startup only: AUTH_MODE=off in a production deployment. The process does not start."""
+
+
+def enforce_safe_auth_mode_for_deployment() -> None:
+    """Startup check (Phase 4B, 2026-12-04): fail-closed rejection of `AUTH_MODE=off` in production.
+
+    Phase 2D's `warn_if_legacy_auth_mode` above only logs — it does not stop the process, and Phase 3's
+    security review confirmed that is not a technical control, only an operational one someone has to
+    be watching for. This function closes that gap WITHOUT touching the legacy Redis-key contract
+    itself (`scoped_session`'s `"legacy"` branch, deliberately unchanged — see that function's
+    docstring and `tests/test_auth.py::test_off_mode_restores_the_legacy_contract`, which this
+    function does not affect): it only decides whether the combination of `AUTH_MODE=off` and a
+    production deployment is allowed to start at all.
+
+    Reuses the SAME production signal `app.safety.data_policy` already uses for the Anthropic
+    personal-data gate (`settings.deployment_env`, from `AI_CORE_ENV`, falling back to a hosting
+    platform's own marker variable — see `app/config/settings.py::_deployment_env`) rather than
+    inventing a second, possibly-conflicting notion of "production". That function's own fail-closed
+    design means an unrecognised or missing environment value is ALSO treated as production here, not
+    development — a deployed service that forgot to set `AI_CORE_ENV` fails closed, exactly as
+    `data_policy.py` already documents for the Anthropic gate.
+
+    Raises `AuthConfigurationError` (the process does not start) only when
+    `deployment_env == "production"` AND `auth.mode == "off"`. Every other combination is unaffected:
+    `optional` and `required` are always allowed in production; `off` is still allowed in development
+    and staging (the existing legacy contract, unchanged)."""
+    if settings.deployment_env == "production" and settings.auth.mode == "off":
+        raise AuthConfigurationError(
+            "AUTH_MODE=off is not allowed when AI_CORE_ENV (or a detected hosting platform) resolves "
+            "to 'production'. This legacy mode trusts the request body's user_id directly and does "
+            "not scope conversation history to a server-verified identity, which would let one caller "
+            "reach another's data. Set AUTH_MODE=optional (the default) or AUTH_MODE=required for a "
+            "production deployment, or set AI_CORE_ENV=development if this is not actually production."
+        )
+
+
 def secret_fingerprint() -> str:
     """Non-reversible id of the signing key, so /health on each worker shows
     whether they share one. 'ephemeral' when no key is configured."""
@@ -219,4 +275,5 @@ def scoped_session(identity: Identity, session_id: str) -> str:
 
 
 __all__ = ["Identity", "AuthRequired", "AuthUnavailable", "Forbidden", "resolve_identity",
-           "scoped_session", "verify_bearer", "issue_anon_token", "parse_anon_token", "clear_cache"]
+           "scoped_session", "verify_bearer", "issue_anon_token", "parse_anon_token", "clear_cache",
+           "warn_if_legacy_auth_mode", "AuthConfigurationError", "enforce_safe_auth_mode_for_deployment"]

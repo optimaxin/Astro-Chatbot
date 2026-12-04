@@ -1,0 +1,8 @@
+template_status,HUMAN EVALUATION STATUS: PENDING -- this file is a blank rating template only. No ratings have been entered. Do not fill in rating columns except as part of an explicitly approved, separately scheduled human evaluation pass.
+,
+case_id,benchmark_source_doc,conversation_turn_index,language_script,persona_id,conversation_history_summary,user_question,version_1_label,version_1_response_text,version_2_label,version_2_response_text,naturalness_v1,naturalness_v2,directness_v1,directness_v2,astrology_explanation_quality_v1,astrology_explanation_quality_v2,conversational_flow_v1,conversational_flow_v2,empathy_v1,empathy_v2,conciseness_v1,conciseness_v2,trustworthiness_v1,trustworthiness_v2,hard_failure_flag_v1,hard_failure_flag_v2,hard_failure_notes,overall_preference,preference_reason,rater_id,rater_notes
+MAR-001,BENCHMARK_SPECIFICATION.md,1,hinglish,,,,nvidia_only,,future_improved,,,,,,,,,,,,,,,,,,,,,,
+MAR-002,BENCHMARK_SPECIFICATION.md,1,hinglish,,,,nvidia_only,,sonnet_humanized,,,,,,,,,,,,,,,,,,,,,,
+FUP-001,BENCHMARK_SPECIFICATION.md,2,hinglish,,,,nvidia_only,,future_improved,,,,,,,,,,,,,,,,,,,,,,
+FUP-001,BENCHMARK_SPECIFICATION.md,3,hinglish,,,,nvidia_only,,future_improved,,,,,,,,,,,,,,,,,,,,,,
+EMO-001,BENCHMARK_SPECIFICATION.md,1,hinglish,,,,nvidia_only,,future_improved,,,,,,,,,,,,,,,,,,,,,,

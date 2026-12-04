@@ -310,6 +310,38 @@ def decide_routing(result: IntentResult, method: str, has_history: bool) -> str:
 
 def classify_intent_node(state: ChatbotState) -> dict[str, Any]:
     history = state.get("history") or []
+    question = state["question"]
+
+    # Phase 2A (Conversational Continuity): a bare reference ("Kitni age mein?", "Uska naam kya
+    # hoga?") that the keyword path cannot place and that names no topic of its own is resolved
+    # deterministically from the recent conversation — in place of, not in addition to, the LLM
+    # classifier call this would otherwise fall through to. See app.nodes.topic_memory.
+    from app.nodes.topic_memory import resolve_reference
+
+    resolved = resolve_reference(question, history)
+    if resolved is not None:
+        topic_resolution = resolved.to_dict()
+        if resolved.ambiguous:
+            result = IntentResult(intent="general_astrology", confidence=1.0, is_follow_up=bool(history))
+            method, routing = "topic-memory-ambiguous", "clarify"
+            log.info("bare reference is ambiguous; asking for clarification",
+                     extra={"candidates": resolved.candidates})
+        else:
+            result = IntentResult(intent=resolved.resolved_topic, confidence=0.75, is_follow_up=True)
+            method, routing = "topic-memory", "answer"
+            log.info("intent resolved from recent conversation", extra={"intent": result.intent,
+                     "candidates": resolved.candidates})
+        return {
+            "intent": result.intent, "intent_confidence": result.confidence, "intent_method": method,
+            "routing_decision": routing,
+            "classification": {
+                "intent": result.intent, "sub_intent": None, "confidence": result.confidence,
+                "is_astrology_related": True, "is_follow_up": result.is_follow_up, "language": None,
+                "routing_decision": routing, "method": method,
+            },
+            "topic_resolution": topic_resolution,
+        }
+
     # The classifier runs on a third-party model: it gets recent USER messages only, with dates, times, e-mail
     # addresses and phone numbers redacted; the assistant's replies (which quote the chart) stay out (safety/minimize.py).
     from app.safety.minimize import minimise_history
@@ -317,7 +349,7 @@ def classify_intent_node(state: ChatbotState) -> dict[str, Any]:
     history_text = minimise_history(history)
 
     result, method = classify(
-        state["question"],
+        question,
         history_text,
         session_id=state["session_id"],
         user_id=state["user_id"],

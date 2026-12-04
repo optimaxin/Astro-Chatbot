@@ -96,6 +96,39 @@ LORD_BACK = (r"\b(?:ruled by|owned by|lord is|ruler is|lord,|ka swami|ke swami|k
 # that sentence (found 2026-11-29: a reply that put Saturn in the 12th and a Mars aspect on the 11th shipped unchecked).
 NEGATION = re.compile(r"\b(?:not|isn't|aren't|never|no|nahi|nahin|na)\b|n't\b|नहीं|"
                       r"(?<![ऀ-ॿ])न\s+(?![ऀ-ॿ]*(?:ने|ना|नी)(?![ऀ-ॿ]))", re.I)
+
+# Phase 4A (CHF3-020, 2026-12-04): a false premise the reply attributes to the USER ("you thought
+# X", "aapne socha ki X") is not the assistant's own assertion. Recognised ONLY when an attribution
+# marker is followed, in the SAME sentence, by an explicit correction marker ("but"/"lekin"/"asal
+# mein") — both present together is the confident case this fix acts on. A bare "lekin"/"but"/"nahi"
+# with no attribution marker before it is NOT touched (this is not a general "ignore sentences with
+# 'but'" rule): see `_defuse_attributed_premise`.
+_ATTRIBUTION_MARKER = re.compile(
+    r"\byou\s+(?:thought|said|mentioned|assumed|believed)\b|\byour\s+assumption\b"
+    r"|\baapne?\s+(?:socha|kaha|bola|maana)\b|\baap\s+(?:keh|kah)\s+rahe?\s+(?:hain|ho|the)\b"
+    r"|\baapka\s+assumption\b"
+    r"|आपने\s+(?:सोचा|कहा)|आपका\s+(?:अनुमान|मानना)", re.I)
+_CORRECTION_MARKER = re.compile(
+    r"\bbut\b|\bhowever\b|\balthough\b|\blekin\b|\bहालांकि\b|\bपरंतु\b|\bलेकिन\b"
+    r"|\basal\s+mein\b|\bvastav\s+mein\b|वास्तव\s+में|असल\s+में", re.I)
+
+
+def _defuse_attributed_premise(sentence: str) -> str:
+    """Drop a premise the sentence attributes to the user ("aapne socha ki X", "you thought X")
+    when a correction marker follows it in the SAME sentence ("lekin", "but actually", ...). Only the
+    attributed span — from the attribution marker up to the correction marker — is removed; the text
+    before the attribution marker (if any) and everything from the correction marker onward (the
+    assistant's own, still-checkable claim) are kept and validated exactly as before. If no
+    confident correction marker follows the attribution, the sentence is returned unchanged —
+    conservative existing behaviour applies, per design (a reply is not allowed to dodge validation
+    merely by saying "you thought")."""
+    attribution = _ATTRIBUTION_MARKER.search(sentence)
+    if not attribution:
+        return sentence
+    correction = _CORRECTION_MARKER.search(sentence, attribution.end())
+    if not correction:
+        return sentence
+    return sentence[:attribution.start()] + sentence[correction.start():]
 GENERIC = re.compile(r"\b(?:if|when|whenever|generally|typically|traditionally|usually|often|in general|"
                      r"a person|someone|people|those|anyone|agar|jab|yadi|aam taur)\b|"
                      # whole words only: "जब" is also a substring of "मजबूत" (strong)
@@ -139,7 +172,10 @@ for _n in range(1, 13):
         # "11th mein") — missed before 2026-11-13 and found in review (H001).
         rf"(?:(?<=\bin\s)(?:the\s)?{_n}(?:st|nd|rd|th)\b(?!\s*(?:lord|ka|ke|ki)\b)|"
         rf"\b{_n}(?:st|nd|rd|th)(?=\s+(?:mein|me|में){_WORD_END})|"
-        rf"\b{_n}\s?(?:st|nd|rd|th|वें|वे|वां|वा|वीं|वी)?\s*{HOUSE_NOUN}|\bhouse\s+{_n}\b|(?:{words})\s*{HOUSE_NOUN}|"
+        # "ले|ला" added (2026-12-01, confirmed live): "1वें भाव" and a paraphrase "1ले भाव" are the
+        # same house-1 mention ("pehla/pehle", the irregular Hindi ordinal for "first") — missing
+        # this suffix made a same-meaning rewrite read as a DROPPED verified fact.
+        rf"\b{_n}\s?(?:st|nd|rd|th|वें|वे|वां|वा|वीं|वी|ले|ला)?\s*{HOUSE_NOUN}|\bhouse\s+{_n}\b|(?:{words})\s*{HOUSE_NOUN}|"
         rf"(?:{ '|'.join(THEME_HOUSES.get(_n, ())) or 'x^'})\s+{HOUSE_NOUN}|"
         rf"{HOUSE_NOUN}\s+of\s+(?:{ '|'.join(THEME_HOUSES.get(_n, ())) or 'x^'}))", re.I)))
 
@@ -764,7 +800,12 @@ def validate_reply(text: str, facts: ChartFacts | None) -> ValidationResult:
         result.claims = structured_claims(text, facts)
         return result
     last_house: int | None = None
-    for i, sentence in enumerate(split_sentences(text)):
+    for i, raw_sentence in enumerate(split_sentences(text)):
+        # Phase 4A (CHF3-020): a false premise attributed to the user, explicitly corrected later in
+        # the same sentence, is removed before any claim extractor sees it — so it is never read as
+        # the assistant's own assertion. Everything from the correction marker onward (the assistant's
+        # actual, checkable claim) is unchanged and still validated below, exactly as before.
+        sentence = _defuse_attributed_premise(raw_sentence)
         dated = _dasha_date_claim(sentence, i, facts)
         if dated is not None:
             result.claims.append(dated)

@@ -62,6 +62,10 @@ class ChatbotState(TypedDict, total=False):
     # (intent, sub_intent, is_astrology_related, is_follow_up, language, confidence).
     routing_decision: str
     classification: dict[str, Any]
+    # Phase 2A: set only when app.nodes.topic_memory resolved (or failed to resolve) a bare
+    # reference ("Kitni age mein?") against recent conversation — {"ambiguous", "resolved_topic",
+    # "candidates"}. Absent on any turn the question named its own topic.
+    topic_resolution: dict[str, Any]
 
     # ── retrieve_knowledge ────────────────────────────────────────────
     retrieval: RetrievalResult

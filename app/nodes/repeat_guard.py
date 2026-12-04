@@ -7,6 +7,18 @@ repeated_from_previous). A reply that is MOSTLY the previous one gets ONE
 regeneration told exactly that, re-checked against the chart and the language;
 if that fails too, a short honest reply offers to go deeper instead. Never
 retried more than once.
+
+Phase 2C (Multi-Turn Repetition Prevention, 2026-12-04): this originally
+compared only against the single immediately-previous assistant turn, so the
+same explanation resurfacing two or three turns later (not back-to-back) went
+unnoticed. `apply_repeat_guard` now checks the last RECENT_TURNS assistant
+messages individually against the SAME verbatim/word-overlap thresholds as
+before — widened coverage, not a looser trigger: a reply still only counts as
+a repeat when it is MOSTLY one specific earlier turn, never because it shares
+one fact with several different earlier turns. A chart fact that legitimately
+recurs because it is relevant to a new question does not by itself approach
+either threshold (see tests/test_conversation_continuity.py's positive
+control), so it is never suppressed by this widening.
 """
 
 from __future__ import annotations
@@ -21,6 +33,7 @@ log = get_logger("nodes.repeat_guard")
 
 VERBATIM_SHARE = 0.5      # of the reply's content sentences copied from the previous reply
 WORD_SHARE = 0.9          # of the reply's distinct words already in the previous reply
+RECENT_TURNS = 3          # how many past assistant turns are checked, not just the immediately previous one
 
 FALLBACK = {
     "english": "I've already shared what your chart shows on this above. Which part would you like me to go "
@@ -49,6 +62,24 @@ def repeats_previous(text: str, previous: str | None) -> bool:
     return verbatim >= VERBATIM_SHARE or (len(words) >= 12 and overlap >= WORD_SHARE)
 
 
+def recent_assistant_turns(history: list[Any], limit: int = RECENT_TURNS) -> list[str]:
+    """The last `limit` assistant messages, most recent first. Never includes a user
+    message: this guard checks against what WE said before, not what was asked."""
+    out = [getattr(m, "content", "") for m in reversed(history or []) if getattr(m, "role", "") == "assistant"]
+    return out[:limit]
+
+
+def repeats_recent(text: str, recent: list[str]) -> str | None:
+    """The first (most recent) prior turn `text` is mostly a repeat of, or None.
+    Same per-pair thresholds as `repeats_previous` — widened to a bounded window of
+    turns, not a looser match: one shared fact across several different earlier
+    replies never trips this, only being mostly ONE specific earlier reply does."""
+    for previous in recent:
+        if repeats_previous(text, previous):
+            return previous
+    return None
+
+
 def _note(question: str) -> str:
     return ("CORRECTION REQUIRED (an automatic check wrote this, not the user). Your reply repeats your previous "
             f"answer. Answer ONLY the latest message — \"{question[:200]}\" — with what you have NOT already said, "
@@ -59,10 +90,11 @@ def _note(question: str) -> str:
 
 def apply_repeat_guard(state: dict[str, Any], out: dict[str, Any]) -> dict[str, Any]:
     text = out.get("response", state.get("response") or "")
-    previous = next((m.content for m in reversed(state.get("history") or []) if getattr(m, "role", "") == "assistant"),
-                    None)
-    if state.get("generation_failed") or not repeats_previous(text, previous):
+    recent = recent_assistant_turns(state.get("history") or [])
+    matched = repeats_recent(text, recent)
+    if state.get("generation_failed") or matched is None:
         return out
+    turns_back = recent.index(matched) + 1
     from app.evaluation.chart_claims import validate_reply
     from app.kundli.chart_facts import ChartFacts, build_chart_facts
     from app.llm.llm_factory import ROLE_MAIN, get_llm
@@ -86,20 +118,21 @@ def apply_repeat_guard(state: dict[str, Any], out: dict[str, Any]) -> dict[str, 
     if not reason.startswith("failed"):
         if not fresh or leaks_prompt(fresh):
             reason = "empty_or_leaked"
-        elif repeats_previous(fresh, previous):
+        elif repeats_recent(fresh, recent) is not None:
             reason = "still_repeats"
         elif not reply_matches(style_id, fresh):
             reason = "language"
         elif validate_reply(fresh, facts).contradictions:
             reason = "contradicts_chart"
     if reason == "ok":
-        validation["repeat_guard"] = {"action": "regenerated"}
-        log.info("follow-up repeated the previous answer; regenerated")
+        validation["repeat_guard"] = {"action": "regenerated", "turns_back": turns_back}
+        log.info("follow-up repeated an earlier answer; regenerated", extra={"turns_back": turns_back})
         return {**out, "response": fresh, "validation": validation}
     language = LANGUAGE_OF_STYLE.get((style_id or "").lower(), "english")
-    validation["repeat_guard"] = {"action": "fallback", "reason": reason}
-    log.warning("follow-up repeated the previous answer; sent the offer to go deeper", extra={"reason": reason})
+    validation["repeat_guard"] = {"action": "fallback", "reason": reason, "turns_back": turns_back}
+    log.warning("follow-up repeated an earlier answer; sent the offer to go deeper",
+                extra={"reason": reason, "turns_back": turns_back})
     return {**out, "response": FALLBACK.get(language, FALLBACK["english"]), "validation": validation}
 
 
-__all__ = ["apply_repeat_guard", "repeats_previous"]
+__all__ = ["apply_repeat_guard", "repeats_previous", "repeats_recent", "recent_assistant_turns", "RECENT_TURNS"]

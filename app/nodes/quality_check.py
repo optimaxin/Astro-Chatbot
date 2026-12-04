@@ -90,7 +90,7 @@ def skip_reason(state: ChatbotState, delivered: dict[str, Any]) -> str | None:
 
 
 def evaluate(*, request_id: str, session_id: str, user_id: str, facts_block: str, question: str,
-             history_text: str, reply: str, timeout: float | None = None,
+             history_text: str, reply: str, timeout: float | None = None, intent: str | None = None,
              keep_raw: bool = False, facts: ChartFacts | None = None) -> tuple[dict[str, Any], QualityVerdict | None]:
     """One checker call, bounded by `timeout` when given. Never raises.
     Returns (recorded outcome, the verified verdict or None when unavailable)."""
@@ -106,10 +106,15 @@ def evaluate(*, request_id: str, session_id: str, user_id: str, facts_block: str
     retry_after: float | None = None
 
     def call() -> str:
+        from app.prompts.expected_answer import hint_line
+
         with llm_purpose("quality_check", QUALITY_PROMPT_VERSION):
-            # ONE attempt, bounded at the HTTP level by the same budget the caller waits for.
+            # ONE attempt, bounded at the HTTP level by the same budget the caller waits for. The
+            # expected-answer hint (Phase 1) reuses this same call for the new `directness` check —
+            # no second model call is made to produce or evaluate it.
             return optional_llm(ROLE_QUALITY, timeout=budget).complete(
-                quality_messages(facts_block, question, history_text, reply),
+                quality_messages(facts_block, question, history_text, reply,
+                                 expected_answer_hint=hint_line(question, intent)),
                 session_id=session_id, user_id=user_id, request_id=request_id).text
 
     try:
@@ -212,7 +217,7 @@ def quality_check_node(state: ChatbotState) -> dict[str, Any]:
     kwargs = dict(request_id=state["request_id"], session_id=state["session_id"], user_id=state["user_id"],
                   facts_block=kundli.to_prompt_block(state.get("intent") or "general") if kundli is not None else "",
                   question=state["question"], history_text=_history_text(state), reply=state["response"],
-                  facts=build_chart_facts(kundli) if kundli is not None else None)
+                  intent=state.get("intent"), facts=build_chart_facts(kundli) if kundli is not None else None)
     det_status, source = validation_status(state), delivered["source"]
     if live:
         return _live(state, kwargs, det_status, source)

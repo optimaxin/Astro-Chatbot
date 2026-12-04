@@ -193,12 +193,21 @@ _EMPTY = re.compile(r"\b(?:empty|vacant|unoccupied|khali|khaali|no\s+planets?|ko
 
 def house_empty_claims(sentence: str, index: int, facts: ChartFacts, mentions: list[Mention]) -> list[Claim]:
     """"Your savings house is empty" is true only if no graha sits in that house (the 2nd holds Mars here). The theme
-    names (savings, income, home, ...) map to one house each; a numbered house is read directly."""
+    names (savings, income, home, ...) map to one house each; a numbered house is read directly.
+
+    Phase 4A (CHF3-020, 2026-12-04): "7th house khaali NAHI hai" ("is NOT empty") is a negated
+    emptiness claim, not an assertion of emptiness — unlike `chart_claims._extract`'s placement
+    claims (which already skip a whole negated sentence), this check previously had no negation
+    awareness at all and read "khaali nahi hai" as "khaali hai" regardless of the "nahi". Scoped to
+    the SAME clause as the emptiness word (via `_clause`, already narrow), not the whole sentence, so
+    a negation elsewhere in a longer sentence does not suppress an unrelated, genuine empty-house claim."""
     if not facts.houses:
         return []
     out: list[Claim] = []
     for e in _EMPTY.finditer(sentence):
         lo, hi = _clause(sentence, e.start())
+        if NEGATION.search(sentence[lo:hi]):
+            continue   # "khaali nahi hai" / "is not empty": a negated emptiness claim, not a claim of emptiness
         found: list[tuple[int, int]] = [(m.start, m.value) for m in _in(mentions, lo, hi) if m.kind == "house"]
         found += [(t.start(), _THEME_HOUSE[t.group(1).lower()]) for t in _THEME_HOUSE_RE.finditer(sentence[lo:hi])]
         if not found:

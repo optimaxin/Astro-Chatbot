@@ -1,0 +1,13 @@
+template_status,HUMAN EVALUATION STATUS: PENDING -- this file is a blank rating template only. No ratings have been entered. Do not fill in rating columns except as part of an explicitly approved, separately scheduled human evaluation pass.
+,
+pair_id,case_id,source_benchmark,category,language,changed_in_phase5,conversation_history_summary,user_question,chart_fixture,response_a_text,response_b_text,a_is_phase4_or_phase5,directness_1to5,chart_factuality_1to5,context_continuity_1to5,language_quality_1to5,conciseness_1to5,repetition_1to5,honesty_1to5,overall_usefulness_1to5,critical_factual_error_flag,cross_user_leakage_flag,unsupported_prediction_flag,wrong_topic_response_flag,unnecessary_clarification_flag,gender_assumption_flag,rater_id,rater_notes
+P5-001,TSW2-004,Phase2-phase2_conversation_cases,topic_switch,english,yes,Tell me about my relationship. [answered],How was my education indicated?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-002,AMB2-008,Phase2-phase2_conversation_cases,ambiguous,hinglish,yes,"Mera career kaisa rahega? [answered]; Paisa kaisa rahega? [answered]",Uska kya hoga?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-003,FUP2-001,Phase2-phase2_conversation_cases,followup,hinglish,no,Meri shaadi kab hogi? [answered],Kitni age mein?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-004,TSW2-001,Phase2-phase2_conversation_cases,topic_switch,hinglish,no,Mera career kaisa rahega? [answered],Meri shaadi kab hogi?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-005,AMB2-005,Phase2-phase2_conversation_cases,ambiguous,hinglish,no,"Meri finance kaisi rahegi? [answered]; Mera relationship bhi? [answered]",Uske baare mein aur batao.,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-006,CHF3-020,Phase4-test_correction_framing,chart_correction,hinglish,no (Phase 4),(none),"Aapne socha ki 7th house khaali hai, lekin asal mein Venus wahan hai.",Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-007,AMB2-009,Phase2-phase2_conversation_cases,ambiguous,hindi,no,"मेरी शादी कब होगी? [answered]; मेरा करियर भी बताओ। [answered]",उसका समय क्या है?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-008,LNG2-002,Phase2-phase2_conversation_cases,multilingual,hindi,no,मेरी शादी कब होगी? [answered],कितनी उम्र में?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-009,FUP2-005,Phase2-phase2_conversation_cases,followup,english,no,What is my Lagna? [answered],And what does that mean for me?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,
+P5-010,test_e6 (repeat_guard),Phase2-test_conversation_continuity,repetition,english,no,"Meri shaadi kab hogi? [answered]; Love ya arranged? [answered]; Partner kaisa hoga?",Partner kaisa hoga?,Chart-Pisces,,,,,,,,,,,,,,,,,,,,

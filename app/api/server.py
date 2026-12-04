@@ -49,11 +49,13 @@ from app.api.auth import (
     Forbidden,
     Identity,
     check_session_secret,
+    enforce_safe_auth_mode_for_deployment,
     parse_anon_token,
     resolve_identity,
     scoped_session,
     secret_fingerprint,
     verify_bearer,
+    warn_if_legacy_auth_mode,
 )
 from app.config.settings import settings
 from app.graph.chatbot_graph import get_graph, run_turn
@@ -81,6 +83,8 @@ GENERIC_ERROR = "The assistant is temporarily unavailable. Please try again."
 async def lifespan(_: FastAPI):
     setup_logging()
     check_session_secret()
+    enforce_safe_auth_mode_for_deployment()
+    warn_if_legacy_auth_mode()
     # Compile the graph at startup rather than inside the first request, so
     # the first user does not pay for it and a broken graph fails loudly here.
     get_graph()

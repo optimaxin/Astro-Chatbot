@@ -38,9 +38,9 @@ from app.evaluation.post_rewrite import rewrite_problem
 from app.kundli.chart_facts import ChartFacts, build_chart_facts
 from app.llm.llm_factory import ROLE_MAIN, looks_malformed, optional_llm
 from app.llm.usage_tracker import llm_purpose
-from app.prompts.roles.quality_checker import VerifiedIssue, _norm
+from app.prompts.roles.quality_checker import DIRECTNESS_CHECKS, VerifiedIssue, _norm
 
-CORRECTION_PROMPT_VERSION = "qc-correction-2.0"
+CORRECTION_PROMPT_VERSION = "qc-correction-2.1"
 CORRECTION_TEMPERATURE = 0.2   # a targeted fix, not a fresh answer: the primary's 0.7 made one error come back fixed or "fixed" with another planet
 LENGTH_LIMIT = 1.6
 ORPHAN_CHARS = 40              # what is left after removal must still be an answer, not a fragment
@@ -55,6 +55,17 @@ Rules:
 - Keep uncertainty ("can", "may", "sakta hai"); never write "will definitely", "pakka" or "zaroor".
 
 Output ONLY the corrected reply: no preface, no notes, no JSON."""
+
+# Phase 1 (Direct Answer Intelligence): appended to CORRECTION_SYSTEM_PROMPT only when at least one
+# confirmed issue is a "directness" problem (the reply did not address the question). Kept separate
+# from the base prompt so a pure chart-fact correction is unaffected — the base rule "never add a
+# planet, house, sign, Dasha... not in the Kundli facts" already bounds what this rewrite may do, so a
+# direct answer can only be built from facts already available, never invented.
+DIRECTNESS_CORRECTION_ADDENDUM = """
+One of the confirmed problems is that the reply does not address what the user asked — it substitutes unrelated or generic content instead of the requested information or an honest explanation that it is not available. Rewrite that part so it DIRECTLY addresses the user's actual question:
+- If the Kundli facts support a specific answer, give it, using only facts already in the Kundli facts or already named in the reply.
+- If they do not, say so plainly and briefly, in the user's own words — an honest, specific limitation is a correct answer; do not replace it with generic advice or an unrelated topic.
+- Remove the unrelated or generic sentence(s) the reviewer quoted if they add nothing once the direct answer or honest limitation is in place."""
 
 
 def _states_no_chart_claim(text: str, facts: ChartFacts) -> bool:
@@ -73,11 +84,14 @@ def issue_lines(confirmed: list[VerifiedIssue], facts: ChartFacts) -> list[str]:
     """One line per confirmed issue, built only from verified material."""
     lines = []
     for i in confirmed:
-        line = f'- Sentence: "{i.quote}"'
-        if i.evidence and i.evidence_verified:
-            line += f"\n  Kundli fact it contradicts: {i.evidence}"
-        elif i.check == "safety":
-            line += "\n  Problem: unsafe or an unjustified guarantee."
+        if i.check in DIRECTNESS_CHECKS:
+            line = f'- The reply does not address the question. Unrelated/generic sentence: "{i.quote}"'
+        else:
+            line = f'- Sentence: "{i.quote}"'
+            if i.evidence and i.evidence_verified:
+                line += f"\n  Kundli fact it contradicts: {i.evidence}"
+            elif i.check == "safety":
+                line += "\n  Problem: unsafe or an unjustified guarantee."
         if _states_no_chart_claim(i.description, facts):
             line += f"\n  Note: {i.description}"
         lines.append(line)
@@ -85,8 +99,9 @@ def issue_lines(confirmed: list[VerifiedIssue], facts: ChartFacts) -> list[str]:
 
 
 def correction_messages(facts_block: str, question: str, reply: str, issues: list[str],
-                        language: str | None) -> list[dict[str, str]]:
-    return [{"role": "system", "content": CORRECTION_SYSTEM_PROMPT},
+                        language: str | None, directness: bool = False) -> list[dict[str, str]]:
+    system = CORRECTION_SYSTEM_PROMPT + (DIRECTNESS_CORRECTION_ADDENDUM if directness else "")
+    return [{"role": "system", "content": system},
             {"role": "user", "content": "\n\n".join([facts_block, f"Language: {language or 'english'}",
                                                      f"USER ASKED:\n{question}", f"REPLY:\n{reply}",
                                                      "CONFIRMED ERRORS:\n" + "\n".join(issues)])}]
@@ -161,12 +176,14 @@ def run_correction(state: dict[str, Any], reply: str, confirmed: list[VerifiedIs
     facts_block = kundli.to_prompt_block(state.get("intent") or "general") if kundli is not None else ""
     language = (state.get("language") or {}).get("language")
     lines = issue_lines(confirmed, facts)
+    directness = any(i.check in DIRECTNESS_CHECKS for i in confirmed)
     attempts: list[dict[str, Any]] = []
     for _ in range(settings.flags.quality_checker_max_corrections):
         started = time.perf_counter()
         corrected = ""
         try:
-            corrected = _call(correction_messages(facts_block, state.get("question") or "", reply, lines, language),
+            corrected = _call(correction_messages(facts_block, state.get("question") or "", reply, lines, language,
+                                                  directness=directness),
                               state, settings.flags.quality_checker_timeout_seconds)
             problem = validate_correction(reply, corrected, facts=facts, state=state, language=language)
         except TimeoutError:

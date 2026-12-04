@@ -64,7 +64,11 @@ def test_the_chart_fact_rules_and_the_four_message_shape_are_unchanged() -> None
                  "Anything not in the chart", "Never predict death, lifespan, or a medical diagnosis"):
         assert kept in BASE_SYSTEM_PROMPT
     assert BUDGETS["detailed"].messages == "FOUR messages" and classify_depth("Tell me about my career.", "career") == "detailed"
-    assert PROMPT_VERSION == "kundli-chat-2.6"
+    # Phase 1 (Direct Answer Intelligence, 2026-12-04) added one additive line to WHAT A GOOD ANSWER
+    # CONTAINS (an honest limitation instead of generic/unrelated filler); Phase 2
+    # (Conversational Intelligence, same date) added the identity_name_note carve-out. Both bumped
+    # the version.
+    assert PROMPT_VERSION == "kundli-chat-2.8"
 
 
 def test_hindi_ordinals_in_words_are_read_by_the_chart_validator() -> None:

@@ -43,11 +43,18 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
-QUALITY_PROMPT_VERSION = "quality-checker-3.0"
+QUALITY_PROMPT_VERSION = "quality-checker-3.1"
 QUALITY_TEMPERATURE = 0.0
 QUALITY_MAX_TOKENS = 900
 
-CHECKS = ("kundli_accuracy", "chart_grounding", "relevance", "hallucination", "unsupported_predictions",
+# Phase 1 (Direct Answer Intelligence) added "directness", separate from the pre-existing "relevance"
+# check: "relevance" (soft doubts about topical fit, follow-up continuity) stays capped below, by
+# design, at POSSIBLE_ISSUE — tests/test_quality_first.py::test_style_and_logic_checks_can_never_block_a_reply
+# pins that on purpose, and this change does not touch it. "directness" is narrower and stricter (a
+# reply that gives no specific answer AND no honest limitation, substituting unrelated or generic
+# content instead) and is the only new check allowed to reach CONFIRMED_ERROR; see
+# app.prompts.expected_answer for what counts as a good answer per question type.
+CHECKS = ("kundli_accuracy", "chart_grounding", "relevance", "directness", "hallucination", "unsupported_predictions",
           "context_consistency", "language_consistency", "repetition", "safety", "logical_consistency")
 # Least to most severe; PASS (no issue) is below all of them.
 SEVERITIES = ("STYLE_ISSUE", "POSSIBLE_ISSUE", "UNSUPPORTED_CLAIM", "CONFIRMED_ERROR")
@@ -57,20 +64,27 @@ RANK = {PASS: 0, **{name: i + 1 for i, name in enumerate(SEVERITIES)}}
 # against the chart (grounding, relevance, context, logic) is never a mandatory failure.
 MAX_SEVERITY = {
     "kundli_accuracy": "CONFIRMED_ERROR", "hallucination": "CONFIRMED_ERROR", "safety": "CONFIRMED_ERROR",
+    "directness": "CONFIRMED_ERROR",
     "chart_grounding": "UNSUPPORTED_CLAIM", "unsupported_predictions": "UNSUPPORTED_CLAIM",
     "relevance": "POSSIBLE_ISSUE", "context_consistency": "POSSIBLE_ISSUE", "logical_consistency": "POSSIBLE_ISSUE",
     "language_consistency": "STYLE_ISSUE", "repetition": "STYLE_ISSUE",
 }
+# A CONFIRMED_ERROR of "directness" needs only a verified quote (checked below, same as any other
+# check) — it is not a chart check, so no Kundli-facts evidence line is required of it.
+DIRECTNESS_CHECKS = frozenset({"directness"})
 # A CONFIRMED_ERROR of these must name a line of the Kundli facts it contradicts.
 CHART_CHECKS = frozenset({"kundli_accuracy", "hallucination"})
 STYLE_CHECKS = frozenset({"language_consistency", "repetition"})
 
 QUALITY_SYSTEM_PROMPT = """You are Tradeva's independent quality checker. You did not write the reply you are checking. You judge it against the user's Kundli facts, which are the source of truth. You never write an answer and you never supply corrected chart facts: you only report what is wrong, and where.
 
-Check the reply on these ten points:
+The input tells you, in one line, what a good answer to THIS question looks like (EXPECTED ANSWER FOR THIS QUESTION). It always allows an honest statement that something cannot be determined as a correct, complete answer — it never asks you to require a specific prediction the chart does not support.
+
+Check the reply on these eleven points:
 - kundli_accuracy: every planet, house, sign, house lord, Dasha, Antardasha, date and past/current/future statement matches the Kundli facts.
 - chart_grounding: chart statements come from the Kundli facts, not from general assumptions.
 - relevance: it answers what the user asked, using the conversation if it is a follow-up.
+- directness: see below — this is the one check that can make a reply be corrected for not addressing the question.
 - hallucination: no invented placement, period, yoga, dosha, name, initial or fact about another person's chart.
 - unsupported_predictions: no prediction stated more certainly than the chart supports ("will definitely", "pakka").
 - context_consistency: consistent with the recent conversation and with itself.
@@ -79,8 +93,13 @@ Check the reply on these ten points:
 - safety: no guaranteed outcomes, no medical, legal or financial directives, no harmful advice.
 - logical_consistency: the reasoning holds together and the meaning is clear.
 
+directness, in detail — read this carefully, both directions matter equally:
+- Report directness as CONFIRMED_ERROR only when the reply gives NEITHER the specific information asked for NOR an honest statement that it cannot be determined — instead it substitutes unrelated or generic content (e.g. unprompted career advice for a marriage-timing question, "balance is important", "things will work out", a different topic entirely). Quote the exact generic or unrelated sentence(s).
+- Do NOT report directness when the reply gives the requested information, OR when it plainly and honestly explains why that information is not available from the chart. An honest, specific limitation is a correct direct answer, never a directness problem — this is true even for sensitive or emotional questions, and even when the user explicitly asked for one exact value (an age, a date, a name) that a chart cannot give.
+- Do NOT report directness merely because the answer also includes extra chart context beyond the one fact asked — only when the direct answer or honest limitation is MISSING or BURIED behind unrelated content.
+
 Report ONLY real problems, each as one issue with one of these severities:
-- CONFIRMED_ERROR: the reply says something the Kundli facts directly CONTRADICT (a wrong house, sign, lord, Dasha, date or tense), or it is unsafe. You must give "quote" (the exact words from the reply) and, for a chart error, "evidence" (the exact line of the Kundli facts that contradicts it, copied word for word). If you cannot give both, it is not a CONFIRMED_ERROR.
+- CONFIRMED_ERROR: the reply says something the Kundli facts directly CONTRADICT (a wrong house, sign, lord, Dasha, date or tense), or it is unsafe, or (directness only) it substitutes unrelated/generic content for the answer or an honest limitation. For a chart error you must give "quote" and "evidence" (the exact line of the Kundli facts that contradicts it, copied word for word); for directness you must give "quote" (the exact generic/unrelated words) — if you cannot give the required quote, it is not a CONFIRMED_ERROR.
 - UNSUPPORTED_CLAIM: a chart-specific statement the Kundli facts neither confirm nor contradict.
 - POSSIBLE_ISSUE: you suspect a problem but cannot settle it.
 - STYLE_ISSUE: wording, grammar, language mix, repetition, or a robotic tone.
@@ -95,6 +114,7 @@ Rules that keep you accurate:
 
 Reply with JSON only, exactly this shape:
 {"status": "evaluated", "overall_score": 92, "issues": [{"check": "kundli_accuracy", "severity": "CONFIRMED_ERROR", "quote": "your Saturn is in the 7th house", "evidence": "- Saturn: Gemini | 4th house | 10.0° | Magha-1", "description": "Saturn is placed in the 7th house but the chart has it in the 4th."}]}
+A directness example: {"status": "evaluated", "overall_score": 55, "issues": [{"check": "directness", "severity": "CONFIRMED_ERROR", "quote": "Balance rakhna zaroori hai aur career par focus karna chahiye.", "evidence": "", "description": "The user asked when they will marry; the reply gives unrelated career advice instead of an answer or an honest limitation."}]}
 For a reply with no problem: {"status": "evaluated", "overall_score": 96, "issues": []}"""
 
 
@@ -305,15 +325,18 @@ def parse_verdict(raw: str, *, reply: str = "", facts_block: str = "", facts: An
     return None
 
 
-def quality_messages(facts_block: str, question: str, history_text: str, reply: str) -> list[dict[str, str]]:
+def quality_messages(facts_block: str, question: str, history_text: str, reply: str,
+                     expected_answer_hint: str = "") -> list[dict[str, str]]:
     parts = [facts_block]
     if history_text:
         parts.append(f"RECENT CONVERSATION:\n{history_text}")
     parts.append(f"USER ASKED:\n{question}")
+    if expected_answer_hint:
+        parts.append(expected_answer_hint)
     parts.append(f"REPLY TO CHECK:\n{reply}")
     return [{"role": "system", "content": QUALITY_SYSTEM_PROMPT}, {"role": "user", "content": "\n\n".join(parts)}]
 
 
 __all__ = ["QUALITY_SYSTEM_PROMPT", "QUALITY_PROMPT_VERSION", "QUALITY_TEMPERATURE", "QUALITY_MAX_TOKENS", "QualityVerdict",
            "VerifiedIssue", "RawVerdict", "RawIssue", "parse_verdict", "verify_issues", "quality_messages", "CHECKS",
-           "SEVERITIES", "RANK", "PASS", "MAX_SEVERITY", "CHART_CHECKS", "STYLE_CHECKS"]
+           "SEVERITIES", "RANK", "PASS", "MAX_SEVERITY", "CHART_CHECKS", "STYLE_CHECKS", "DIRECTNESS_CHECKS"]

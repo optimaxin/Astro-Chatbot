@@ -49,6 +49,11 @@ def _statuses(text: str, kind: str) -> list[str]:
     ("Aapke chart mein Sun aur Mercury ki yuti 6th house mein hai.", "verified"),
     ("Jupiter 6th mein hai, jo Sun ke saath yuti banata hai.", "verified"),
     ("Venus conjunct Mars gives passion.", "generic"),          # general astrology, not this chart
+    # Regression (2026-12-01, real benchmark case `hd-hi-12`): "युक्त" (yukt) is the adjective form
+    # of "युति" (yuti, the noun) already above — same unambiguous conjunction word, previously
+    # missing from the keyword list, so a rewrite that only swapped to "साथ बैठे हैं" read as
+    # "introducing" a conjunction the original already stated.
+    ("6th house में सूर्य और बुध युक्त हैं।", "verified"),
 ])
 def test_conjunction_claims_are_checked_against_the_engine(text: str, status: str) -> None:
     assert _statuses(text, "conjunction") == [status]

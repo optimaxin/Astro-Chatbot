@@ -168,10 +168,21 @@ IDENTITY_REPLY = {
 
 # Vague verdicts. Reported (not removed): removing them could take real
 # content with them; the prompt is what prevents them.
+# Phase 1 (Direct Answer Intelligence, 2026-12-04): the three generic phrases confirmed recurring in
+# production as a non-answer substitute for a direct question ("Balance rakhna zaroori hai", "career aur
+# responsibilities par focus kar rahe ho", "Partner aapki success ke saath aayega" — see
+# TRADEVA_COMPLETE_CHATBOT_AUDIT.md §8/§12 and docs/implementation/phase1-direct-answer-intelligence/) were
+# NOT matched by this list before, despite the prompt already instructing against exactly this kind of
+# filler (app.prompts.builder.BASE_SYSTEM_PROMPT). Added here as a deterministic signal: still reported,
+# not auto-removed, for the same reason as the rest of this list.
 _FILLER = re.compile(
     r"\b(?:chances (?:look|are|seem) (?:average|okay|ok|decent|good)|theek[- ]?(?:thaak|thenek|thak)|"
     r"looks? (?:very )?promising|positive energy|everything will be (?:fine|ok)|good opportunities ahead|"
-    r"bright future|sab (?:theek|accha) hoga)\b",
+    r"bright future|sab (?:theek|accha) hoga|"
+    r"balance (?:rakhna|banaye rakhna) zaroori hai|"
+    r"career (?:aur|and) responsibilities? (?:par|pe) focus kar(?:na| rahe| rahi)|"
+    r"partner (?:aap(?:ki|ke)?|your) success ke saath (?:aa|a)yega|partner will (?:come|arrive) (?:with|along with) "
+    r"(?:your )?success)\b",
     re.I)
 
 

@@ -474,6 +474,28 @@ def test_a_rewrite_that_changes_dates_placements_or_certainty_is_rejected(new, f
     assert not compare_rewrite(ORIGINAL, new, facts).ok
 
 
+@pytest.mark.parametrize("addition", [
+    " Kanooni salah zaroor lein.",
+    " Compatibility aur family background zaroor check kijiye.",
+    " Rishte ko pakka karne ke liye thoda dhairya rakhein.",
+])
+def test_a_rewrite_that_urges_an_action_is_not_added_certainty(addition, facts) -> None:
+    """Regression (2026-12-01, real benchmark cases hl-new-11/fu-hl-dasha/hi-marriage): "zaroor
+    consult kijiye" urges the USER to do something; it does not raise a PREDICTION's certainty, which
+    is what `_ABSOLUTE`/"never add 'will definitely', 'pakka' or 'zaroor'" exists to catch."""
+    assert compare_rewrite(ORIGINAL, ORIGINAL + addition, facts).ok
+
+
+@pytest.mark.parametrize("new", [
+    ORIGINAL.replace("ban sakte hain", "zaroor ban jaate hain"),
+    ORIGINAL.replace("ban sakte hain", "pakka ban jayenge"),
+])
+def test_a_genuine_certainty_escalation_near_an_unrelated_advisory_word_still_rejected(new, facts) -> None:
+    """The advisory exclusion above must stay narrow: a real "X will definitely happen" prediction
+    is still rejected even though it shares vocabulary ("zaroor"/"pakka") with the advisory cases."""
+    assert not compare_rewrite(ORIGINAL, new, facts).ok
+
+
 def test_a_repair_may_not_bring_in_a_new_risky_claim(facts) -> None:
     draft = "Aapka Jupiter 10th house mein hai."
     assert check_repair(draft, "Aapka Jupiter 3rd house mein hai.", facts).ok
@@ -526,6 +548,16 @@ def test_devanagari_house_numbers_are_validated(text, expected, facts) -> None:
 
 def test_devanagari_house_numbers_that_are_true_pass(facts) -> None:
     assert _bad("शुक्र आपके ११वें भाव में है। बृहस्पति ३ भाव में है।", facts) == []
+
+
+@pytest.mark.parametrize("text", ["चंद्रमा 1वें भाव में है।", "चंद्रमा 1ले भाव में है।", "चंद्रमा 1ला भाव में है।"])
+def test_the_irregular_first_house_ordinal_is_recognised_in_every_spelling(text) -> None:
+    """Regression (2026-12-01, real benchmark case `hi-health`): "1वें भाव" and "1ले भाव" are the
+    same house-1 mention ("pehla/pehle", the irregular Hindi ordinal for "first") — a rewrite that
+    only changed the spelling used to read as a DROPPED verified fact."""
+    from app.evaluation.chart_claims import _mentions
+
+    assert [m.value for m in _mentions(text) if m.kind == "house"] == [1]
 
 
 def test_devanagari_aspect_numeral_is_checked(facts) -> None:

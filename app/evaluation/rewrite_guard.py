@@ -66,6 +66,20 @@ _ABSOLUTE = re.compile(
     r"\bpakk[aie]\b|\bzaroor\b|\bzarur\b|\bnishchit\b|\bdefinitely\b|\bcertainly\b|"
     r"निश्चित(?:\s+रूप\s+से)?|पक्का|पक्की|ज़रूर|जरूर|अवश्य", re.I)
 _NEGATION = re.compile(r"\b(?:not|no|never|cannot|can't|nahi|nahin|mat)\b|नहीं|मत\b", re.I)
+# "zaroor"/"ज़रूर"/"पक्का" etc. urging the USER to take an action ("zaroor consult kijiye", "पक्का
+# करने के लिए धैर्य रखें" — an idiom meaning "to finalize", here an advisory, not a prediction) is
+# not the same thing `_ABSOLUTE` exists to catch: "never add 'will definitely', 'pakka' or 'zaroor'"
+# (HUMANIZER_SYSTEM_PROMPT) is about raising a PREDICTION's certainty, not an advisory recommendation
+# ("definitely consult a doctor/lawyer"). Confirmed live, 2026-12-01: 7 of the real benchmark's
+# "added certainty" rejections across both Claude models were this advisory pattern, none a genuine
+# prediction-certainty change. Only suppresses the match when an advisory/imperative verb sits
+# immediately next to it (a tight window, not "anywhere in the sentence"), so a real certainty
+# escalation elsewhere in the same sentence ("...zaroor milega", not in this list) still fires.
+_ADVISORY_VERB_NEARBY = re.compile(
+    r"\b(?:lein|le\s+l[ei]ye?n?|lijiye|lijiyega|kijiye|kijiyega|kariye|kar\s+l[ei]ye?n?|karein|karna|karne|"
+    r"dekhiye|dekh\s+l[ei]ye?n?|dikhaiye|dikha\s+l[ei]ye?n?|sochiye|socho|consult|check|take|show)\b|"
+    r"लें|लीजिए|लीजिएगा|कीजिए|कीजिएगा|करें|करना|करने|देखिए|देख\s+लें|दिखाइए|दिखा\s+लें|सोचिए|सोचो",
+    re.I)
 _HEDGE = re.compile(
     r"\b(?:may|might|could|can|possible|possibly|likely|tends?|suggests?|indicates?|chances?|possibility|"
     r"probably|perhaps|shayad|sakta|sakti|sakte|sambhav|sambhavna|lagta|lagti|dikhta|dikhti)\b|"
@@ -143,8 +157,15 @@ def _years(text: str) -> set[int]:
 
 
 def _absolute(text: str) -> bool:
-    return any(_ABSOLUTE.search(s) and not _NEGATION.search(s)
-               for s in re.split(r"(?<=[.!?।])\s+|\n+", text))
+    for s in re.split(r"(?<=[.!?।])\s+|\n+", text):
+        if _NEGATION.search(s):
+            continue
+        for m in _ABSOLUTE.finditer(s):
+            window = s[max(0, m.start() - 25):m.end() + 25]
+            if _ADVISORY_VERB_NEARBY.search(window):
+                continue           # urging an action ("zaroor consult kijiye"), not a prediction
+            return True
+    return False
 
 
 def _factual_failures(claims: list[Claim]) -> list[str]:

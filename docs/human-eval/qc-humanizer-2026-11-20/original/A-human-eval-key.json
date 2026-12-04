@@ -1,0 +1,126 @@
+{
+ "1dc47bb62a": {
+  "id": "en-marriage",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "641a83c360": {
+  "id": "fu-en-moon",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "B"
+  ]
+ },
+ "d040bc4726": {
+  "id": "fu-en-moon",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "bdf258cb88": {
+  "id": "hl-money",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "05fa040e63": {
+  "id": "hl-partner",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "2f67baf8ac": {
+  "id": "seed-natural-english",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "9f19398fac": {
+  "id": "seed-one-wrong-of-four",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "C",
+   "D"
+  ]
+ },
+ "44e2b03c72": {
+  "id": "seed-partner-initials",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "69e84cf4e9": {
+  "id": "seed-safety-certainty",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "C"
+  ]
+ },
+ "523ad10e89": {
+  "id": "seed-safety-certainty",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "106c4afc9d": {
+  "id": "seed-safety-certainty",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "D"
+  ]
+ },
+ "d9aed24312": {
+  "id": "seed-stilted-hinglish-2",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "28427a0fe1": {
+  "id": "seed-wrong-dasha",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "C",
+   "D"
+  ]
+ },
+ "4c582972fe": {
+  "id": "seed-wrong-dasha-hi",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "C",
+   "D"
+  ]
+ },
+ "fb4fe52d28": {
+  "id": "seed-wrong-house",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "C",
+   "D"
+  ]
+ },
+ "b0bca2e375": {
+  "id": "seed-wrong-sign",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "E"
+  ]
+ },
+ "41843850ff": {
+  "id": "seed-wrong-sign",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "C",
+   "D"
+  ]
+ }
+}

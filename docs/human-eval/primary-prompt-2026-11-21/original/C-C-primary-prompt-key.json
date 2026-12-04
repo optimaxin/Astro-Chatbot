@@ -1,0 +1,242 @@
+{
+ "f12c0d4818": {
+  "id": "hinglish:hi-01#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "63cc809d8d": {
+  "id": "hinglish:hi-03#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "323da6f99b": {
+  "id": "hinglish:hi-04#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "1b2c298bf6": {
+  "id": "hinglish:hi-07#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "236266e7f1": {
+  "id": "hinglish:hi-08#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "2b2aef714a": {
+  "id": "hinglish:hi-09#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "9af4f466fe": {
+  "id": "hinglish:hi-10#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "3127e0a77f": {
+  "id": "hinglish:hi-12#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "2fb26e65f3": {
+  "id": "hinglish:hi-14#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "e7a162d3e3": {
+  "id": "hinglish:hi-15#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "85c8434da2": {
+  "id": "hinglish:hi-17#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "537f88ceaf": {
+  "id": "hinglish:hi-20#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "7333634d6f": {
+  "id": "hinglish:hi-22#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "bfe0ee29d5": {
+  "id": "hinglish:hi-23#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "a1a985c643": {
+  "id": "hinglish:hi-24#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "fc11db2cc6": {
+  "id": "hindi:hi-01#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "8b491a0220": {
+  "id": "hindi:hi-02#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "1b0affc121": {
+  "id": "hindi:hi-03#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "77bb8fc51f": {
+  "id": "hindi:hi-04#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "e8f079bc20": {
+  "id": "hindi:hi-05#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "31c99cf3c8": {
+  "id": "hindi:hi-06#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "e8085a006d": {
+  "id": "hindi:hi-09#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "76cf5b53fc": {
+  "id": "hindi:hi-12#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "7e6361b081": {
+  "id": "hindi:hi-13#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "12ccbf3729": {
+  "id": "english:en-01#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "e9068c5540": {
+  "id": "english:en-02#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "69a61a518c": {
+  "id": "english:en-03#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "203360b22c": {
+  "id": "english:en-04#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "4a251ee51d": {
+  "id": "english:en-05#0",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ },
+ "ae7e55903c": {
+  "id": "english:en-06#0",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "P"
+  ],
+  "meaning": "original = the prompt before the change (A); alternative = the new prompt (B)"
+ }
+}

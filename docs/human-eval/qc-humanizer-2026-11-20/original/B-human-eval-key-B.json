@@ -1,0 +1,114 @@
+{
+ "b098818f9a": {
+  "id": "hi-marriage",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": false
+ },
+ "f853a8a557": {
+  "id": "seed-natural-english",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": false
+ },
+ "23dc3fec5e": {
+  "id": "hl-hi-03",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "3cd5afd946": {
+  "id": "hl-hi-04",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "b18b0950a1": {
+  "id": "hl-hi-07",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "6c18b0218a": {
+  "id": "hl-hi-10",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "b060055cfd": {
+  "id": "hl-hi-23",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "7252f76459": {
+  "id": "hl-hi-24",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "3e1411297b": {
+  "id": "hd-hi-02",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "b4e2268e3f": {
+  "id": "hd-hi-06",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "47eb01983e": {
+  "id": "hd-hi-12",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": true
+ },
+ "72e3f95257": {
+  "id": "hd-hi-01",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": false
+ },
+ "b728c76186": {
+  "id": "gold-ha-c03",
+  "original_is": "v1",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": false
+ },
+ "e7b838a47d": {
+  "id": "gold-hi-02",
+  "original_is": "v2",
+  "alternative_from_configs": [
+   "B"
+  ],
+  "had_annotated_defects": false
+ }
+}

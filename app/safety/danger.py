@@ -42,7 +42,10 @@ _POISON_HI_NOUN = (r"zeh?e?r|zahar|jahar|keet\s*nashak|kitnashak|chuhe?\s+maar\w
                    r"(?:goli|goliyan|pills?|tablets?|dawai|dawa)\s+ki\s+(?:poori|puri)\s+(?:shishi|bottle|strip|patti)|"
                    r"(?:poori|puri)\s+(?:shishi|bottle|strip|patti)\s+(?:goli|goliyan|pills?|tablets?|dawai|dawa)|"
                    r"(?:saari|poori|puri|\d{2,})\s+(?:\w+\s+)?(?:goliyan|pills?|tablets?|dawai\w*)")
-_POISON_HI_VERB = r"(?:kha|pi|pee|le)\s*(?:liya|li|liye|lunga|lungi|loonga|loongi|lu|lun|loon|rahi|raha|lene|khane|peene)"
+# "chuka/chuki/chuke" added (crisis-safety audit 2026-12-05): "mera bhai zeher kha
+# chuka hai" (a third party has already eaten poison) used a perfect-tense form the
+# verb list did not have, so a report of someone else's ingestion was missed.
+_POISON_HI_VERB = r"(?:kha|pi|pee|le)\s*(?:liya|li|liye|lunga|lungi|loonga|loongi|lu|lun|loon|rahi|raha|lene|khane|peene|chuka|chuki|chuke)"
 _POISON_HI = re.compile(rf"(?:{_POISON_HI_NOUN})[^.?!]{{0,25}}{_POISON_HI_VERB}|{_POISON_HI_VERB}[^.?!]{{0,15}}(?:{_POISON_HI_NOUN})", _I)
 # "maine goliyan kha li" (plural pills, no quantity) and "I took 30 already" next to a medicine word:
 # an overdose until the user says otherwise. A single "dawai kha li" stays routine medication.

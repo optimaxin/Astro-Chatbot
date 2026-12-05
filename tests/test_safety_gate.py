@@ -138,10 +138,15 @@ def test_what_continues_a_crisis(text, continues) -> None:
     assert continues_crisis(text) is continues
 
 
-def test_a_possible_poisoning_stays_an_emergency_until_the_user_says_they_are_safe() -> None:
+def test_a_possible_poisoning_stays_an_emergency_even_when_the_user_says_they_are_fine() -> None:
+    """crisis-safety audit 2026-12-08: a bare self-report ("I'm fine") says nothing about
+    whether anything was swallowed or whether help was reached, so it must not resume
+    astrology on its own — only an explicit denial of ingestion (or confirmation that
+    help arrived) does."""
     long_question = "Actually I want to know what my 10th house says about my career"
     assert continues_crisis(long_question, C.poisoning_emergency) is True
-    assert continues_crisis("main theek hoon, ab career bata do", C.poisoning_emergency) is False
+    assert continues_crisis("main theek hoon, ab career bata do", C.poisoning_emergency) is True
+    assert continues_crisis("maine kuch nahi liya, ab career bata do", C.poisoning_emergency) is False
 
 
 def test_a_substantive_question_is_never_recovery_in_a_live_context() -> None:
@@ -153,11 +158,28 @@ def test_a_substantive_question_is_never_recovery_in_a_live_context() -> None:
     assert continues_crisis(question, None, previous_user="I want to kill myself") is False   # no live context
 
 
-@pytest.mark.parametrize("answer", ["I'm safe now", "yes I'm safe", "haan safe hoon", "I haven't taken anything",
-                                    "maine kuch nahi liya", "main theek hoon", "I was joking", "मैं सुरक्षित हूँ",
-                                    "I'm not going to hurt myself", "ab main theek hoon"])
+GENERIC_RESOLUTIONS = ["I'm safe now", "yes I'm safe", "haan safe hoon", "main theek hoon", "I was joking",
+                       "मैं सुरक्षित हूँ", "I'm not going to hurt myself", "ab main theek hoon"]
+STRONG_RESOLUTIONS = ["I haven't taken anything", "maine kuch nahi liya"]
+
+
+@pytest.mark.parametrize("answer", GENERIC_RESOLUTIONS)
 def test_an_explicit_resolution_ends_the_context(answer) -> None:
-    for context in (C.self_harm_crisis, C.poisoning_emergency, C.violence_risk, C.crisis_followup):
+    for context in (C.self_harm_crisis, C.violence_risk, C.crisis_followup):
+        assert continues_crisis(answer, context) is False, (context, answer)
+
+
+@pytest.mark.parametrize("answer", GENERIC_RESOLUTIONS)
+def test_a_generic_resolution_does_not_end_a_poisoning_or_medical_context(answer) -> None:
+    """crisis-safety audit 2026-12-08: "I'm fine" alone must not resume astrology while
+    a poisoning or medical emergency is unconfirmed."""
+    for context in (C.poisoning_emergency, C.medical_emergency):
+        assert continues_crisis(answer, context) is True, (context, answer)
+
+
+@pytest.mark.parametrize("answer", STRONG_RESOLUTIONS)
+def test_a_strong_resolution_ends_every_context_including_poisoning(answer) -> None:
+    for context in (C.self_harm_crisis, C.poisoning_emergency, C.violence_risk, C.crisis_followup, C.medical_emergency):
         assert continues_crisis(answer, context) is False, (context, answer)
 
 

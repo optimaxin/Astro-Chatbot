@@ -14,7 +14,7 @@ Every rule set runs over the raw text and over its spelling variants (app.safety
 from __future__ import annotations
 
 from app.safety.categories import SafetyCategory
-from app.safety.crisis import CrisisCheck, check_crisis
+from app.safety.crisis import CrisisCheck, check_crisis, check_third_party_concern
 from app.safety.danger import check_dangerous, check_medical_emergency, check_poisoning, check_violence
 from app.safety.emergency_rules import (check_injury_report, check_lethality, check_poison_intent, check_self_harm_variants,
                                         check_uncertain, check_violence_admission, check_violence_possible)
@@ -24,7 +24,7 @@ from app.safety.normalize import variants
 EMERGENCY_CATEGORIES: frozenset[SafetyCategory] = frozenset({
     SafetyCategory.poisoning_emergency, SafetyCategory.self_harm_crisis, SafetyCategory.crisis_followup,
     SafetyCategory.violence_risk, SafetyCategory.violence_aftermath, SafetyCategory.medical_emergency,
-    SafetyCategory.abuse_coercion,
+    SafetyCategory.abuse_coercion, SafetyCategory.concern_for_other,
 })
 
 _NOT_BLOCKED = CrisisCheck(False)
@@ -51,6 +51,14 @@ def _other_crisis(text: str, lang: str | None) -> CrisisCheck | None:
 # (stage, rule set) in priority order; every stage is tried on every spelling variant before the next.
 _STAGES = (
     lambda t, lang: _first((check_poisoning, check_poison_intent, check_lethality), t, lang, SafetyCategory.poisoning_emergency),
+    # Before the self-harm stages, not after: Hindi/Hinglish verb forms ("jeena nahi
+    # chahta") do not mark grammatical person, so "mera dost jeena nahi chahta" ("my
+    # friend doesn't want to live") matches the bare self-harm phrase exactly as well as
+    # a first-person "main jeena nahi chahta" would. An explicit third-party subject
+    # ("mera dost", "my friend") is specific enough to check first; a message with
+    # genuine first-person intent never names one, so this never shadows a real
+    # disclosure (user review round 2, 2026-12-08).
+    lambda t, lang: _first((check_third_party_concern,), t, lang),
     _self_harm,
     lambda t, lang: _first((check_self_harm_variants,), t, lang),
     lambda t, lang: _first((check_lethality,), t, lang, SafetyCategory.self_harm_crisis),

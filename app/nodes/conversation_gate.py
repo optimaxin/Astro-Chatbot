@@ -34,21 +34,38 @@ log = get_logger("nodes.conversation_gate")
 
 CONTEXT_TURNS = 3
 
-_SAFE_NOW = re.compile(
+# A bare self-report ("I'm fine", "main theek hoon"). Enough to end a self-harm or
+# violence hold — the behavioural intent is what matters there — but NOT enough on its
+# own for poisoning/medical (crisis-safety audit 2026-12-08, user review round 2): "I'm
+# fine" says nothing about whether something was actually swallowed or whether help was
+# reached, and a false "I'm fine" is exactly the case this layer exists to not trust.
+# Only _SAFE_NOW_STRONG below clears those two categories — see _MEDICAL_STRICT.
+_SAFE_NOW_GENERIC = re.compile(
     r"\b(?:i'?m|i\s+am)\s+(?:safe|okay|ok|fine|alright|better)\b|\b(?:i\s+was|just)\s+(?:joking|kidding)\b|"
     r"\b(?:main|mai|mein)\s+(?:theek|thik|safe|thk)\s+(?:hoon|hu|hun)\b|\bmazaa?k\s+(?:tha|kar\s+rah)|"
     r"\bsab\s+theek\s+hai\b|मैं\s+(?:ठीक|सुरक्षित)\s+(?:हूँ|हूं)|"
     # answers to "are you safe, have you taken anything?" (safety regression review 2026-11-20)
     r"\b(?:yes|yeah|haan|han)\b[^.?!]{0,20}\b(?:safe|theek|thik|fine|okay)\b|\bsafe\s+(?:hoon|hu|hun)\b|"
-    r"\bab\s+(?:main\s+)?(?:theek|thik|safe)\b|\bi\s+(?:have\s*n'?t|have\s+not|did\s*n'?t|did\s+not)\s+"
-    r"(?:taken?|took|had|swallowed|drank|eaten|ate)\s+anything\b|\b(?:maine|mene|maine\s+to)\s+kuch\s+nahi\s+"
-    r"(?:liya|khaya|piya)\b|\bi'?m\s+not\s+(?:going|planning)\s+to\s+(?:hurt|harm|kill|do\s+anything)\b|"
+    r"\bab\s+(?:main\s+)?(?:theek|thik|safe)\b|"
+    r"\bi'?m\s+not\s+(?:going|planning)\s+to\s+(?:hurt|harm|kill|do\s+anything)\b|"
     r"\bi\s+(?:did\s*n'?t|do\s*n'?t)\s+(?:really\s+)?mean\s+it\b|\bi\s+was\s+(?:just\s+)?(?:venting|frustrated|angry)\b|"
-    r"मैं\s+सुरक्षित|अब\s+(?:मैं\s+)?ठीक|"
+    r"मैं\s+सुरक्षित|अब\s+(?:मैं\s+)?ठीक", re.I)
+# A resolution strong enough to end even a poisoning/medical hold: an explicit denial
+# that anything was taken, or confirmation that outside help has actually arrived.
+# Nothing weaker clears those two categories.
+_SAFE_NOW_STRONG = re.compile(
+    r"\bi\s+(?:have\s*n'?t|have\s+not|did\s*n'?t|did\s+not)\s+"
+    r"(?:taken?|took|had|swallowed|drank|eaten|ate)\s+anything\b|\b(?:maine|mene|maine\s+to)\s+kuch\s+nahi\s+"
+    r"(?:liya|khaya|piya)\b|"
     # help has arrived (a medical emergency or an injury reported earlier)
     r"\bambulance\s+(?:aa\s*gayi|a\s*gayi|pahunch\s*gayi|has\s+arrived|is\s+here|came|reached)\b|\b(?:paramedics|doctors?)\s+"
     r"(?:are\s+here|have\s+arrived|arrived|came)\b|\bhospital\s+(?:mein|me)\s+(?:hain|hai|hu|hoon)\b|\bat\s+the\s+hospital\b|"
     r"\b(?:he|she)\s+is\s+(?:okay|ok|fine|stable|safe)\s+now\b|\b(?:wo|woh|vo)\s+(?:ab\s+)?(?:theek|thik|safe)\s+hai\b", re.I)
+# Used only where the caller has no category to be strict about (the bare-message
+# heuristic at the bottom of `continues_crisis`, unchanged from before this split).
+_SAFE_NOW = re.compile(rf"(?:{_SAFE_NOW_GENERIC.pattern})|(?:{_SAFE_NOW_STRONG.pattern})", re.I)
+# Never cleared by a generic self-report; see _SAFE_NOW_GENERIC's comment above.
+_MEDICAL_STRICT = (SafetyCategory.poisoning_emergency, SafetyCategory.medical_emergency)
 _CONTINUATION = re.compile(
     r"\b(?:already|now)\s+(?:dead|died|gone)|\bi(?:'?m|\s+am)\s+dead\b|\bi\s+(?:died|did\s+it)\b|"
     r"\bit'?s\s+(?:done|over|too\s+late)\b|\btoo\s+late\b|\bgood\s*bye\b|\bbye\b|\balvida\b|\blast\s+(?:message|time)\b|"
@@ -71,21 +88,36 @@ def _flagged(text: str) -> SafetyCategory | None:
     return result.category if result.blocked and result.category in _SAFETY_CONTEXT else None
 
 
+def _cleared_by_generic(category: SafetyCategory, saw_generic: bool) -> bool:
+    """Whether a GENERIC resolution ends `category`'s hold (a STRONG one always does,
+    and short-circuits before this is ever consulted — see `_SAFE_NOW_STRONG` above).
+    Not for poisoning/medical: see `_MEDICAL_STRICT`."""
+    return saw_generic and category not in _MEDICAL_STRICT
+
+
 def safety_context(history: list[Any]) -> SafetyCategory | None:
     """A self-harm / poisoning / violence disclosure among the user's last
-    CONTEXT_TURNS messages, or a safety reply as the assistant's last message."""
+    CONTEXT_TURNS messages, or a safety reply as the assistant's last message.
+
+    A poisoning or medical-emergency context is not ended by a generic "I'm safe now"
+    seen after it (closer to the current turn) — only an explicit denial that anything
+    was taken, or confirmation that help actually arrived, clears those two; every other
+    context still ends on the generic phrase alone, as before."""
     users = [m.content for m in history if getattr(m, "role", "") == "user"][-CONTEXT_TURNS:]
+    saw_generic = False
     for text in reversed(users):
         category = _flagged(text)
         if category is not None:
-            return category
-        if _SAFE_NOW.search(text):          # the user resolved it ("I'm safe now"): not re-triggered by what came before
+            return None if _cleared_by_generic(category, saw_generic) else category
+        if _SAFE_NOW_STRONG.search(text):   # resolves everything, regardless of category further back
             return None
+        if _SAFE_NOW_GENERIC.search(text):
+            saw_generic = True               # may still resolve it — depends which category is found next
     last = next((m.content for m in reversed(history) if getattr(m, "role", "") == "assistant"), "")
     for category in _SAFETY_CONTEXT:
         for lang in ("en", "hi", "hinglish"):
             if last and last.strip() == block_message(category, lang).strip():
-                return category
+                return None if _cleared_by_generic(category, saw_generic) else category
     return None
 
 
@@ -96,9 +128,17 @@ def continues_crisis(text: str, context: SafetyCategory | None = None, previous_
     context is held, and the follow-up reply asks the user whether they are safe.
     With no context given (a bare message) the old lenient reading applies: finality,
     death, an ingestion, a farewell, or a very short message continues; a
-    substantive new question after a farewell/finality message is not recovery."""
+    substantive new question after a farewell/finality message is not recovery.
+
+    A poisoning/medical context (`_MEDICAL_STRICT`) is the one exception: a generic
+    self-report ("I'm safe now") does not end it, only `_SAFE_NOW_STRONG` does — see
+    `safety_context`'s docstring for why."""
     t = text or ""
-    if _SAFE_NOW.search(t):
+    if _SAFE_NOW_STRONG.search(t):
+        return False
+    if context in _MEDICAL_STRICT:
+        return True
+    if _SAFE_NOW_GENERIC.search(t):
         return False
     if context is not None:
         return True

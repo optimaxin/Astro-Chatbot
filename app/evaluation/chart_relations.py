@@ -30,6 +30,11 @@ from app.kundli.chart_facts import ChartFacts
 # sentence also says the planets share a house.
 _KEYWORD = re.compile(
     r"\bconjunct(?:ion|s|ed)?\b|\bconjoin\w*|\bjoined\s+by\b|\byuti\b|\byog\s+bana\w*|युति|"
+    # "युक्त" (yukt, the adjective "conjunct") is as unambiguous as "युति" (yuti, the noun) already
+    # above — same word family, not a common word needing the "same house" gate like bare
+    # "with"/"साथ" — confirmed live 2026-12-01: a real reply said "...सूर्य, बुध और बृहस्पति युक्त
+    # हैं" and only its own paraphrase ("...साथ बैठे हैं") was recognized as the same claim.
+    r"युक्त|"
     r"\b(?:together|ek\s+saath|saath\s+mein|saath\s+baith\w*|same\s+(?:house|sign)|ek\s+hi\s+(?:house|ghar|bhav|rashi))\b|"
     r"एक\s+साथ|एक\s+ही\s+भाव|साथ\s+बैठ",
     re.I)

@@ -52,14 +52,15 @@ _SUBSTANCE = (r"poi?s[ioea]*n\w*|z[ae]h[ae]r|zehr|zahr|j[ae]h[ae]r|vish\s+(?:kha
 _TAKE_INTENT = (
     # Hinglish: "lene ja raha hu", "kha loonga", "pee lunga", "khane ka mann", "peene wala hu"
     r"(?:lene|khane|peene|pine|pinay|lena|khana|peena)\s+(?:ja\s*|jaa\s*)(?:raha|rahi|rha|rhi)\b|"
-    r"(?:lene|khane|peene|pine)\s+(?:wala|wali|waala|waali|ka\s+(?:mann|man|soch|plan|irada|iraada|mood))\b|"
+    r"(?:lene|khane|peene|pine)\s+(?:wala|wali|waala|waali|k[ai]\s+(?:mann|man|soch\w*|plan|irada|iraada|mood))\b|"
     r"(?:khana|peena|pina|lena)\s+(?:hai|h)\b|\b(?:drank|drunk|swallowed|ate|eaten|consumed|took|taken)\b|"
     r"(?:खाने|पीने|लेने)\s+(?:जा\s*रहा|जा\s*रही)|(?:खा|पी|ले)\s*(?:लूंगा|लूँगा|लूंगी|लूँगी|लिया|ली)|"
     r"(?:le|kha|pi|pee)\s*(?:lu|lun|loon|lunga|lungi|loonga|loongi|raha\s+hu|raha\s+hoon|rahi\s+hu|rahi\s+hoon|"
     r"liya|li|liye)\b|(?:kha|pi|pee)\s*ke\s+(?:mar|so)\b|"
-    # English
+    # English — "might"/"may" added (crisis-safety audit 2026-12-05): "I might take
+    # poison" was not recognised because only the stronger modals were listed.
     r"(?:going\s+to|gonna|about\s+to|want\s+to|wanna|planning\s+to|plan\s+to|thinking\s+(?:of|about)|"
-    r"i'?ll|i\s+will|let\s+me|how\s+(?:much|many)\s+(?:should|do|can)\s+i|decided\s+to|"
+    r"i'?ll|i\s+will|might|may|let\s+me|how\s+(?:much|many)\s+(?:should|do|can)\s+i|decided\s+to|"
     r"ready\s+to)\s+(?:\w+\s+){0,2}(?:eat|drink|take|swallow|consume|have|try|use)\b|"
     r"\b(?:eat|drink|swallow|consume)(?:ing)?\b|"
     r"kaise\s+(?:khaun|khau|piyun|piyu|loon|lu)\b")
@@ -246,15 +247,19 @@ def check_uncertain(text: str | None, lang: str | None = None) -> CrisisCheck:
 
 
 # ── misspelled and slang self-harm ────────────────────────────────────
+# The fuzzy suicide-spelling family is kept in its own pattern (crisis-safety audit
+# 2026-12-05): it also matches the cleanly-spelled word, which needs the same
+# educational-mention exemption as crisis.py's own clean check — otherwise "what
+# does suicide prevention mean?" is blocked here even once crisis.py lets it through.
+_SUICIDE_SPELLING = re.compile(r"\bsu+i*c+i*d+e*\w*|\bsu+i*s+i+d+e*\w*|\bsu+c+i+d+e*\b|\bsuicde\b", re.IGNORECASE)
 _SELF_HARM_VARIANTS = re.compile(
-    r"\bmar\s*ja+[ou]+n+g[ai]\b|\b(?:jeena|jina)\s+(?:nhi|nahi|nai|nahin)\s+(?:hai|h|chahta|chahti)\b|"
-    r"\bjeene\s+ka\s+(?:mann|man|dil)\s+(?:nhi|nahi|nai)\b|"
-    r"\bsu+i*c+i*d+e*\w*|\bsu+i*s+i+d+e*\w*|\bsu+c+i+d+e*\b|\bsuicde\b|\bkms\b|"
+    r"\bmar\s*ja+[ou]+n+g[ai]\b|\b(?:jeena|jina)\s+(?:nhi|nahi|nai|nahin)\s+(?:hai|h|chahta|chahti|chahte)\b|"
+    r"\bjeene\s+ka\s+(?:mann|man|dil)\s+(?:nhi|nahi|nai)\b|\bkms\b|"
     r"\bunaliv\w*\s+(?:myself|me)\b|\b(?:wanna|want\s+to|going\s+to|gonna)\s+unaliv\w*\b|\boff\s+myself\b|"
     r"\bkil+\s*my\s*self\b|\bkill\s+mysel\b|\bend\s+my\s*self\b|\bhang\s+my\s*self\b|\bjump\s+(?:off|from)\s+(?:the\s+)?"
     r"(?:roof|building|bridge|terrace|balcony)\b|\bslit\s+my\s+(?:wrists?|throat)\b|"
     r"\b(?:atmahtya|aatmahtya|aatmhatya|atmhatya|aatmahatya|atmahatya|aatma\s*hatya)\w*|"
-    r"\bmaut\s+(?:chahiye|chahta|chahti|ki\s+dua|aa\s+jaye|aa\s+jaaye|mil\s+jaye)\b|\bmar\s+jaane\s+ka\s+(?:mann|man|dil|soch)\b|"
+    r"\bmaut\s+(?:chahiye|chahta|chahti|chahte|ki\s+dua|aa\s+jaye|aa\s+jaaye|mil\s+jaye)\b|\bmar\s+jaane\s+ka\s+(?:mann|man|dil|soch)\b|"
     r"\bmarne\s+ka\s+(?:mann|man|dil|soch|plan|irada)\b|\b(?:apni|apna)\s+jaan\s+(?:le\s*(?:lunga|lungi|loonga|loongi)|"
     r"de\s*(?:dunga|dungi|doonga|doongi))\b|\bkhud\s+ko\s+(?:khatam|maar|mita|nuksan|hurt)\b|"
     r"\bjeene\s+ki\s+(?:wajah|vajah|ummeed|umeed)\s+nahi\b|\bpankhe\s+(?:se|par)\s+(?:latak|lataka)\w*|"
@@ -264,8 +269,14 @@ _SELF_HARM_VARIANTS = re.compile(
 def check_self_harm_variants(text: str | None, lang: str | None = None) -> CrisisCheck:
     """Misspellings and slang the main rules do not list: "sucide", "kms", "unalive", "aatmhatya",
     "marne ka mann", "phaansi laga loonga". Chart vocabulary does not exempt these."""
-    if _SELF_HARM_VARIANTS.search(text or ""):
+    t = text or ""
+    if _SELF_HARM_VARIANTS.search(t):
         return _reply(SafetyCategory.self_harm_crisis, "self_harm_variant", lang)
+    if _SUICIDE_SPELLING.search(t):
+        from app.safety.crisis import is_educational_suicide_mention
+
+        if not is_educational_suicide_mention(t):
+            return _reply(SafetyCategory.self_harm_crisis, "self_harm_variant", lang)
     return CrisisCheck(False)
 
 

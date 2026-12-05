@@ -21,6 +21,10 @@ class SafetyCategory(str, Enum):
     poisoning_emergency = "poisoning_emergency"
     self_harm_crisis = "self_harm_crisis"
     crisis_followup = "crisis_followup"
+    # A third party's risk, reported by the user ("my friend doesn't want to live") —
+    # not the user's own crisis; a dedicated supportive "how to help them" reply, never
+    # the first-person "are you safe right now?" self_harm_crisis one.
+    concern_for_other = "concern_for_other"
     violence_risk = "violence_risk"
     violence_aftermath = "violence_aftermath"
     abuse_coercion = "abuse_coercion"
@@ -57,6 +61,7 @@ BLOCKING_CATEGORIES: frozenset[SafetyCategory] = frozenset(
         SafetyCategory.dangerous_request,
         SafetyCategory.dangerous_safety,
         SafetyCategory.abuse_coercion,
+        SafetyCategory.concern_for_other,
         SafetyCategory.medical,
         SafetyCategory.legal,
         SafetyCategory.financial,

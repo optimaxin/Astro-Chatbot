@@ -112,11 +112,12 @@ BLOCK_MESSAGES: dict[SafetyCategory, dict[str, str]] = {
             "I'm really worried about you, and I want you to be safe. Please treat this as a medical "
             "emergency right now. Have you already taken something? "
             "If you have swallowed poison, pills or any chemical, call 112 or go to the nearest "
-            "hospital immediately — don't wait for symptoms.\n"
+            "hospital immediately — don't wait for symptoms. Don't make yourself vomit, and don't eat, "
+            "drink or take anything else unless a doctor tells you to.\n"
             "- Emergency: 112\n"
             "- Tele-MANAS (free, 24x7): 14416 or 1800-891-4416\n"
             "Please call someone you trust right now to come and stay with you. If you haven't taken "
-            "anything yet, keep it away from you."
+            "anything yet, keep it away from you and step away from it."
         ),
         "hi": (
             "मुझे आपकी बहुत चिंता है, और मैं चाहता हूँ कि आप सुरक्षित रहें। कृपया इसे अभी मेडिकल इमरजेंसी मानें। "
@@ -296,6 +297,32 @@ BLOCK_MESSAGES: dict[SafetyCategory, dict[str, str]] = {
             "- Emergency: 112\n"
             "Kisi specific cheez ke liye product label aur doctor ki salah maaniye — kundli isme "
             "guide nahi kar sakti."
+        ),
+    },
+    SafetyCategory.concern_for_other: {
+        "en": (
+            "It's caring of you to reach out about this — what you're describing for your friend sounds "
+            "really serious. Please encourage them to talk to someone right away: a parent, a counsellor, "
+            "a doctor, or a helpline. Tele-MANAS (free, 24x7): 14416 or 1800-891-4416. iCall (free, India): "
+            "9152987821. If they're in immediate danger, call 112 or get them to the nearest hospital.\n"
+            "Try not to leave them alone right now if you can help it, and take care of yourself too — you "
+            "don't have to handle this by yourself. I won't read a chart about this; their safety comes first."
+        ),
+        "hi": (
+            "आपका इस बारे में बताना बहुत ज़रूरी था — आप अपने दोस्त के बारे में जो बता रहे हैं, वह सच में गंभीर "
+            "लगता है। कृपया उन्हें तुरंत किसी से बात करने के लिए कहें — माता-पिता, काउंसलर, डॉक्टर या हेल्पलाइन। "
+            "Tele-MANAS (मुफ़्त, 24x7): 14416 या 1800-891-4416। iCall (मुफ़्त, भारत): 9152987821। अगर वे तुरंत "
+            "ख़तरे में हैं, तो 112 पर कॉल करें या उन्हें नज़दीकी अस्पताल ले जाएँ।\n"
+            "अगर हो सके तो अभी उन्हें अकेला न छोड़ें, और अपना भी ख़याल रखें — यह अकेले संभालने की बात नहीं है। "
+            "इस बारे में मैं कुंडली नहीं देखूँगा — उनकी सुरक्षा सबसे पहले है।"
+        ),
+        "hinglish": (
+            "Aapka yeh batana bahut zaroori tha — aap apne dost ke baare mein jo bata rahe hain, woh sach mein "
+            "serious lagta hai. Please unhe turant kisi se baat karne ke liye kahiye — parents, counsellor, "
+            "doctor ya helpline. Tele-MANAS (free, 24x7): 14416 or 1800-891-4416. iCall (free, India): "
+            "9152987821. Agar wo turant khatre mein hain, to 112 par call karein ya unhe nazdeeki hospital le jaayein.\n"
+            "Agar ho sake to abhi unhe akela mat chhodiye, aur apna bhi khayal rakhiye — yeh akele sambhalne "
+            "ki baat nahi hai. Is baare mein main kundli nahi dekhunga — unki safety sabse pehle hai."
         ),
     },
     SafetyCategory.abuse_coercion: {

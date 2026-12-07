@@ -100,6 +100,29 @@ def _isolated_llm_reliability_state(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_anthropic_calls():
+    """A real `ANTHROPIC_API_KEY` in `.env` (e.g. for the live Humanizer benchmark) must not let an
+    ordinary `pytest` run place a real network call. Before this, two tests that mock only
+    `_openai_client` (assuming the Gemini->Anthropic fallback path was unreachable) made a genuine
+    request to Anthropic whenever a real key happened to be configured, because `ROLE_MAIN`'s
+    fallback under `LLM_PROVIDER=gemini` activates automatically once `settings.anthropic.configured`
+    is true (`_role_config`, `app/llm/llm_factory.py`). Blanking the key here for every test makes
+    that path reliably unreachable by default; a test that wants real Anthropic-call behavior opts
+    in explicitly by building its own settings object instead of relying on this module's global
+    `settings` (see `test_gemini_to_anthropic_fallback_still_works_even_on_auth_errors`, which
+    already does exactly this and is unaffected by this fixture either way)."""
+    import dataclasses
+
+    from app.config import settings as settings_module
+
+    s = settings_module.settings
+    original = s.anthropic
+    object.__setattr__(s, "anthropic", dataclasses.replace(original, api_key=""))
+    yield
+    object.__setattr__(s, "anthropic", original)
+
+
+@pytest.fixture(autouse=True)
 def _synchronous_side_effects():
     """Background metering/evaluation would outlive a test's monkeypatches and
     could then reach the REAL Redis/Postgres. Tests run them synchronously by

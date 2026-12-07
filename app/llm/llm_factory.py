@@ -116,6 +116,9 @@ class RoleConfig:
     response_format: dict[str, Any] | None = None
     # "same" (default) retries on the active provider's own client.
     fallback_provider: str = "same"
+    # "same" (default) sends the PRIMARY attempt through the active provider; a role that pins its
+    # own provider regardless of `LLM_PROVIDER` (the Humanizer on Claude, opt-in) sets this instead.
+    primary_provider: str = "same"
     route_reason: str = "default"
     # This LLM IS the role's fallback model, called directly (see `fallback_llm`):
     # its single attempt is metered and logged as a fallback call.
@@ -196,6 +199,14 @@ def _role_config(role: str, *, intent: str | None = None, image: bool = False) -
         # Failure keeps the original reply, so there is nothing to fall back to.
         from app.prompts.roles.humanizer import HUMANIZER_MAX_TOKENS, HUMANIZER_TEMPERATURE
 
+        # Opt-in: HUMANIZER_PROVIDER=anthropic sends this role to Claude instead of the NVIDIA model,
+        # independent of LLM_PROVIDER (the chat model stays NVIDIA-only either way). A missing
+        # ANTHROPIC_API_KEY surfaces as the usual LLMNotConfigured -> "skipped" (original reply ships),
+        # the same fail-safe every other Humanizer failure already takes.
+        if settings.flags.humanizer_provider == "anthropic" and settings.anthropic.configured:
+            return RoleConfig(role=role, model=settings.anthropic.humanizer_model,
+                              temperature=HUMANIZER_TEMPERATURE, max_tokens=HUMANIZER_MAX_TOKENS,
+                              fallback_model=None, primary_provider=PROVIDER_ANTHROPIC)
         # JSON mode: without it the model sometimes put a raw newline inside a JSON string (invalid_output
         # in the 2026-11-20 replay), which costs the reply its polish.
         return RoleConfig(role=role, model=models.humanizer or models.main, temperature=HUMANIZER_TEMPERATURE,
@@ -276,7 +287,7 @@ class LLM:
         return self.config.model
 
     def attempts(self) -> list[tuple[str, bool, str]]:
-        out = [(self.config.model, self.config.pinned_fallback, "same")]
+        out = [(self.config.model, self.config.pinned_fallback, self.config.primary_provider)]
         if self.config.fallback_model and self.config.fallback_model != self.config.model:
             out.append((self.config.fallback_model, True, self.config.fallback_provider))
         return out

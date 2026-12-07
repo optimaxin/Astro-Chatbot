@@ -1,7 +1,7 @@
 """Why does the Humanizer not improve replies that really contain unnatural Hinglish? An evidence study.
 
     python -m benchmarks.humanizer_study gate    CASES.json
-    python -m benchmarks.humanizer_study run     CASES.json OUT.json --prompt v3|v4 [--split dev|held]
+    python -m benchmarks.humanizer_study run     CASES.json OUT.json --prompt v3|v4 [--split dev|held] [--provider nvidia|anthropic]
     python -m benchmarks.humanizer_study qcstyle CASES.json OUT.json --prompt current|style
     python -m benchmarks.humanizer_study report  OUT.json [OUT.json ...]
 
@@ -105,7 +105,9 @@ def _span_in_findings(defect: dict, case: dict) -> bool:
     return any(d and (d in s or s in d) for s in spans if s)
 
 
-def run(cases_path: Path, out: Path, prompt: str, split: str | None, pause: float, hints_from: Path | None = None) -> None:
+def run(cases_path: Path, out: Path, prompt: str, split: str | None, pause: float, hints_from: Path | None = None,
+       provider: str = "nvidia") -> None:
+    from app.llm.usage_tracker import usage_tracker
     from app.nodes import humanize
     from app.kundli.chart_facts import build_chart_facts
     from app.prompts.roles import humanizer as role
@@ -129,7 +131,7 @@ def run(cases_path: Path, out: Path, prompt: str, split: str | None, pause: floa
             if hs:
                 hints_by_id[r["id"]] = hs
     original_flags = settings.flags
-    _set(humanizer_mode="live", evaluation_async=False, humanizer_min_issues=1)
+    _set(humanizer_mode="live", evaluation_async=False, humanizer_min_issues=1, humanizer_provider=provider)
     saved_rel = settings.reliability
     import dataclasses
 
@@ -156,12 +158,21 @@ def run(cases_path: Path, out: Path, prompt: str, split: str | None, pause: floa
             changed = bool(rewritten) and " ".join(rewritten.split()) != " ".join(c["text"].split())
             spans = [d for d in c["defects"] if _norm(d["span"]) in _norm(c["text"])]
             fixed = [d for d in spans if rewritten and _norm(d["span"]) not in _norm(rewritten)]
-            rows.append({"id": c["id"], "language": lang, "split": c.get("split"), "prompt": prompt, "defects": len(c["defects"]),
+            # Real usage for this case's humanizer call(s), keyed by the same request_id passed to
+            # `_attempt` above — not an estimate (see `usage.py`'s `run` subcommand for the aggregate).
+            calls = [u for u in usage_tracker.for_request(rid) if u.purpose == "humanize"]
+            usage = {"model": calls[-1].model if calls else None,
+                     "input_tokens": sum(u.input_tokens or 0 for u in calls),
+                     "output_tokens": sum(u.output_tokens or 0 for u in calls),
+                     "cost_usd": sum(u.total_cost_usd or 0.0 for u in calls),
+                     "calls": len(calls)}
+            rows.append({"id": c["id"], "language": lang, "split": c.get("split"), "prompt": prompt, "provider": provider,
+                         "defects": len(c["defects"]),
                          "gate_open": bool(before), "status": report["status"], "reason": report.get("reason"),
                          "changed": changed, "accepted": report["status"] in ("applied", "unchanged"),
                          "applied": report["status"] == "applied", "spans_fixed": len(fixed), "spans_present": len(spans),
                          "findings_before": len(before), "findings_after": report.get("issues_after"),
-                         "text": c["text"], "rewritten": rewritten, "ms": report.get("ms")})
+                         "text": c["text"], "rewritten": rewritten, "ms": report.get("ms"), "usage": usage})
             print(f"{c['id']:14} {lang:8} gate={bool(before)!s:5} {report['status']:10} {str(report.get('reason'))[:28]:28} "
                   f"fixed {len(fixed)}/{len(spans)}", flush=True)
             out.write_text(json.dumps({"prompt": prompt, "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -170,6 +181,18 @@ def run(cases_path: Path, out: Path, prompt: str, split: str | None, pause: floa
         role.HUMANIZER_SYSTEM_PROMPT = base
         object.__setattr__(settings, "flags", original_flags)
         object.__setattr__(settings, "reliability", saved_rel)
+        usage_rows = [r["usage"] for r in rows if r.get("usage")]
+        in_tok = sum(u["input_tokens"] for u in usage_rows)
+        out_tok = sum(u["output_tokens"] for u in usage_rows)
+        cost = sum(u["cost_usd"] for u in usage_rows)
+        models = sorted({u["model"] for u in usage_rows if u["model"]})
+        usage_summary = {"provider": provider, "cases": len(rows), "calls": sum(u["calls"] for u in usage_rows),
+                         "models": models, "input_tokens": in_tok, "output_tokens": out_tok,
+                         "cost_usd": cost, "cost_is_priced": cost > 0 or (in_tok == 0 and out_tok == 0)}
+        out.with_name(out.stem + "-usage.json").write_text(json.dumps(usage_summary, indent=1), encoding="utf-8")
+        print(f"usage: {in_tok} in / {out_tok} out tokens, ${cost:.4f} "
+              f"({'priced' if usage_summary['cost_is_priced'] else 'UNPRICED — $0 is not a real cost'}), models={models}",
+              flush=True)
 
 
 def qcstyle(cases_path: Path, out: Path, prompt: str, split: str | None, pause: float) -> None:
@@ -249,6 +272,7 @@ def main() -> None:
     r = sub.add_parser("run"); r.add_argument("cases", type=Path); r.add_argument("out", type=Path)
     r.add_argument("--prompt", choices=["v3", "v4"], default="v3"); r.add_argument("--split", default=None)
     r.add_argument("--hints-from", type=Path, default=None)
+    r.add_argument("--provider", choices=["nvidia", "anthropic"], default="nvidia")
     q = sub.add_parser("qcstyle"); q.add_argument("cases", type=Path); q.add_argument("out", type=Path)
     q.add_argument("--prompt", choices=["current", "style"], default="current"); q.add_argument("--split", default=None)
     p = sub.add_parser("report"); p.add_argument("outs", type=Path, nargs="+")
@@ -257,7 +281,7 @@ def main() -> None:
     if a.cmd == "gate":
         print(json.dumps(gate(load(a.cases, None)), ensure_ascii=False, indent=1))
     elif a.cmd == "run":
-        run(a.cases, a.out, a.prompt, a.split, pause, a.hints_from)
+        run(a.cases, a.out, a.prompt, a.split, pause, a.hints_from, a.provider)
     elif a.cmd == "qcstyle":
         qcstyle(a.cases, a.out, a.prompt, a.split, pause)
     else:

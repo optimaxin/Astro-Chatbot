@@ -441,6 +441,13 @@ class PipelineFlags:
     # replies that have no known issue. Never applied to a user-facing reply (ignored in live mode).
     humanizer_clean_sample_rate: float = field(
         default_factory=lambda: max(0.0, min(1.0, _float("HUMANIZER_CLEAN_SAMPLE_RATE", 0.05))))
+    # Which model calls the Humanizer role: nvidia (default, unchanged) | anthropic (Claude, via
+    # AnthropicSettings.humanizer_model). Does not affect any other role or the chat model (still
+    # NVIDIA-only, see LLM_PROVIDER); an unrecognised value or a missing ANTHROPIC_API_KEY falls back
+    # to nvidia rather than silently disabling the Humanizer. Needs human-rated benchmark evidence
+    # (benchmarks/humanizer_study.py --provider anthropic) before it is turned on anywhere live.
+    humanizer_provider: str = field(
+        default_factory=lambda: _role_mode("HUMANIZER_PROVIDER", ("nvidia", "anthropic"), default="nvidia"))
     # Guarded concise rewrite (app/nodes/concise.py): off (default, awaiting approval) | shadow | on.
     # Rewrites only over-long bubbles, keeps the original on any guard failure or timeout.
     concise_rewrite_mode: str = field(default_factory=lambda: _str("CONCISE_REWRITE_MODE", "off").lower())
@@ -477,17 +484,23 @@ class AuthSettings:
 
 @dataclass(frozen=True)
 class AnthropicSettings:
-    """Cross-provider fallback for the main-turn answer only.
+    """Cross-provider fallback for the main-turn answer, and (opt-in) the Humanizer's own model.
 
-    Used when `LLM_PROVIDER=gemini` and Gemini's own call fails — the turn
-    retries once against Claude Haiku instead of a second Gemini model, so an
-    outage at Google doesn't take the whole answer path down with it. Classify
-    and evaluate roles are unaffected and keep falling back within Gemini.
+    The fallback use (`model`) is used when `LLM_PROVIDER=gemini` and Gemini's own call fails — the
+    turn retries once against Claude Haiku instead of a second Gemini model, so an outage at Google
+    doesn't take the whole answer path down with it. Classify and evaluate roles are unaffected and
+    keep falling back within Gemini.
+
+    `humanizer_model` is a SEPARATE opt-in: when `HUMANIZER_PROVIDER=anthropic` (see
+    `PipelineFlags.humanizer_provider`, off by default — the chat model stays NVIDIA-only), the
+    Humanizer role (app/nodes/humanize.py) calls this Claude model instead of the NVIDIA one for its
+    language-polish rewrite. Same output contract, same post-rewrite validation either way.
     """
 
     api_key: str = field(repr=False, default_factory=lambda: _str("ANTHROPIC_API_KEY"))
     base_url: str = field(default_factory=lambda: _str("ANTHROPIC_BASE_URL", "https://api.anthropic.com"))
     model: str = field(default_factory=lambda: _str("ANTHROPIC_FALLBACK_MODEL", "claude-haiku-5-5"))
+    humanizer_model: str = field(default_factory=lambda: _str("ANTHROPIC_HUMANIZER_MODEL", "claude-sonnet-5-5"))
     timeout_seconds: float = field(default_factory=lambda: _float("LLM_TIMEOUT_SECONDS", 60.0))
 
     @property

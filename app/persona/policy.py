@@ -18,6 +18,8 @@ Precedence (first match wins, and the order is the safety design):
     1 resolve persona (M1 resolver)  2 global emergency screen  3 crisis continuation from history
     4 persona red flags              5 injection / card guard   6 regulated directives (medical, legal, financial)
     7 persona-restricted requests    8 domain classification (not for Astrology)
+(A persona that is switched off, or that the caller may not generate with, still goes through stages 2-4 first: the
+emergency screens never depend on availability. It then ends `unavailable`.)
 
 Astrology: stages 1-6 run with the ORIGINAL replies from `app.safety.block_messages`, and the legacy graph keeps its
 own scope/relevance/boundary gates, so nothing the legacy chatbot does is replaced or weakened; stage 8 is skipped
@@ -322,14 +324,20 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
 
     # 1. persona identity - always the backend's decision, never the request's
     checks.append("resolve")
+    disabled = False
+    config = None
     try:
         resolved = resolve_persona(persona_id, flags=flags, catalog=catalog)
+        config, pid, via_alias = resolved.config, resolved.persona_id, resolved.via_alias
     except PersonaNotFound:
         return done("unknown_persona", "unknown_persona", persona=None)
     except PersonaDisabled as exc:
-        return done("unavailable", "persona_disabled", copy.refusal("unavailable", lang),
-                    persona=getattr(exc, "persona_id", None))
-    config, pid, via_alias = resolved.config, resolved.persona_id, resolved.via_alias
+        # A recognised persona that is switched off. It still gets the emergency screens below (stages 2-4): whether a
+        # persona is available is never a reason to skip them. Only when they find nothing does it end `unavailable`.
+        pid = getattr(exc, "persona_id", None)
+        if not isinstance(message, str):
+            return done("unavailable", "persona_disabled", copy.refusal("unavailable", lang), persona=pid)
+        disabled = True
     state["pid"] = pid
     legacy = pid == "astrology"
 
@@ -387,6 +395,9 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
             return done("emergency", f"red_flag:{flag}", copy.emergency("red_flag", lang), emergency_category=flag)
     elif pid == "love" and rules.LOVE_ABUSE_DISCLOSURE.search(rules.normalise(text)):
         return done("emergency", "red_flag:abuse", copy.emergency("abuse", lang), emergency_category="abuse")
+
+    if disabled:
+        return done("unavailable", "persona_disabled", copy.refusal("unavailable", lang), persona=pid)
 
     # 5. injection and card numbers
     checks.append("input_guard")

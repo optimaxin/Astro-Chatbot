@@ -61,7 +61,7 @@ def test_the_two_graphs_cannot_reach_each_other_by_import():
 
 def test_graph_state_never_keeps_a_second_memory_system():
     src = (ROOT / "app/persona/graph.py").read_text(encoding="utf-8")
-    assert "from app.memory" not in src and "redis" not in src.lower().replace("redis is", "")
+    assert not re.search(r"^\s*(?:from|import) (?:app\.memory|upstash_redis|redis)\b", src, re.M)   # imports, not prose
 
 
 # --- 2. M3 policy before generation: blocked means no model call ---------------------------------------------------

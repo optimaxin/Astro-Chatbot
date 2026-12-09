@@ -7,13 +7,17 @@ endpoint reaches only this graph, never the legacy one: for `astrology` the grap
     validate -> open_session -> policy -+-> prepare -> generate -> quality -> humanize -> guard -> persist -> END
                                         +-> END   (redirect / clarify / refuse / emergency / blocked / delegated / ...)
 
-validate        canonical persona (M1 resolver; unknown -> error, disabled -> unavailable); Health needs its own
-                generation opt-in on top of its availability flag.
+validate        canonical persona (M1 resolver; unknown -> error). A disabled persona, or Health without its own
+                generation opt-in, is marked with an availability `gate` - it does NOT end the turn here.
 open_session    M4 memory: a new server-signed session, or the caller's existing one verified against (owner, persona).
                 One in-flight turn per session (lease). Reads this session's history. Nothing else is ever read.
+                A gated turn, or a strict-tier persona with Redis unreachable, gets no session and no Redis access.
+                A session problem (bad or expired token, turn already running, no signing secret) is also a gate:
+                it still reaches the policy node and ends in the same HTTP error when nothing needs an emergency answer.
 policy          M3 `evaluate`: emergency screen, crisis continuation, red flags, injection, regulated advice,
                 restricted requests, domain classification. ONLY an `allow` continues; everything else is answered
-                from deterministic copy and the model is never called.
+                from deterministic copy and the model is never called. A gated turn runs this too: an emergency (or a
+                safety-dependency failure) is answered whatever the gate; anything else ends `unavailable`.
 prepare         the persona's own prompt (`prompting`), built from that persona's definition only.
 generate        ONE model call through the shared provider layer (`LLM.complete`). Its provider retries and fallback
                 happen inside it and feed the same stages below.
@@ -97,6 +101,8 @@ class PersonaTurnState(TypedDict, total=False):
     user_id: str
     request_id: str
     config: Any
+    gate: str
+    gate_error: str
     token: str
     new_session: bool
     history: list
@@ -106,6 +112,13 @@ class PersonaTurnState(TypedDict, total=False):
     reply: str
     generated: bool
     result: PersonaTurnResult
+
+
+def _is_safety_outcome(decision: Any) -> bool:
+    """Outcomes a gate must not hide: an emergency or red flag, a dangerous-request refusal from the global screen, and
+    a failed safety dependency (which is answered with the deterministic safe-failure reply, never silently skipped)."""
+    return (decision.status in ("emergency", "fail_closed")
+            or (decision.status == "refuse" and decision.reason_code.startswith("dangerous:")))
 
 
 def build_persona_graph(deps: PersonaDeps | None = None):
@@ -147,47 +160,54 @@ def build_persona_graph(deps: PersonaDeps | None = None):
         except PersonaNotFound:
             return error(state, "persona_not_found")
         except PersonaDisabled:
-            return {"result": PersonaTurnResult(status="unavailable", persona_id=None, reason="persona_disabled",
-                                                reply=copy.refusal("unavailable", state.get("language")))}
+            # Emergency screening never depends on availability: the policy node still screens this message.
+            return {"config": None, "gate": "persona_disabled"}
         if config.safety_policy.tier == "strict" and not state.get("allow_health"):
-            return {"result": PersonaTurnResult(status="unavailable", persona_id=config.id,
-                                                reason="strict_persona_chat_disabled",
-                                                reply=copy.refusal("unavailable", state.get("language")))}
+            return {"config": config, "gate": "strict_persona_chat_disabled"}
         return {"config": config}
 
     def open_session(state: PersonaTurnState) -> dict:
-        config = state["config"]
-        if config.id == "astrology":
-            return {"history": []}                         # delegated: no session, no memory, no chart
+        config = state.get("config")
+        if state.get("gate") or config.id == "astrology":
+            return {"history": []}                         # gated or delegated: no session, no memory, no chart
         if config.safety_policy.tier == "strict" and not mem.is_available():
             # Crisis continuation reads this session's history; without durable memory the strict persona cannot
-            # keep that promise, so it does not run (standard personas degrade to a memory-less turn).
-            return out(state, "unavailable", copy.refusal("unavailable", state.get("language")),
-                       reason="strict_persona_memory_unavailable")
+            # generate (standard personas degrade to a memory-less turn). It is not refused outright: the policy node
+            # still screens the message, so an emergency is answered without Redis.
+            return {"history": [], "gate": "strict_persona_memory_unavailable"}
         token, new = state.get("session_token") or None, False
         try:
             if token is None:
                 token, new = mem.start_session(state["owner"], config.id).session_token, True
             lease = mem.begin_turn(state["owner"], config.id, token)
             if lease is None:
-                return error(state, "turn_in_progress")
+                return {"history": [], "gate": "turn_in_progress", "gate_error": "turn_in_progress"}
             state["ctx"].lease = lease
             history = mem.get_history(state["owner"], config.id, token)
         except MemoryAccessDenied as exc:
-            return error(state, "auth_required" if exc.reason == "not_authenticated_owner" else "session_not_found",
-                         exc.reason)
+            if exc.reason == "not_authenticated_owner":      # an identity failure, not an availability one
+                return error(state, "auth_required", exc.reason)
+            return {"history": [], "gate": exc.reason, "gate_error": "session_not_found"}
         except MemoryNotConfigured:
-            return error(state, "memory_not_configured")
+            return {"history": [], "gate": "memory_not_configured", "gate_error": "memory_not_configured"}
         return {"token": token, "new_session": new, "history": history}
 
     def policy(state: PersonaTurnState) -> dict:
-        config, message = state["config"], state["message"]
-        decision = evaluate(message, persona_id=config.id, history=state.get("history"),
+        config, message, gate = state.get("config"), state["message"], state.get("gate")
+        decision = evaluate(message, persona_id=config.id if config else state.get("persona_id"),
+                            history=state.get("history"),
                             language=state.get("language", "auto"), flags=deps.flags, catalog=deps.catalog,
                             deps=deps.policy)
         update = {"decision": decision}
         if decision.status == "unknown_persona":
             return {**update, **error(state, "persona_not_found", "unknown_persona")}
+        if gate and not _is_safety_outcome(decision):
+            # Gated and nothing in the message needed an emergency answer: exactly the answer the gate always gave.
+            # Never generated, never remembered.
+            if state.get("gate_error"):                      # a session problem: the same HTTP error as before
+                return {**update, **error(state, state["gate_error"], gate)}
+            return {**update, **out({**state, **update}, "unavailable", copy.refusal("unavailable", decision.language),
+                                    reason=gate)}
         if decision.status == "allow":
             if decision.delegates_to_legacy:
                 return {**update, **out({**state, **update}, "delegated", _DELEGATED[decision.language],

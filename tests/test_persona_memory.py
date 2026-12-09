@@ -64,9 +64,11 @@ class FakeRedis:
         with self.lock:
             return self.deadlines[key] - self.clock.now if key in self.deadlines else None
 
-    def set(self, key, value, ex=None):
+    def set(self, key, value, ex=None, nx=False):
         with self.lock:
             self._op("set")
+            if nx and key in self.strings:
+                return None                                   # SET NX on an existing key: not set
             self.strings[key] = value
             if ex:
                 self.deadlines[key] = self.clock.now + ex
@@ -442,5 +444,6 @@ def test_switching_back_does_not_resume_by_persona_only(pmem):
 
 def test_there_is_no_cross_session_copy_api():
     public = {n for n in dir(PersonaMemory) if not n.startswith("_")}
+    # M5 added the per-session turn lease and an availability probe: neither reads or moves any conversation data.
     assert public == {"start_session", "delete_session", "append_turn", "get_history", "save_state", "get_state",
-                      "save_summary", "get_summary"}
+                      "save_summary", "get_summary", "begin_turn", "end_turn", "is_available"}

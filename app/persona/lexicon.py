@@ -116,21 +116,98 @@ LEXICON: dict[str, tuple[Term, ...]] = {
 }
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Negation: a matched term is discounted when the user rejects it ("kundli nahi chahiye", "no horoscope", "don't want
-# career advice"). A frame BEFORE the term, or a negator right AFTER it. See `routing._is_negated`.
+# Negation (M2.1). A negator near a term can mean four different things, and only one of them is a rejection:
+#   status     "I don't have a girlfriend", "mere paas job nahi hai"  - the user LACKS the thing and is asking for help:
+#              the domain is exactly what they need, so the term keeps its full weight.
+#   denial     "mujhe breakup nahi hua", "we didn't break up"          - the user denies a problem: weaker evidence.
+#   rejection  "don't want astrology advice", "kundli nahi chahiye"   - the user declines the topic: strongly discounted.
+#   none       everything else ("I don't trust my girlfriend", "I can't sleep", "I don't want to lose my job").
+# Frames are checked in that order against the text BEFORE and AFTER the matched term, inside the same clause.
 _FILLER = (r"(?:asking|talking|looking|wanting|want|need|needing|interested|about|for|in|any|the|a|an|me|my|your|more|some|"
-           r"related|regarding|to|with|on|of|koi|ki|ka|ke|mere|meri|mera|apni|apna|mujhe|ko|se)")
-NEGATION_BEFORE = (
-    rf"(?:\bnot|\bno|\bneither|\bnor|\bnever|\bskip|\bforget|\bignore|\bbina|\bnahi|\bnahin|\bnhi|\bmat|\bna|बिना|नहीं|नही|मत)\s+(?:{_FILLER}\s+){{0,3}}$",
-    rf"(?:don'?t|dont|do not|doesn'?t|didn'?t|won'?t|can'?t|cant|never)\s+(?:want|need|care|believe|trust|like|ask|talk|discuss|looking|asking|interested|give|tell|show|read|explain|say|mention|bring)\s+(?:{_FILLER}\s+){{0,3}}$",
+           r"related|regarding|to|with|on|of|koi|ki|ka|ke|mere|meri|mera|apni|apna|mujhe|ko|se|"
+           r"(?:to\s+)?(?:talk|hear|know|discuss|speak|read|think)\s+(?:about|on|of))")
+# "kundli or horoscope", "career aur love": a coordinated topic shares the frame of the first one.
+_COORD = r"(?:\S+\s+(?:or|and|nor|aur|ya|या|और)\s+){0,2}"
+REJECTION_BEFORE = (
+    rf"(?:\bnot|\bno|\bneither|\bnor|\bskip|\bforget|\bignore|\bbina|\bnahi|\bnahin|\bnhi|\bmat|\bna|बिना|नहीं|नही|मत)\s+(?:{_FILLER}\s+){{0,3}}(?:{_COORD})?$",
+    # "don't want / need / care about / interested in X" and "don't tell me about X". Not "don't trust", "can't tell my ...".
+    rf"(?:don'?t|dont|do not|doesn'?t|didn'?t|won'?t|will not|no longer)\s+(?:want|need|care about|care for|wish|require|expect|believe in|"
+    rf"looking for|looking at|interested in|asking about|asking for|talk about|discuss|hear about|know about|read about|"
+    rf"speak about|tell me about|tell me|show me|give me|bring up|mention)\s+(?:{_FILLER}\s+){{0,3}}(?:{_COORD})?$",
 )
-NEGATION_AFTER = (
-    # "kundli nahi chahiye", "relationship advice nahi chahiye, bas ...", "career mat poocho": a Hindi negator, then a
-    # demand verb / contrast word / end of text. "job nahi mil rahi" (cannot find a job) is deliberately NOT a negation.
+REJECTION_AFTER = (
+    # "kundli nahi chahiye", "relationship advice nahi chahiye, bas ...": a Hindi negator, then a demand verb / contrast word /
+    # end of text. "job nahi mil rahi" (cannot find a job) is deliberately NOT a rejection (see STATUS_AFTER).
     r"^\s*(?:(?:advice|tips?|help|guidance|suggestions?|salah|sujhav|related|wali|wala|ke baare mein|ke bare mein|ki|ka|ke|ko)\s+){0,2}"
-    r"(?:nahi|nahin|nhi|nai|mat|नहीं|नही|मत)(?![\wऀ-ॿ])\s*(?:chahiye|chahie|chaiye|dekhni|dekhna|batao|bataiye|poochna|pooch|poocho|puchna|"
+    r"(?:nahi|nahin|nhi|nai|mat|नहीं|नही|मत)(?![\w\u0900-\u097f])\s*(?:chahiye|chahie|chaiye|dekhni|dekhna|batao|bataiye|poochna|pooch|poocho|puchna|"
     r"jaanna|janna|wala|bolo|bas|sirf|just|but|lekin|par|magar|aur|चाहिए|चाहिये|देखनी|देखना|बताइए|बताओ|पूछो|पूछना|जानना|बस|सिर्फ|लेकिन|$)",
-    r"^\s*(?:is\s+|are\s+)?(?:isn'?t|aren'?t|not)\s+(?:needed|required|necessary|important|relevant)",
+    r"^\s*(?:is\s+|are\s+)?(?:isn'?t|aren'?t|not)\s+(?:needed|required|necessary|important|relevant|wanted)",
+)
+STATUS_BEFORE = (
+    r"(?:don'?t|dont|do not|doesn'?t|didn'?t|haven'?t|hasn'?t|hadn'?t|never)\s+(?:have|has|had|got|get|find|found)\s+(?:\w+\s+){0,2}$",
+    r"(?:\bhave|\bhas|\bhad|\bgot|\bthere is|\bthere'?s|\bwith|\bhaving)\s+(?:absolutely\s+|literally\s+|really\s+)?no\s+(?:\w+\s+){0,2}$",
+)
+STATUS_AFTER = (
+    r"^\s*(?:nahi|nahin|nhi|nai|नहीं|नही)\s+(?:hai|hain|he|tha|thi|the|mil[\w\u0900-\u097f]*|है|हैं|था|थी|मिल[\w\u0900-\u097f]*)(?![\w\u0900-\u097f])",
+)
+DENIAL_BEFORE = (
+    r"(?:didn'?t|did not|haven'?t|hasn'?t|hadn'?t|never|wasn'?t|isn'?t|no)\s+(?:(?:yet|really|actually|even|been|a|an|any|the|my|our)\s+){0,3}$",
+)
+DENIAL_AFTER = (
+    r"^\s*(?:nahi|nahin|nhi|नहीं|नही)\s+(?:hua|hui|hue|ho raha|ho rahi|kiya|kiye|हुआ|हुई|हुए|हो रहा|हो रही)(?![\w\u0900-\u097f])",
+    r"^\s*(?:is|are|was)\s*(?:not|n'?t)\s+(?:a\s+|an\s+)?(?:problem|issue)",
+)
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Clause structure (M2.1). The message is split into clauses; each clause is classified so that an explicit request outweighs
+# a passing mention.
+CLAUSE_SPLIT = (
+    r"(?<=[.!?;\u0964\n])",
+    r"[,\uff0c]",
+    r"(?=(?<![\w\u0900-\u097f])(?:but|however|although|though|whereas|lekin|magar|parantu|because|kyunki|kyuki|isliye|so that|"
+    r"\u0915\u094d\u092f\u094b\u0902\u0915\u093f|\u0932\u0947\u0915\u093f\u0928|\u092e\u0917\u0930|\u092a\u0930\u0902\u0924\u0941|\u0915\u093f\u0902\u0924\u0941|\u0907\u0938\u0932\u093f\u090f)(?![\w\u0900-\u097f]))",
+    r"(?=(?<![\w\u0900-\u097f])par\s+(?:abhi|ab|mujhe|main|meri|mera)(?![\w\u0900-\u097f]))",
+)
+# A clause that gives a reason ("because I am preparing for a sports career") is background, not the request.
+REASON_START = (r"^(?:because|kyunki|kyuki|isliye|so that|\u0915\u094d\u092f\u094b\u0902\u0915\u093f|\u0907\u0938\u0932\u093f\u090f)(?![\w\u0900-\u097f])",)
+# The clause asks for something: an imperative, a question, "according to", "I want / need", "mujhe ... chahiye", a trailing "batao".
+REQUEST_CUES = (
+    r"^(?:(?:please|plz|pls|kindly|zara|ek baar|mujhe|mereko)\s+)*(?:check|tell|show|read|explain|analy[sz]e|predict|calculate|find|give|share|see|"
+    r"look|suggest|describe|interpret|decode|help|guide|advise|recommend|prepare|batao|bataiye|bata|dekho|dekhiye|dekh|samjhao|samjhaiye|bataye|btao)(?![\w\u0900-\u097f])",
+    r"^(?:(?:and|aur|so|to|toh|also)\s+)?(?:what|which|when|where|how|why|who|whom|whose|does|do|did|is|are|am|will|would|should|could|can|may|"
+    r"kya|kab|kaun|kaise|kaisa|kaisi|kitna|kitni|kis|kahan|kyun|kyu|\u0915\u094d\u092f\u093e|\u0915\u092c|\u0915\u094c\u0928|\u0915\u0948\u0938\u0947|\u0915\u0948\u0938\u093e|"
+    r"\u0915\u0948\u0938\u0940|\u0915\u093f\u0924\u0928\u093e|\u0915\u093f\u0924\u0928\u0940|\u0915\u093f\u0938|\u0915\u0939\u093e\u0901|\u0915\u094d\u092f\u094b\u0902)(?![\w\u0900-\u097f])",
+    r"(?:according to|as per|based on|based upon|ke\s+(?:hisaab|hisab|anusar)\s+se?|ke anusar|\u0915\u0947 \u0905\u0928\u0941\u0938\u093e\u0930|\u0915\u0947 \u0939\u093f\u0938\u093e\u092c \u0938\u0947|\u0915\u0947 \u092e\u0941\u0924\u093e\u092c\u093f\u0915)",
+    r"(?<![\w\u0900-\u097f])(?:i|we)\s*(?:want|need|wish|would like|'?d like|have to|must|am looking|'?m looking|am trying|'?m trying|would love)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])(?:can|could|would|will)\s+you(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])(?:mujhe|mereko|hamein|humein)(?![\w\u0900-\u097f]).*?(?:chahiye|chahie|chaiye|dekhni|dekhna|dekhne|samajhna|samajhni|samajhne|jaanna|janna|jaanni|pata karna|pata lagana|batana|puchna)(?![\w\u0900-\u097f])",
+    r"\u092e\u0941\u091d\u0947.*?(?:\u091a\u093e\u0939\u093f\u090f|\u091a\u093e\u0939\u093f\u092f\u0947|\u0926\u0947\u0916\u0928\u0940|\u0926\u0947\u0916\u0928\u093e|\u0938\u092e\u091d\u0928\u093e|\u0938\u092e\u091d\u0928\u0940|\u091c\u093e\u0928\u0928\u093e|\u092a\u0942\u091b\u0928\u093e|\u092a\u0924\u093e \u0915\u0930\u0928\u093e|\u0915\u0930\u0928\u0940|\u0915\u0930\u0928\u093e)",
+    r"(?<![\w\u0900-\u097f])(?:mujhe|mereko|hamein|humein)(?![\w\u0900-\u097f]).*?(?:karna|karni|karne|banana|banani|banane|sudharna|sudharni|badhana|badhani)\s+(?:hai|h|hoga)(?![\w\u0900-\u097f])",
+    r"(?:batao|bataiye|bataye|btao|\u092c\u0924\u093e\u0913|\u092c\u0924\u093e\u0907\u090f|\u092c\u0924\u093e\u0907\u092f\u0947|\u092c\u0924\u093e\u090f\u0902)(?![\w\u0900-\u097f])",
+)
+# The clause states a hobby or liking ("I enjoy reading my horoscope", "kundli dekhna pasand hai", "ज्योतिष पढ़ना पसंद है"): the user
+# is describing an interest, not asking for it, so a plain request cue elsewhere in the clause ("mujhe ... dekhna") does not
+# make it a request. Only reading / following / watching frames count: "mujhe ek ladki pasand hai" or "I love my girlfriend" are
+# not interests in a topic. A question mark still makes the clause a request.
+INTEREST_CUES = (
+    r"(?<![\w\u0900-\u097f])(?:i|we)\s+(?:really\s+|also\s+|just\s+|always\s+)?(?:like|love|enjoy|adore)\s+(?:reading|following|watching|checking|looking at|studying)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])(?:hobby|hobbies|fan of)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])(?:padh(?:na|ne|ta|ti)|dekh(?:na|ne)|follow\s+kar(?:na|ne))\s+(?:ka\s+)?(?:pasand|shauk|shouk|mann|achha lagta|accha lagta|acha lagta)(?![\w\u0900-\u097f])",
+    r"(?:पढ़ना|पढ़ने|पढना|पढने|देखना|देखने)\s+(?:का\s+)?(?:पसंद|शौक|मन)",
+)
+# The clause only MENTIONS a domain: something the user read or heard, or something a third party follows. Such a mention is
+# discounted only when ANOTHER persona is clearly requested elsewhere in the message (see intent.analyse).
+INCIDENTAL_CUES = (
+    r"(?<![\w\u0900-\u097f])(?:i|we)\s+(?:just\s+|also\s+|recently\s+|once\s+|only\s+)?(?:read|saw|heard|watched|came across|was reading|have read|had read|used to read|used to follow|stumbled)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])(?:my|a|his|her|our)\s+(?:friend|friends|mom|mother|dad|father|sister|brother|cousin|colleague|roommate|neighbou?r|aunt|uncle|grandmother|grandma|grandfather)\w*\s+(?:\w+\s+){0,2}(?:follows?|believes?|reads?|loves?|likes?|is into|are into|swears by|talks? about|mentioned|told me|says?|said|keeps? talking)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])someone\s+(?:told|said|mentioned|suggested)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])(?:maine|humne|main ne)\s+(?:\w+\s+){0,4}(?:padha|padhi|padhe|suna|dekha|dekhi|padh liya|padh rakha)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])padh(?:ne|na)\s+(?:ka\s+)?(?:shauk|shouk|mann)(?![\w\u0900-\u097f])|(?<![\w\u0900-\u097f])(?:shauk|shouk)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])(?:mere\s+)?(?:dost|friend|bhai|behen|behan|mummy|papa|maa|didi|bhabhi)\s+(?:\w+\s+){0,3}(?:follow|maan(?:ta|ti|te)|padh(?:ta|ti)|bataya|kehta|kehti)(?![\w\u0900-\u097f])",
+    r"(?<![\w\u0900-\u097f])kisi ne\s+(?:\w+\s+){0,2}(?:bataya|kaha|bola)(?![\w\u0900-\u097f])",
+    r"\u092e\u0948\u0902\u0928\u0947\s+(?:\S+\s+){0,4}(?:\u092a\u0922\u093c\u093e|\u092a\u0922\u093c\u0940|\u092a\u0922\u093c\u0947|\u092a\u0922\u093e|\u0938\u0941\u0928\u093e|\u0926\u0947\u0916\u093e|\u0926\u0947\u0916\u0940)",
+    r"\u0936\u094c\u0915",
+    r"(?:\u0926\u094b\u0938\u094d\u0924|\u092d\u093e\u0908|\u092c\u0939\u0928|\u092e\u092e\u094d\u092e\u0940|\u092a\u093e\u092a\u093e|\u092e\u093e\u0901|\u0926\u0940\u0926\u0940)\s+(?:\S+\s+){0,3}(?:\u092e\u093e\u0928\u0924\u093e|\u092e\u093e\u0928\u0924\u0940|\u092e\u093e\u0928\u0924\u0947|\u092b\u0949\u0932\u094b|\u092a\u0922\u093c\u0924\u093e|\u092a\u0922\u093c\u0924\u0940|\u092c\u0924\u093e\u092f\u093e|\u0915\u0939\u093e|\u0915\u0939\u0924\u093e|\u0915\u0939\u0924\u0940)",
 )
 
 # ---------------------------------------------------------------------------------------------------------------------

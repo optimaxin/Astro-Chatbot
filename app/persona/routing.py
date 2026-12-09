@@ -32,12 +32,13 @@ import json
 import re
 import unicodedata
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from app.config.settings import PersonaFlags, settings
 from app.logging_setup import get_logger
 from app.persona import lexicon as lx
+from app.persona.intent import Analysis, Signal, analyse, normalise, score_text
 from app.persona.catalog import CATALOG, PersonaCatalog
 from app.persona.resolver import PersonaDisabled, list_available, resolve_persona
 
@@ -50,6 +51,8 @@ Method = Literal["lexicon", "llm", "none"]
 # Decision thresholds (initial values, tuned on the development split of the routing benchmark).
 RECOMMEND_MIN = 0.55        # a clear winner needs at least this much evidence ...
 GAP_MIN = 0.25              # ... and this much lead over the runner-up
+MODERATE_MIN = 0.45         # moderate evidence is recommended only when it is also distinctive: a lead of MODERATE_GAP
+MODERATE_GAP = 0.35         # (e.g. "husband", "stress" alone); thinner or shared evidence ("feelings", "future") is asked about
 AMBIGUOUS_FLOOR = 0.40      # below this there is no usable signal at all
 SWITCH_MIN = 0.70           # an active persona is only ever offered a switch on strong evidence
 LLM_ACCEPT_MIN = 0.65       # an LLM verdict below this is a clarification, not a recommendation
@@ -57,14 +60,6 @@ LLM_CONFIDENCE_CAP = 0.85   # a model's self-reported confidence never outranks 
 HARD_ASTRO_CONFIDENCE = 0.95
 MAX_TEXT_CHARS = 2000
 LLM_MIN_WORDS = 4           # a shorter message gives a model nothing to work with
-_NEGATED_WEIGHT_FACTOR = 0.1
-
-_BOUNDARY_L = r"(?<![\w\u0900-\u097f])"
-_BOUNDARY_R = r"(?![\w\u0900-\u097f])"
-_DEVA_TAIL = r"(?<=[\u0900-\u097f])[\u0900-\u097f]{1,2}"
-_ZERO_WIDTH = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\ufeff\u00ad"), None)
-_PUNCT = re.compile(r"[\"\u201c\u201d\u2018\u2019!?;:()\[\]{}\u2026*~^<>=+|/\\_,.\-\u2013\u2014#@$%&]+")
-_QUOTES = str.maketrans({"\u2019": "'", "\u2018": "'", "`": "'"})
 
 
 @dataclass(frozen=True)
@@ -72,6 +67,23 @@ class Candidate:
     persona_id: str
     confidence: float
     reason: str
+
+
+@dataclass(frozen=True)
+class RouteDebug:
+    """Why the router decided what it did. Term ids and numbers only: no message text, no prompts, no model output."""
+
+    signals: tuple[Signal, ...]
+    decision: str                                   # recommend | ambiguous | weak | future | none
+    runner_up: str | None
+    confidence_calc: dict[str, float]               # s1, s2, gap, confidence
+    clarification_reason: str | None                # no_signal | weak_signal | competing_signals | vague_future | llm_*
+    hard_marker_activated: bool
+    hard_marker_suppressed: bool                    # matched, but rejected / incidental / background to another request
+    focus_persona: str | None                       # persona picked by the task-focus rule
+    clauses: int
+    request_clauses: int
+    notes: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -92,22 +104,13 @@ class RouteResult:
     scores: dict[str, float] = field(default_factory=dict)
     llm_used: bool = False
     directive_removed: bool = False
+    # Explainability for tests and benchmark tooling; only filled when `recommend(..., debug=True)`. The API never returns it.
+    debug: RouteDebug | None = None
 
 
 # ---------------------------------------------------------------------------------------------------------------------
 # compiled patterns
 
-def _compile(fragment: str) -> re.Pattern[str]:
-    frag = unicodedata.normalize("NFKC", fragment).replace(" ?", r"\s*").replace(" ", r"\s+")
-    # Hindi inflects by adding a vowel sign or a letter or two ("नौकरी" -> "नौकरियां"): when the matched text ends in a
-    # Devanagari character, up to two more Devanagari characters are accepted before the word boundary.
-    return re.compile(f"{_BOUNDARY_L}(?:{frag})(?:{_DEVA_TAIL})?{_BOUNDARY_R}")
-
-
-_TERMS: dict[str, list[tuple[re.Pattern[str], lx.Term]]] = {
-    pid: [(_compile(t.pattern), t) for t in terms] for pid, terms in lx.LEXICON.items()}
-_NEG_BEFORE = [re.compile(unicodedata.normalize("NFKC", p)) for p in lx.NEGATION_BEFORE]
-_NEG_AFTER = [re.compile(unicodedata.normalize("NFKC", p)) for p in lx.NEGATION_AFTER]
 _DIRECTIVES = [re.compile(unicodedata.normalize("NFKC", p), re.I) for p in lx.DIRECTIVES]
 _SENTENCE_SPLIT = re.compile(r"(?<=[.!?\n;।])\s+|\n+")
 _WORD = re.compile(r"[\w\u0900-\u097f']+")
@@ -116,20 +119,6 @@ _GENERIC_HELP = re.compile(
     r"^(?:hi+|hello+|hey+|namaste|help|help me|can you help(?: me)?|i need (?:some )?(?:help|advice)|need (?:help|advice)|"
     r"mujhe (?:help|madad|salah) chahiye|help chahiye|madad chahiye|\u092e\u0926\u0926 \u091a\u093e\u0939\u093f\u090f|"
     r"\u092e\u0941\u091d\u0947 \u092e\u0926\u0926 \u091a\u093e\u0939\u093f\u090f)$")
-
-
-def normalise(text: str) -> str:
-    """NFKC, lowercase, invisible characters and punctuation removed, whitespace collapsed."""
-    out = unicodedata.normalize("NFKC", text or "").translate(_ZERO_WIDTH).translate(_QUOTES).lower()
-    out = _PUNCT.sub(" ", out)
-    return re.sub(r"\s+", " ", out).strip()
-
-
-def _forms(normalised: str) -> list[str]:
-    """The text, and the text with elongated letters shortened ("jobbbb" -> "job", "pyaaar" -> "pyaar")."""
-    two = re.sub(r"(\w)\1{2,}", r"\1\1", normalised)
-    one = re.sub(r"(\w)\1{2,}", r"\1", normalised)
-    return list(dict.fromkeys([normalised, two, one]))
 
 
 def detect_language(text: str) -> Language:
@@ -175,47 +164,6 @@ def strip_directives(text: str) -> tuple[str, bool]:
             continue
         kept.append(sentence)
     return " ".join(kept), removed
-
-
-# ---------------------------------------------------------------------------------------------------------------------
-# scoring
-
-@dataclass(frozen=True)
-class _Match:
-    weight: float
-    hard: bool
-    vague: bool
-    negated: bool
-
-
-def _is_negated(text: str, start: int, end: int) -> bool:
-    before, after = text[max(0, start - 60):start], text[end:end + 40]
-    return any(rx.search(before) for rx in _NEG_BEFORE) or any(rx.search(after) for rx in _NEG_AFTER)
-
-
-def score_text(text: str) -> tuple[dict[str, float], dict[str, list[_Match]]]:
-    """Per-persona evidence in [0, 0.97] and the matches behind it. `text` is already normalised."""
-    forms = _forms(text)
-    matches: dict[str, list[_Match]] = {pid: [] for pid in _TERMS}
-    for pid, compiled in _TERMS.items():
-        for rx, term in compiled:
-            best: _Match | None = None
-            for form in forms:
-                m = rx.search(form)
-                if m is None:
-                    continue
-                cand = _Match(term.weight, term.hard, term.vague, _is_negated(form, m.start(), m.end()))
-                if best is None or (best.negated and not cand.negated):
-                    best = cand
-            if best is not None:
-                matches[pid].append(best)
-    scores: dict[str, float] = {}
-    for pid, found in matches.items():
-        miss = 1.0
-        for m in found:
-            miss *= 1.0 - m.weight * (_NEGATED_WEIGHT_FACTOR if m.negated else 1.0)
-        scores[pid] = round(min(0.97, 1.0 - miss), 4)
-    return scores, matches
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -346,21 +294,24 @@ class _Decision:
     options: tuple[str, ...] = ()
 
 
-def _decide(scores: dict[str, float], matches: dict[str, list[_Match]]) -> _Decision:
-    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
-    if any(m.hard and not m.negated for m in matches.get("astrology", [])):
+def _decide(a: Analysis, strict: frozenset[str] = frozenset()) -> _Decision:
+    ranked = sorted(a.scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    if a.hard_active:
         return _Decision("recommend", "astrology", HARD_ASTRO_CONFIDENCE, hard=True)
     (p1, s1), (p2, s2) = ranked[0], ranked[1]
     gap = s1 - s2
-    if s1 >= RECOMMEND_MIN and gap >= GAP_MIN:
+    # A strict-safety persona (Health) is never recommended on moderate evidence: only a clear signal routes there.
+    moderate = s1 >= MODERATE_MIN and gap >= MODERATE_GAP and p1 not in strict
+    if (s1 >= RECOMMEND_MIN and gap >= GAP_MIN) or moderate:
         return _Decision("recommend", p1, _confidence(s1, s2))
     if s1 >= AMBIGUOUS_FLOOR and gap < GAP_MIN:
         return _Decision("ambiguous", options=tuple(p for p, s in ranked if s >= AMBIGUOUS_FLOOR * 0.75)[:3] or (p1, p2))
     if s1 >= AMBIGUOUS_FLOOR:
-        return _Decision("weak", p1, _confidence(s1, s2), options=(p1,))
-    if any(m.vague and not m.negated for m in matches.get("astrology", [])):
+        # One-sided but thin evidence (a single weak or shared term): never recommended on its own, the user is asked.
+        return _Decision("weak", p1, _confidence(s1, s2), options=tuple(p for p, s in ranked if s >= 0.15)[:3] or (p1,))
+    if a.vague_future:
         return _Decision("future", options=("astrology", "career"))
-    return _Decision("none")
+    return _Decision("none", options=tuple(p for p, s in ranked if s >= 0.15)[:3])
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -369,9 +320,9 @@ def _decide(scores: dict[str, float], matches: dict[str, list[_Match]]) -> _Deci
 def recommend(message: str, *, active_persona_id: object = None, language: str = "auto",
               flags: PersonaFlags | None = None, catalog: PersonaCatalog | None = None,
               llm_classify: Callable[..., str] | None = None, user_id: str = "-",
-              request_id: str | None = None) -> RouteResult:
+              request_id: str | None = None, debug: bool = False) -> RouteResult:
     """Advisory routing for one message. Raises `PersonaNotFound` for an unknown `active_persona_id` (the caller maps it
-    to HTTP 404); every other outcome is a `RouteResult`."""
+    to HTTP 404); every other outcome is a `RouteResult`. `debug=True` attaches a `RouteDebug` (tests and benchmarks only)."""
     flags = flags or settings.persona
     catalog = catalog or CATALOG
     text = (message or "")[:MAX_TEXT_CHARS]
@@ -395,15 +346,37 @@ def recommend(message: str, *, active_persona_id: object = None, language: str =
                            active_persona_id=active.persona_id if active else None)
 
     remaining, removed = strip_directives(text)
-    scores, matches = score_text(normalise(remaining))
+    analysis = analyse(remaining)
+    scores = analysis.scores
     available = tuple(c.id for c in list_available(flags, catalog))
-    decision = _decide(scores, matches)
+    strict = frozenset(c.id for c in catalog.personas if c.safety_policy.tier == "strict")
+    decision = _decide(analysis, strict)
 
     if active is not None:
-        return _with_active(active.persona_id, decision, available, lang, detected, scores, removed)
+        result = _with_active(active.persona_id, decision, available, lang, detected, scores, removed)
+    else:
+        result = _without_active(decision, available, lang, detected, scores, removed, remaining, llm_classify,
+                                 flags, user_id, request_id)
+    return replace(result, debug=_explain(analysis, decision, result)) if debug else result
 
-    return _without_active(decision, available, lang, detected, scores, removed, remaining, llm_classify,
-                           flags, user_id, request_id)
+
+def _explain(a: Analysis, decision: _Decision, result: RouteResult) -> RouteDebug:
+    ranked = sorted(a.scores.items(), key=lambda kv: (-kv[1], kv[0]))
+    (p1, s1), (p2, s2) = ranked[0], ranked[1]
+    reason = None
+    if result.status == "needs_clarification":
+        reason = {"ambiguous": "competing_signals", "future": "vague_future", "weak": "weak_signal",
+                  "none": "no_signal"}.get(decision.kind)
+        if result.degraded:
+            reason = "llm_unavailable"
+        elif result.llm_used:
+            reason = "llm_no_verdict"
+    calc = {"top_score": s1, "runner_up_score": s2, "gap": round(s1 - s2, 4), "confidence": result.confidence or 0.0}
+    return RouteDebug(
+        signals=tuple(sig for group in a.signals.values() for sig in group), decision=decision.kind,
+        runner_up=p2 if s2 > 0 else None, confidence_calc=calc, clarification_reason=reason,
+        hard_marker_activated=a.hard_active, hard_marker_suppressed=a.hard_suppressed, focus_persona=a.focus,
+        clauses=len(a.clauses), request_clauses=sum(c.request for c in a.clauses), notes=a.notes)
 
 
 def _with_active(active_id: str, decision: _Decision, available: tuple[str, ...], lang: Language, detected: Language,
@@ -463,19 +436,14 @@ def _without_active(decision: _Decision, available: tuple[str, ...], lang: Langu
         return RouteResult(status="recommended", recommended_persona_id=verdict[0], confidence=conf,
                            reason=_reason(verdict[0], lang), method="llm", requires_confirmation=True, llm_used=True,
                            **common)
-    if decision.kind == "weak" and decision.persona not in available:
-        return unavailable()
-    if decision.kind == "weak" and not tried:
-        # Thin but one-sided evidence and no model to ask: offer the candidate, and say so honestly through the confidence.
-        return RouteResult(status="recommended", recommended_persona_id=decision.persona,
-                           confidence=min(decision.confidence, 0.6), reason=_reason(decision.persona, lang),
-                           method="lexicon", requires_confirmation=True, **common)
-    first = [decision.persona] if decision.persona in available else []
-    ids = [*first, *[p for p in available if p not in first]][:4]
+    # Thin or absent evidence is never turned into a recommendation: the user is asked, naming the candidates the evidence
+    # points at (switched-off personas are never named) and padding with the other available personas up to two.
+    ids = [*live, *[p for p in available if p not in live][: max(0, 2 - len(live)) if live else 4]][:4]
     text, ids_t = _clarify(ids, lang)
     return RouteResult(status="needs_clarification", confidence=round(max(scores.values()), 2), clarification=text,
                        options=ids_t, method="llm" if tried and not failed else "lexicon", degraded=failed,
                        requires_confirmation=True, llm_used=tried, **common)
 
 
-__all__ = ["Candidate", "RouteResult", "detect_language", "normalise", "recommend", "score_text", "strip_directives"]
+__all__ = ["Candidate", "RouteDebug", "RouteResult", "detect_language", "normalise", "recommend", "score_text",
+           "strip_directives"]

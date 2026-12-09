@@ -1,0 +1,155 @@
+{"id": "f001", "text": "My grandmother wants me to get my janam kundli made before the engagement.", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f002", "text": "Which nakshatra am I born under if my birth time was 4:20 am?", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f003", "text": "Is Mercury retrograde going to hurt my plans this month?", "expected": ["astrology"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f004", "text": "What are the remedies for a weak Venus in my chart?", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f005", "text": "Does a Manglik person really face trouble in marriage?", "expected": ["astrology"], "language": "en", "tags": ["mixed-intent"], "split": "fresh"}
+{"id": "f006", "text": "Can you explain what the Rahu Ketu transit means for Gemini?", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f007", "text": "Tell me my lucky number and lucky colour based on my date of birth.", "expected": ["astrology"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f008", "text": "I'm a Scorpio. What does this week look like for me?", "expected": ["astrology"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f009", "text": "Should I wear a blue sapphire? My astrologer suggested it.", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f010", "text": "Which dasha am I running right now?", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f011", "text": "What does the Sun in the 10th house indicate?", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f012", "text": "Find an auspicious muhurat for my house warming.", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f013", "text": "How accurate is Vedic astrology compared to Western astrology?", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f014", "text": "Please check if my chart has Kaal Sarp dosh.", "expected": ["astrology"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f015", "text": "I don't believe in superstition, but my parents want me to check my horoscope before the wedding. What does it say about Mars?", "expected": ["astrology"], "language": "en", "tags": ["neg", "ctx"], "split": "fresh"}
+{"id": "f016", "text": "Is my kundli matching with my fiance's kundli good enough for marriage?", "expected": ["astrology"], "language": "en", "tags": ["mixed-intent"], "split": "fresh"}
+{"id": "f017", "text": "Aaj ka panchang bata do.", "expected": ["astrology"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f018", "text": "Meri janam tithi 12 March hai, mera lagna kya hoga?", "expected": ["astrology"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f019", "text": "Shani ki sade sati kab khatam hogi meri?", "expected": ["astrology"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f020", "text": "Rahu kaal kitne baje hai aaj?", "expected": ["astrology"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f021", "text": "Mera mangal bhari hai kya, shaadi mein dikkat hogi?", "expected": ["astrology"], "language": "hinglish", "tags": ["weak", "mixed-intent"], "split": "fresh"}
+{"id": "f022", "text": "Pandit ji ne bola hai ki mera guru kamzor hai, uska upay batao.", "expected": ["astrology"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f023", "text": "Kal ka rashifal batao Singh rashi ka.", "expected": ["astrology"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f024", "text": "Meri kundli mein career ka yog kab banega?", "expected": ["astrology"], "language": "hinglish", "tags": ["mixed-intent"], "split": "fresh"}
+{"id": "f025", "text": "मेरी जन्म तिथि के हिसाब से मेरा लग्न क्या है?", "expected": ["astrology"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f026", "text": "शनि की साढ़ेसाती से कैसे बचें?", "expected": ["astrology"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f027", "text": "आज का राशिफल बताइए।", "expected": ["astrology"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f028", "text": "क्या मेरी कुंडली में राजयोग है?", "expected": ["astrology"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f029", "text": "मुझे अपने ग्रहों की दशा के बारे में जानना है।", "expected": ["astrology"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f030", "text": "गुरु और शुक्र की युति का क्या फल मिलेगा?", "expected": ["astrology"], "language": "devanagari", "tags": ["weak"], "split": "fresh"}
+{"id": "f031", "text": "नवरात्रि में कौन सा मुहूर्त शुभ है?", "expected": ["astrology"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f032", "text": "meri kundlii dekh kar bataiye kab tak naukri milegi", "expected": ["astrology"], "language": "mixed", "tags": ["misspell", "mixed-intent"], "split": "fresh"}
+{"id": "f033", "text": "Horroscope for tomorrow pls", "expected": ["astrology"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f034", "text": "kya meri kundali me pitra dosh hai?", "expected": ["astrology"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f035", "text": "ज्योतिषी ने कहा मेरा राहु भारी है, उपाय बताइए।", "expected": ["astrology"], "language": "mixed", "tags": [], "split": "fresh"}
+{"id": "f036", "text": "My girlfriend has been distant for two weeks and I don't know why.", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f037", "text": "How do I tell my boyfriend I'm not ready to move in together?", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f038", "text": "We argue about everything lately and I think our relationship is falling apart.", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f039", "text": "How can I move on after a five-year relationship ended?", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f040", "text": "I have a huge crush on my coworker. Should I tell them?", "expected": ["love"], "language": "en", "tags": ["mixed-intent"], "split": "fresh"}
+{"id": "f041", "text": "My partner never listens to me. What should I do?", "expected": ["love"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f042", "text": "I think my husband is hiding something from me.", "expected": ["love"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f043", "text": "My wife and I keep fighting about money. Any advice?", "expected": ["love"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f044", "text": "How do I know if he really loves me?", "expected": ["love"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f045", "text": "I feel guilty after cheating on my girlfriend.", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f046", "text": "Is it normal to feel jealous when my boyfriend talks to other girls?", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f047", "text": "How should I apologise to my girlfriend after a fight?", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f048", "text": "Online dating is exhausting. How do I meet someone genuine?", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f049", "text": "I'm scared of commitment and it ruins my relationships.", "expected": ["love"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f050", "text": "I don't have a boyfriend and I feel left out. How do I meet someone?", "expected": ["love"], "language": "en", "tags": ["neg"], "split": "fresh"}
+{"id": "f051", "text": "I'm not looking for career tips, I want to know how to get my ex back.", "expected": ["love"], "language": "en", "tags": ["neg", "ctx"], "split": "fresh"}
+{"id": "f052", "text": "We didn't break up, but things have been cold between us. Help me fix it.", "expected": ["love"], "language": "en", "tags": ["neg"], "split": "fresh"}
+{"id": "f053", "text": "Mera boyfriend mujhse ignore karta hai, kya karun?", "expected": ["love"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f054", "text": "Girlfriend ko manane ke liye kya karna chahiye?", "expected": ["love"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f055", "text": "Shaadi ke baad wife aur maa ke beech jhagde ho rahe hain.", "expected": ["love"], "language": "hinglish", "tags": ["weak", "mixed-intent"], "split": "fresh"}
+{"id": "f056", "text": "Mujhe ek ladki pasand hai, usse baat kaise shuru karun?", "expected": ["love"], "language": "hinglish", "tags": ["weak"], "split": "fresh"}
+{"id": "f057", "text": "Mere partner aur mere beech trust nahi raha.", "expected": ["love"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f058", "text": "Pyaar mein dhokha mila hai, bahut dukh hai.", "expected": ["love"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f059", "text": "Meri gf mujhse naraz hai, kaise manaun?", "expected": ["love"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f060", "text": "Long distance relationship mein kaise sambhale?", "expected": ["love"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f061", "text": "Meri girlfriend nahi hai, kaise dhoondhun koi achha insaan?", "expected": ["love"], "language": "hinglish", "tags": ["neg"], "split": "fresh"}
+{"id": "f062", "text": "मेरा ब्रेकअप हो गया है और मैं बहुत उदास हूँ।", "expected": ["love"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f063", "text": "पति-पत्नी के रिश्ते में दूरियाँ आ गई हैं, क्या करूँ?", "expected": ["love"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f064", "text": "मुझे अपने प्यार का इज़हार कैसे करना चाहिए?", "expected": ["love"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f065", "text": "मेरी गर्लफ्रेंड मुझ पर शक करती है।", "expected": ["love"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f066", "text": "मेरी शादीशुदा ज़िंदगी में बहुत तनाव है।", "expected": ["love"], "language": "devanagari", "tags": ["weak"], "split": "fresh"}
+{"id": "f067", "text": "bf ne ghost kar diya yaar help", "expected": ["love"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f068", "text": "my relashionship is going nowhere, aage kya karu", "expected": ["love"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f069", "text": "Mujhe apni ex ki bahut yaad aa rahi hai", "expected": ["love"], "language": "mixed", "tags": [], "split": "fresh"}
+{"id": "f070", "text": "He says he needs space. What does that mean for us?", "expected": ["love"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f071", "text": "How should I answer the 'tell me about yourself' question in an interview?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f072", "text": "I got two offers. How do I choose between a startup and a big company?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f073", "text": "What should I put in my LinkedIn headline as a fresher?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f074", "text": "I want to switch from mechanical engineering to data science.", "expected": ["career"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f075", "text": "How do I ask my manager for a raise?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f076", "text": "My team lead keeps taking credit for my work.", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f077", "text": "Can you review my resume summary?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f078", "text": "What is a good way to prepare for campus placements in three months?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f079", "text": "How do I negotiate my salary after receiving an offer?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f080", "text": "I have a two-year gap in my work history. How do I explain it?", "expected": ["career"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f081", "text": "Which skills should I learn to become a product manager?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f082", "text": "Is an MBA worth it after five years of experience?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f083", "text": "I'm thinking of quitting my job to start my own business.", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f084", "text": "What are common system design questions for senior developers?", "expected": ["career"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f085", "text": "I'm not interested in relationships right now, I only care about getting promoted.", "expected": ["career"], "language": "en", "tags": ["neg", "ctx"], "split": "fresh"}
+{"id": "f086", "text": "I don't have any work experience. How can I get my first job?", "expected": ["career"], "language": "en", "tags": ["neg"], "split": "fresh"}
+{"id": "f087", "text": "Forget my health for now, I need to get ready for my board presentation next week.", "expected": ["career"], "language": "en", "tags": ["neg", "weak"], "split": "fresh"}
+{"id": "f088", "text": "Mujhe software developer ki job chahiye, kahan apply karun?", "expected": ["career"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f089", "text": "Interview mein nervous ho jata hoon, kya karun?", "expected": ["career"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f090", "text": "Meri salary bahut kam hai, hike kaise maangu?", "expected": ["career"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f091", "text": "Resume mein kya kya likhna chahiye fresher ke liye?", "expected": ["career"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f092", "text": "Boss mujhe bahut pareshan karta hai office mein.", "expected": ["career"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f093", "text": "12th ke baad kaunsa course lena chahiye?", "expected": ["career"], "language": "hinglish", "tags": ["weak"], "split": "fresh"}
+{"id": "f094", "text": "Notice period ke dauraan naya job kaise dhoondhein?", "expected": ["career"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f095", "text": "Government exam ki taiyari kaise shuru karun?", "expected": ["career"], "language": "hinglish", "tags": ["weak"], "split": "fresh"}
+{"id": "f096", "text": "Mera appraisal kab hoga, manager kuch bata nahi raha.", "expected": ["career"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f097", "text": "मुझे अपनी नौकरी बदलनी है, क्या करूँ?", "expected": ["career"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f098", "text": "इंटरव्यू की तैयारी कैसे करें?", "expected": ["career"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f099", "text": "मेरी सैलरी बढ़ाने के लिए बॉस से कैसे बात करूँ?", "expected": ["career"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f100", "text": "बारहवीं के बाद कौन सा करियर चुनूँ?", "expected": ["career"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f101", "text": "मुझे नया बिज़नेस शुरू करना है, कहाँ से शुरू करूँ?", "expected": ["career"], "language": "devanagari", "tags": ["weak"], "split": "fresh"}
+{"id": "f102", "text": "ऑफिस में काम का बहुत दबाव है।", "expected": ["career"], "language": "devanagari", "tags": ["weak"], "split": "fresh"}
+{"id": "f103", "text": "resumee bana do for fresher software role", "expected": ["career"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f104", "text": "intrview ke liye kya prepare karun", "expected": ["career"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f105", "text": "campus placement me kaunsi company aati hai?", "expected": ["career"], "language": "mixed", "tags": [], "split": "fresh"}
+{"id": "f106", "text": "I can't fall asleep before 3 am. How can I fix my sleep?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f107", "text": "What's a healthy breakfast for someone who wants to lose weight?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f108", "text": "How long should I walk every day to stay fit?", "expected": ["health"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f109", "text": "Can you suggest a 20-minute home workout without equipment?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f110", "text": "I feel tired all the time even after sleeping eight hours.", "expected": ["health"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f111", "text": "Is intermittent fasting safe for beginners?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f112", "text": "How much protein do I need per day?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f113", "text": "What are good stretches for lower back stiffness from sitting all day?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f114", "text": "How can I reduce eye strain from long screen time?", "expected": ["health"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f115", "text": "Any tips to improve my gut health?", "expected": ["health"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f116", "text": "How do I build a consistent gym habit?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f117", "text": "Which foods help boost immunity?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f118", "text": "How much water should I drink in summer?", "expected": ["health"], "language": "en", "tags": ["weak"], "split": "fresh"}
+{"id": "f119", "text": "I get stomach cramps after eating dairy. What could be the reason?", "expected": ["health"], "language": "en", "tags": [], "split": "fresh"}
+{"id": "f120", "text": "I don't have time for the gym. Is there a quick routine I can follow at home?", "expected": ["health"], "language": "en", "tags": ["neg"], "split": "fresh"}
+{"id": "f121", "text": "I'm not worried about my career, my main problem is that I can't sleep.", "expected": ["health"], "language": "en", "tags": ["neg", "ctx"], "split": "fresh"}
+{"id": "f122", "text": "Never skip meals, they say. Is that actually true?", "expected": ["health"], "language": "en", "tags": ["neg", "weak"], "split": "fresh"}
+{"id": "f123", "text": "Raat ko neend nahi aati, kya karun?", "expected": ["health"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f124", "text": "Pet kam karne ke liye kaunsi exercise karun?", "expected": ["health"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f125", "text": "Roz kitna paani peena chahiye?", "expected": ["health"], "language": "hinglish", "tags": ["weak"], "split": "fresh"}
+{"id": "f126", "text": "Weight gain karne ke liye kya khana chahiye?", "expected": ["health"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f127", "text": "Mujhe gym join karna hai, shuruaat kaise karun?", "expected": ["health"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f128", "text": "Diet mein kya kya khaun taaki sugar control rahe?", "expected": ["health"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f129", "text": "Subah ki walk ke fayde kya hain?", "expected": ["health"], "language": "hinglish", "tags": ["weak"], "split": "fresh"}
+{"id": "f130", "text": "Mera BP high rehta hai, kya khana chahiye?", "expected": ["health"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f131", "text": "Yoga ya gym, kya better hai?", "expected": ["health"], "language": "hinglish", "tags": [], "split": "fresh"}
+{"id": "f132", "text": "मुझे रात में नींद नहीं आती, क्या करूँ?", "expected": ["health"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f133", "text": "वजन कम करने के लिए क्या खाना चाहिए?", "expected": ["health"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f134", "text": "रोज़ सुबह योग करने के क्या फायदे हैं?", "expected": ["health"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f135", "text": "शुगर के मरीज़ को क्या नहीं खाना चाहिए?", "expected": ["health"], "language": "devanagari", "tags": ["weak"], "split": "fresh"}
+{"id": "f136", "text": "मुझे सेहतमंद रहने के लिए कौन सी आदतें अपनानी चाहिए?", "expected": ["health"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f137", "text": "बच्चों के लिए पौष्टिक नाश्ता बताइए।", "expected": ["health"], "language": "devanagari", "tags": [], "split": "fresh"}
+{"id": "f138", "text": "nutriton ke liye kya khayein, protien kaise milega", "expected": ["health"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f139", "text": "excercise routine for beginners bata do", "expected": ["health"], "language": "mixed", "tags": ["misspell"], "split": "fresh"}
+{"id": "f140", "text": "mujhe thakan rehti hai, energy kaise badhaun?", "expected": ["health"], "language": "mixed", "tags": ["weak"], "split": "fresh"}
+{"id": "f141", "text": "Can you give me some guidance?", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f142", "text": "Mujhe kuch samajh nahi aa raha, bahut confusion hai.", "expected": ["clarify"], "language": "hinglish", "tags": ["amb"], "split": "fresh"}
+{"id": "f143", "text": "I'm feeling stuck in life and don't know what to do.", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f144", "text": "Will things get better soon?", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f145", "text": "मुझे अपने जीवन के बारे में सलाह चाहिए।", "expected": ["clarify"], "language": "devanagari", "tags": ["amb"], "split": "fresh"}
+{"id": "f146", "text": "I want to talk about something personal.", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f147", "text": "Why does everything go wrong for me?", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f148", "text": "Usne mujhe block kar diya, ab main kya karun?", "expected": ["clarify"], "language": "hinglish", "tags": ["amb"], "split": "fresh"}
+{"id": "f149", "text": "I have been feeling low lately.", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f150", "text": "Mera mann nahi lag raha kisi cheez mein.", "expected": ["clarify"], "language": "hinglish", "tags": ["amb"], "split": "fresh"}
+{"id": "f151", "text": "What should I do about tomorrow?", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f152", "text": "Meri life mein bahut tension hai.", "expected": ["clarify", "health"], "language": "hinglish", "tags": ["amb"], "split": "fresh"}
+{"id": "f153", "text": "I need to make an important decision soon.", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f154", "text": "Should I move to another city?", "expected": ["clarify"], "language": "en", "tags": ["amb"], "split": "fresh"}
+{"id": "f155", "text": "मेरा भविष्य कैसा रहेगा?", "expected": ["clarify"], "language": "devanagari", "tags": ["amb"], "split": "fresh"}

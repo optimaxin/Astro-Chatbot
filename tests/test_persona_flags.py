@@ -66,27 +66,52 @@ def test_the_flags_object_is_immutable():
         settings.persona.multi_persona_enabled = True  # type: ignore[misc]
 
 
-def test_flags_are_read_only_by_the_persona_package():
-    """M1 wires nothing: no graph node, endpoint, guard, memory or retrieval module reads the flags."""
+# M2 wires exactly one consumer: the /api/v1 router (and, through it, routing). Nothing else in the existing application
+# may read the flags or import the persona modules: no graph node, guard, memory or retrieval code (those are M3-M6).
+FLAG_READERS = {"config/settings.py", "persona/resolver.py", "persona/routing.py", "api/v1.py"}
+PERSONA_IMPORTERS = {"api/v1.py"}
+
+
+def test_flags_are_read_only_by_the_persona_package_and_the_v1_router():
     offenders = []
     for path in APP.rglob("*.py"):
         rel = path.relative_to(APP).as_posix()
         text = path.read_text(encoding="utf-8")
-        if re.search(r"settings\.persona\.\w|^\s*from app\.config\.settings import[^\n]*PersonaFlags", text, re.M) and rel not in {
-                "config/settings.py", "persona/resolver.py"}:
+        if re.search(r"settings\.persona\.\w|^\s*from app\.config\.settings import[^\n]*PersonaFlags", text, re.M) and rel not in FLAG_READERS:
             offenders.append(rel)
     assert offenders == []
 
 
-def test_new_persona_modules_are_not_imported_by_the_existing_application():
-    """The existing app must not import the new persona modules in M1 (no API, routing, guard or graph use)."""
-    new = re.compile(r"^\s*(from|import) app\.persona\.(schema|catalog|resolver|definitions)\b"
-                     r"|^\s*from app\.persona import (schema|catalog|resolver|definitions)\b", re.M)
+def test_new_persona_modules_are_imported_only_by_the_v1_router():
+    """No graph node, guard, memory, retrieval or legacy-API module imports the new persona modules."""
+    new = re.compile(r"^\s*(from|import) app\.persona\.(schema|catalog|resolver|definitions|routing|lexicon)\b"
+                     r"|^\s*from app\.persona import (schema|catalog|resolver|definitions|routing|lexicon)\b", re.M)
+    # the detector itself must not be vacuous
+    assert new.search("from app.persona.routing import recommend\n")
+    assert new.search("    from app.persona import resolver\n")
+    assert not new.search("from app.persona.registry import get_persona\n")
     offenders = []
     for path in APP.rglob("*.py"):
         rel = path.relative_to(APP).as_posix()
-        if rel.startswith("persona/"):
+        if rel.startswith("persona/") or rel in PERSONA_IMPORTERS:
             continue
         if new.search(path.read_text(encoding="utf-8")):
             offenders.append(rel)
     assert offenders == []
+
+
+def test_the_routing_llm_flags_default_off_and_fail_closed(clean_env):
+    for name in ("PERSONA_ROUTING_LLM_FALLBACK", "PERSONA_ROUTING_LLM_TIMEOUT"):
+        clean_env.delenv(name, raising=False)
+    flags = PersonaFlags()
+    assert flags.routing_llm_fallback_enabled is False and flags.routing_llm_timeout_seconds == 6.0
+    for raw in ("", "0", "false", "maybe", "enabled"):
+        clean_env.setenv("PERSONA_ROUTING_LLM_FALLBACK", raw)
+        assert PersonaFlags().routing_llm_fallback_enabled is False
+    clean_env.setenv("PERSONA_ROUTING_LLM_FALLBACK", "true")
+    assert PersonaFlags().routing_llm_fallback_enabled is True
+    # the master and per-persona gates are not widened by it
+    assert not PersonaFlags().allows("health")
+    for raw, want in (("0", 1.0), ("999", 30.0), ("nonsense", 6.0), ("2.5", 2.5)):
+        clean_env.setenv("PERSONA_ROUTING_LLM_TIMEOUT", raw)
+        assert PersonaFlags().routing_llm_timeout_seconds == want

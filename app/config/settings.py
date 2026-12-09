@@ -713,6 +713,11 @@ class PersonaFlags:
     love_enabled: bool = field(default_factory=lambda: _bool("PERSONA_LOVE_ENABLED", False))
     career_enabled: bool = field(default_factory=lambda: _bool("PERSONA_CAREER_ENABLED", False))
     health_enabled: bool = field(default_factory=lambda: _bool("PERSONA_HEALTH_ENABLED", False))
+    # M2: routing. The LLM tie-breaker for messages the deterministic lexicon cannot place. OFF by default: with it
+    # off, routing never makes a model call and an unplaceable message simply gets a clarification question.
+    routing_llm_fallback_enabled: bool = field(default_factory=lambda: _bool("PERSONA_ROUTING_LLM_FALLBACK", False))
+    routing_llm_timeout_seconds: float = field(
+        default_factory=lambda: max(1.0, min(30.0, _float("PERSONA_ROUTING_LLM_TIMEOUT", 6.0))))
 
     def allows(self, persona_id: str) -> bool:
         """True when `persona_id` (a non-Astrology top-level persona) is switched on. Unknown ids are never allowed."""

@@ -700,6 +700,27 @@ class IngestionSettings:
 
 
 @dataclass(frozen=True)
+class PersonaFlags:
+    """Multi-persona feature flags (M1). ALL default OFF: with no variable set, or any value other than
+    1/true/yes/on, behaviour is exactly what it was before the multi-persona work existed.
+
+    `MULTI_PERSONA_ENABLED` is the master switch; a non-Astrology persona is available only when the master switch
+    AND its own flag are on. `astrology` is the existing product and is never gated by these flags. Nothing in M1
+    reads these outside `app.persona.resolver`: there is no endpoint, routing, guard, memory or retrieval behaviour
+    behind them yet (M2-M6)."""
+
+    multi_persona_enabled: bool = field(default_factory=lambda: _bool("MULTI_PERSONA_ENABLED", False))
+    love_enabled: bool = field(default_factory=lambda: _bool("PERSONA_LOVE_ENABLED", False))
+    career_enabled: bool = field(default_factory=lambda: _bool("PERSONA_CAREER_ENABLED", False))
+    health_enabled: bool = field(default_factory=lambda: _bool("PERSONA_HEALTH_ENABLED", False))
+
+    def allows(self, persona_id: str) -> bool:
+        """True when `persona_id` (a non-Astrology top-level persona) is switched on. Unknown ids are never allowed."""
+        per_persona = {"love": self.love_enabled, "career": self.career_enabled, "health": self.health_enabled}
+        return bool(self.multi_persona_enabled and per_persona.get(persona_id, False))
+
+
+@dataclass(frozen=True)
 class Settings:
     # "nvidia" (beta default), "openrouter" (kept ready, switch back by
     # setting this) or "gemini" (testing, direct Google API). Everything else
@@ -722,6 +743,7 @@ class Settings:
     api: ApiSettings = field(default_factory=ApiSettings)
     usage_store: UsageStoreSettings = field(default_factory=UsageStoreSettings)
     ingestion: IngestionSettings = field(default_factory=IngestionSettings)
+    persona: PersonaFlags = field(default_factory=PersonaFlags)
 
     # Where this process runs, and whether its LLM provider has been reviewed and approved to receive personal data
     # (birth details). In production a trial endpoint is refused outright and any other provider is refused until

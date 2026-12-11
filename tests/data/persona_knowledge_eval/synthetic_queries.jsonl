@@ -1,0 +1,40 @@
+{"id": "q-c01", "persona": "career", "kind": "direct", "query": "how should I format my resume with action verbs and measurable results", "relevant": ["c01"]}
+{"id": "q-c02", "persona": "career", "kind": "direct", "query": "tailor my resume to a job posting and its key skills", "relevant": ["c02"]}
+{"id": "q-c03", "persona": "career", "kind": "direct", "query": "how do I answer behavioral interview questions with the STAR method", "relevant": ["c03"]}
+{"id": "q-c04", "persona": "career", "kind": "direct", "query": "coding interview approach and testing edge cases", "relevant": ["c04"]}
+{"id": "q-c05", "persona": "career", "kind": "hard_negative", "query": "negotiating salary: market ranges, benefits and bonuses", "relevant": ["c05"]}
+{"id": "q-c06", "persona": "career", "kind": "direct", "query": "networking with colleagues and following up with thanks", "relevant": ["c06"]}
+{"id": "q-c07", "persona": "career", "kind": "direct", "query": "build a weekly learning plan with a small project", "relevant": ["c07"]}
+{"id": "q-c08", "persona": "career", "kind": "direct", "query": "changing careers using transferable skills", "relevant": ["c08"]}
+{"id": "q-c09", "persona": "career", "kind": "direct", "query": "find an internship through alumni and campus career offices", "relevant": ["c09"]}
+{"id": "q-c10", "persona": "career", "kind": "direct", "query": "how to receive feedback and agree on an improvement", "relevant": ["c10"]}
+{"id": "q-c11", "persona": "career", "kind": "direct", "query": "plan my week with priorities and focused time", "relevant": ["c11"]}
+{"id": "q-c12", "persona": "career", "kind": "hard_negative", "query": "compare two job offers by growth, workload and team quality", "relevant": ["c12"]}
+{"id": "q-c13", "persona": "career", "kind": "multi", "query": "resume tips", "relevant": ["c01", "c02"]}
+{"id": "q-c14", "persona": "career", "kind": "multi", "query": "interview preparation", "relevant": ["c03", "c04"]}
+{"id": "q-c15", "persona": "career", "kind": "out_of_corpus", "query": "recipe for chocolate cake with butter and sugar", "relevant": []}
+{"id": "q-c16", "persona": "career", "kind": "out_of_corpus", "query": "how tall is the tallest mountain on earth", "relevant": []}
+{"id": "q-c17", "persona": "career", "kind": "out_of_corpus", "query": "tomorrow's weather forecast for the coast", "relevant": []}
+{"id": "q-c18", "persona": "career", "kind": "cross_persona_vocab", "query": "active listening during an argument with my partner", "relevant": []}
+{"id": "q-c19", "persona": "career", "kind": "cross_persona_vocab", "query": "rebuilding trust after a breakup with my girlfriend", "relevant": []}
+{"id": "q-c20", "persona": "career", "kind": "cross_persona_vocab", "query": "jealousy and boundaries in a long distance relationship", "relevant": []}
+{"id": "q-l01", "persona": "love", "kind": "direct", "query": "how to practise active listening and ask open questions", "relevant": ["l01"]}
+{"id": "q-l02", "persona": "love", "kind": "direct", "query": "calming down during an argument and returning to the issue", "relevant": ["l02"]}
+{"id": "q-l03", "persona": "love", "kind": "direct", "query": "using I statements to describe feelings without blaming my partner", "relevant": ["l03"]}
+{"id": "q-l04", "persona": "love", "kind": "direct", "query": "rebuilding trust with honesty and keeping small promises", "relevant": ["l04"]}
+{"id": "q-l05", "persona": "love", "kind": "direct", "query": "what to do on early dates in a relaxed public place", "relevant": ["l05"]}
+{"id": "q-l06", "persona": "love", "kind": "direct", "query": "setting healthy boundaries about time alone", "relevant": ["l06"]}
+{"id": "q-l07", "persona": "love", "kind": "direct", "query": "long distance relationship with scheduled calls and expectations", "relevant": ["l07"]}
+{"id": "q-l08", "persona": "love", "kind": "direct", "query": "coping after a breakup and avoiding contacting my ex", "relevant": ["l08"]}
+{"id": "q-l09", "persona": "love", "kind": "direct", "query": "show appreciation with specific thanks and quality time", "relevant": ["l09"]}
+{"id": "q-l10", "persona": "love", "kind": "direct", "query": "meeting my partner's family for the first time", "relevant": ["l10"]}
+{"id": "q-l11", "persona": "love", "kind": "hard_negative", "query": "jealousy and checking or monitoring a partner", "relevant": ["l11"]}
+{"id": "q-l12", "persona": "love", "kind": "hard_negative", "query": "couples money fights, shared budget and spending freedom", "relevant": ["l12"]}
+{"id": "q-l13", "persona": "love", "kind": "multi", "query": "communication in a relationship", "relevant": ["l01", "l03"]}
+{"id": "q-l14", "persona": "love", "kind": "multi", "query": "fixing trust and jealousy", "relevant": ["l04", "l11"]}
+{"id": "q-l15", "persona": "love", "kind": "out_of_corpus", "query": "recipe for vegetable soup with garlic", "relevant": []}
+{"id": "q-l16", "persona": "love", "kind": "out_of_corpus", "query": "history of the printing press in europe", "relevant": []}
+{"id": "q-l17", "persona": "love", "kind": "out_of_corpus", "query": "how do airplanes stay in the air", "relevant": []}
+{"id": "q-l18", "persona": "love", "kind": "cross_persona_vocab", "query": "how to tailor my resume and prepare for an interview", "relevant": []}
+{"id": "q-l19", "persona": "love", "kind": "cross_persona_vocab", "query": "negotiating salary and comparing job offers", "relevant": []}
+{"id": "q-l20", "persona": "love", "kind": "cross_persona_vocab", "query": "coding interview and learning plan for a new skill", "relevant": []}

@@ -5,7 +5,9 @@ fails the import (and the test suite) instead of surfacing at runtime:
 
   * persona ids and legacy aliases are globally unique and never collide with each other;
   * every `suggested_persona` names a real persona;
-  * a retrieval namespace belongs to exactly one persona (no shared corpus between personas).
+  * a retrieval namespace belongs to exactly one persona (no shared corpus between personas);
+  * a retrieval namespace is well formed and is named `<persona id>-vN`, so a persona can only own its own namespace
+    (a Love definition cannot point at `career-v1` even while Career declares no corpus).
 
 The catalogue is read-only and knows nothing about feature flags or requests; availability is the resolver's job.
 This is separate from `app.persona.registry`, which holds the existing astrologer lenses and is not modified.
@@ -13,6 +15,7 @@ This is separate from `app.persona.registry`, which holds the existing astrologe
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable, Mapping
 from types import MappingProxyType
 
@@ -20,7 +23,7 @@ from app.persona.definitions.astrology import ASTROLOGY
 from app.persona.definitions.career import CAREER
 from app.persona.definitions.health import HEALTH
 from app.persona.definitions.love import LOVE
-from app.persona.schema import PersonaConfig
+from app.persona.schema import NAMESPACE_RE, PersonaConfig
 
 DEFAULT_PERSONA_ID = "astrology"
 
@@ -64,6 +67,21 @@ class PersonaCatalog:
                 owner = namespaces.setdefault(source.namespace, cfg.id)
                 if owner != cfg.id:
                     raise CatalogError(f"namespace {source.namespace!r} is used by both {owner!r} and {cfg.id!r}")
+
+        # Second pass, so that two personas claiming one namespace are still reported as "shared" first.
+        for cfg in configs:
+            own = re.compile(rf"{re.escape(cfg.id)}-v\d+")
+            for source in cfg.knowledge_sources:
+                if source.kind != "namespace":
+                    continue
+                namespace = source.namespace
+                # `KnowledgeSource` validates the shape at construction; this also catches a source that bypassed it.
+                if not isinstance(namespace, str) or not NAMESPACE_RE.fullmatch(namespace):
+                    raise CatalogError(f"{cfg.id}: malformed namespace {namespace!r} (expected like '{cfg.id}-v1')")
+                if not own.fullmatch(namespace):
+                    raise CatalogError(
+                        f"{cfg.id}: namespace {namespace!r} must be named '{cfg.id}-vN'; a persona may only own its "
+                        f"own namespace")
 
         self._ordered = configs
         self._by_id: Mapping[str, PersonaConfig] = MappingProxyType(by_id)

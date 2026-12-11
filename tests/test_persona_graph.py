@@ -38,8 +38,9 @@ def test_the_persona_graph_builds_independently_of_the_legacy_graph():
 
     persona_nodes = set(build_persona_graph().get_graph().nodes) - {"__start__", "__end__"}
     legacy_nodes = set(build_graph().get_graph().nodes) - {"__start__", "__end__"}
-    assert persona_nodes == {"validate", "open_session", "policy", "prepare", "generate", "quality", "humanize", "guard",
-                             "persist"}
+    # M6.4 added `retrieve` (after policy) and `attribute` (after humanize); nothing else changed.
+    assert persona_nodes == {"validate", "open_session", "policy", "retrieve", "prepare", "generate", "quality",
+                             "humanize", "attribute", "guard", "persist"}
     # some names coincide ("generate", "humanize") but they are different functions in different modules: the persona
     # graph is built from closures in app.persona.graph, and test_the_two_graphs_cannot_reach_each_other_by_import
     # proves neither side imports the other.
@@ -61,7 +62,7 @@ def test_the_two_graphs_cannot_reach_each_other_by_import():
 
 def test_graph_state_never_keeps_a_second_memory_system():
     src = (ROOT / "app/persona/graph.py").read_text(encoding="utf-8")
-    assert "from app.memory" not in src and "redis" not in src.lower().replace("redis is", "")
+    assert not re.search(r"^\s*(?:from|import) (?:app\.memory|upstash_redis|redis)\b", src, re.M)   # imports, not prose
 
 
 # --- 2. M3 policy before generation: blocked means no model call ---------------------------------------------------

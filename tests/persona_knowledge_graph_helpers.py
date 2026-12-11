@@ -40,6 +40,12 @@ class Clock:
         self.now = self.now + timedelta(**kw)
 
 
+def health_kenv(monkeypatch, **kw: Any) -> SimpleNamespace:
+    """`kenv` for the strict-tier Health persona. The strict-tier permission is a test-only construction switch, so it
+    lives here (tests may name it) and never in a benchmark or runtime module, where the bypass scan forbids it."""
+    return kenv(monkeypatch, ids=("health",), corpora={}, pol_kwargs={"permit_strict_tier": True}, **kw)
+
+
 def kenv(monkeypatch, *, ids: tuple[str, ...] = ("career",), corpora: dict | None = None, records: dict | None = None,
          required: tuple[str, ...] = (), index: FakeIndex | None = None, emb: Any = None, runtime: bool = True,
          clock: Clock | None = None, config: RetrievalConfig | None = None, pol_kwargs: dict | None = None,

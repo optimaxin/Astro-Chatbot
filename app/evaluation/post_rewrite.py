@@ -27,7 +27,13 @@ _PREFACE = re.compile(r"\s*(?:here(?:'s|\s+is)|sure|okay|ok|below\s+is|this\s+is
                       r"\b(?:reply|version|text|message|rewrite|edit)\b", re.I)
 
 
-_DASHA = re.compile(r"([\wऀ-ॿ]+)\s+(?:ki\s+|की\s+)?((?:maha|antar)?dash[aā]|(?:महा|अंतर्?|अन्तर्?)?दशा)", re.I)
+_DASHA_WORD = re.compile(r"(?:maha|antar)?dash[aā]|(?:महा|अंतर्?|अन्तर्?)?दशा", re.I)
+# The word immediately before/after the dasha-word, each tried independently (NOT a single
+# combined regex over both directions: `finditer` would consume the dasha-word on whichever
+# direction matches first at its scan position, so a genuine "Antardasha Venus" directly after an
+# unrelated "Aapki Antardasha" match would never even be looked at — confirmed live, 2026-12-01).
+_WORD_BEFORE = re.compile(r"([\wऀ-ॿ]+)\s+(?:ki\s+|की\s+)?$")
+_WORD_AFTER = re.compile(r"^\s*(?:ki\s+|की\s+)?([\wऀ-ॿ]+)")
 
 
 def _grahas(text: str) -> set[str]:
@@ -37,13 +43,23 @@ def _grahas(text: str) -> set[str]:
 
 
 def _dashas(text: str) -> set[tuple[str, str]]:
-    """(graha, maha|antar) for every "<planet> Mahadasha / Antardasha / dasha" named."""
+    """(graha, maha|antar) for every "<planet> Mahadasha / Antardasha / dasha" named, in EITHER
+    word order ("Venus Antardasha" / "शुक्र की अंतर्दशा" or "Antardasha Venus" / "अंतर्दशा शुक्र" —
+    several real original replies in this dataset use the dasha-word-first order; a one-directional
+    check made a rewrite that merely reordered an already-stated Dasha read as "added", confirmed
+    live 2026-12-01). A non-planet word adjacent to "dasha" (e.g. "वर्तमान अंतर्दशा") still yields no
+    claim: both directions are filtered by `_mentions(..., kind="graha")` exactly as before — this
+    only widens which ORDER a real planet name is recognized in, not what counts as a planet."""
     from app.evaluation.chart_claims import _mentions
 
     out: set[tuple[str, str]] = set()
-    for m in _DASHA.finditer(text or ""):
-        kind = "antar" if ("antar" in m.group(2).lower() or "अंतर" in m.group(2) or "अन्तर" in m.group(2)) else "maha"
-        out |= {(g.value, kind) for g in _mentions(m.group(1)) if g.kind == "graha"}
+    text = text or ""
+    for m in _DASHA_WORD.finditer(text):
+        kind = "antar" if ("antar" in m.group(0).lower() or "अंतर" in m.group(0) or "अन्तर" in m.group(0)) else "maha"
+        before = _WORD_BEFORE.search(text[:m.start()])
+        after = _WORD_AFTER.match(text[m.end():])
+        for word in (w for w in (before.group(1) if before else None, after.group(1) if after else None) if w):
+            out |= {(g.value, kind) for g in _mentions(word) if g.kind == "graha"}
     return out
 
 

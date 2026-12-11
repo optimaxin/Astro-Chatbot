@@ -304,6 +304,14 @@ def _to_response(
     )
 
 
+# ── multi-persona API (M2): /api/v1, 404 unless MULTI_PERSONA_ENABLED ───────────────────────────
+from app.api import v1 as _v1  # noqa: E402  (after rate_limit, which the router depends on)
+
+# Hidden from the OpenAPI schema while the feature is unreleased, so /docs does not advertise it.
+app.include_router(_v1.router, dependencies=[Depends(_v1.require_multi_persona), Depends(rate_limit)],
+                   include_in_schema=False)
+
+
 # ── endpoints ─────────────────────────────────────────────────────────
 @app.exception_handler(AuthRequired)
 async def _auth_required(_: Request, exc: AuthRequired) -> JSONResponse:

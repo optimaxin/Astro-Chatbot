@@ -39,8 +39,15 @@ class Finding:
 
 
 # ── the user's / partner's gender is unknown ──────────────────────────
+# `user_gender_assumptions` (below) already calls this per SENTENCE (via `split_sentences`), so a
+# match can never span two sentences; the first branch used to additionally cap the gap at 40
+# characters, which is well inside one real sentence ("Kya aap partner ki nature ya shaadi ki
+# timing ke baare mein bhi jaanna chahengi?" has 67 — confirmed live, 2026-12-01: a closing
+# question like this missed its own gendered verb entirely because of this extra cap). The
+# sentence boundary is the only scope that's needed; the 40-char cap added nothing but false
+# negatives, so it is removed.
 _ASSUMED_USER_GENDER = re.compile(
-    r"\baap\b[^.?!]{0,40}\b(?:rahengi|karengi|paengi|chahengi|sakti\s+hain|thaki|akeli|hongi)\b|"
+    r"\baap\b[^.?!]*\b(?:rahengi|karengi|paengi|chahengi|sakti\s+hain|thaki|akeli|hongi)\b|"
     r"\baap\s+ek\s+(?:ladki|ladka|aurat|aadmi|mahila|purush|girl|boy|woman|man)\b|"
     r"\b(?:beta|beti|bhaiya|didi|madam|sir)\b", _I)
 _ASSUMED_PARTNER_GENDER = re.compile(

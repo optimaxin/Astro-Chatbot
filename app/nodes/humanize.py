@@ -3,8 +3,11 @@
 Runs LAST: after deterministic validation AND the Quality Checker, so it only ever
 receives a validated reply (a reply the checker proved wrong is corrected, trimmed or
 replaced by the safe fallback first, and the safe fallback is never sent here). One
-model call (ROLE_HUMANIZE: Nemotron Lightning, its own prompt, temperature and
-metering), only when the reply still has language or repetition issues
+model call (ROLE_HUMANIZE: Nemotron Lightning by default, or Claude when
+HUMANIZER_PROVIDER=anthropic — see settings.AnthropicSettings.humanizer_model; off by
+default, needs ANTHROPIC_API_KEY and, in production, PERSONAL_DATA_PROVIDER_APPROVED
+for that provider), its own prompt, temperature and metering, only when the reply
+still has language or repetition issues
 (`language_issues`) or the checker flagged its wording (`qc_style_hints`) — "only when
 it provides meaningful improvement". Safety and other deterministic replies are never
 sent to it. A model that returns the reply unchanged ("already natural") is a valid
@@ -47,7 +50,7 @@ from typing import Any
 
 from app.config.settings import BASE_DIR, settings
 from app.evaluation.chart_claims import split_sentences
-from app.evaluation.hinglish_style import assess
+from app.evaluation.hinglish_style import assess, user_gender_assumptions
 from app.evaluation.post_rewrite import rewrite_problem
 from app.evaluation.rewrite_guard import compare_rewrite
 from app.kundli.chart_facts import ChartFacts, build_chart_facts
@@ -130,6 +133,13 @@ def check_rewrite(original: str, rewritten: str, *, facts: ChartFacts, style_id:
     problem = rewrite_problem(original, rewritten, facts=facts, state=state or {}, language=language)
     if problem:
         return False, problem, issues_before
+    # Never let a scalar issue-count improvement mask a BRAND-NEW gender assumption: a rewrite that
+    # fixes two real problems while introducing one unsupported "aap ... chahengi"-style assumption
+    # nets a lower total and would otherwise pass the count check below unexamined (confirmed live,
+    # 2026-12-01, Claude Haiku humanizer). "Never assume the user's... gender" is a hard HUMANIZER_
+    # SYSTEM_PROMPT rule, so this is checked unconditionally, independent of `require_improvement`.
+    if not user_gender_assumptions(original, LANGUAGES[language]) and user_gender_assumptions(rewritten, LANGUAGES[language]):
+        return False, "introduced_gender_assumption", issues_before
     after = language_issues(rewritten, LANGUAGES[language], previous)
     if require_improvement and after >= issues_before:
         return False, "not_better", after

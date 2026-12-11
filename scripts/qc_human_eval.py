@@ -30,7 +30,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "logs" / "replay"
 PACKAGE = ROOT / "docs" / "human-eval" / "qc-humanizer-2026-11-20"
-SCALE = ("naturalness", "hinglish_quality", "hindi_grammar", "conciseness", "factual_consistency")
+SCALE = ("naturalness", "hinglish_quality", "hindi_grammar", "conciseness", "factual_consistency",
+        # Added 2026-12-01 for the Phase 3 NVIDIA/Sonnet/Haiku humanizer comparison (the dimensions
+        # that study's own brief asked for and the original five did not already cover).
+        "conversational_flow", "readability", "bubble_formatting", "gender_neutral")
 APPLIES = {"hinglish_quality": {"hinglish"}, "hindi_grammar": {"hindi"}}      # NA elsewhere
 MEANING = ("same", "minor_change", "major_change")
 FIXED = ["pair", "language", "question", "version_1", "version_2"]

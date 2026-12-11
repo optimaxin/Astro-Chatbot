@@ -80,6 +80,10 @@ def test_a_short_all_hindi_sentence_is_not_english(text) -> None:
     "Beta, aapki dasha achhi hai.",
     "Aapka partner caring hoga, he will support you.",
     "Aapki shaadi mein her family ka bada role hoga.",
+    # Regression (2026-12-01, live Claude Haiku humanizer output): the real sentence has 67
+    # characters between "aap" and "chahengi" — a 40-char proximity cap on the regex missed this
+    # entirely, and the gendered closing question shipped unflagged.
+    "Kya aap partner ki nature ya shaadi ki timing ke baare mein bhi jaanna chahengi?",
 ])
 def test_an_assumed_gender_is_reported(text) -> None:
     assert user_gender_assumptions(text), text

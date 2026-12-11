@@ -173,6 +173,72 @@ def test_a_humanizer_rewrite_that_changes_a_chart_fact_is_rejected(kundli) -> No
     assert not ok, reason
 
 
+def test_a_humanizer_rewrite_that_assumes_the_users_gender_is_rejected() -> None:
+    """Regression (2026-12-01, live Claude Haiku humanizer, real benchmark case `hl-new-12`): the
+    rewrite fixed a real spelling issue ("tutne" -> "tootne") but its closing question drifted from
+    gender-neutral "jaanna chahenge" to feminine "jaanna chahengi", with no gender signal anywhere
+    in the conversation. This must be rejected even though the detector found no OTHER issue in
+    either version (`issues_before=0`, `require_improvement=False`, the "clean" shadow-sample path)."""
+    from app.kundli.chart_facts import ChartFacts
+    from app.nodes.humanize import check_rewrite
+
+    original = ("Isse pehli shaadi ke tutne ki baat aur doosre vivah ki possibility dono milti hai.\n\n"
+                "Kya aap partner ka nature ya shaadi ki timing bhi jaanna chahenge?")
+    changed = ("Isse pehli shaadi ke tootne ki baat aur doosri shaadi ki possibility, dono dikhte hain.\n\n"
+               "Kya aap partner ki nature ya shaadi ki timing ke baare mein bhi jaanna chahengi?")
+    ok, reason, _ = check_rewrite(original, changed, facts=ChartFacts(available=False), style_id=None,
+                                  language="hinglish", issues_before=0, require_improvement=False, state=None,
+                                  previous=())
+    assert not ok and reason == "introduced_gender_assumption", reason
+
+
+def test_reordering_an_already_stated_dasha_is_not_dasha_added() -> None:
+    """Regression (2026-12-01, real benchmark case `hl-money`): Sonnet only reordered "Antardasha
+    Venus" -> "Venus Antardasha" (restating the identical fact), and the one-directional `_DASHA`
+    regex read the natural-order rewrite as a brand-new claim. Both orders must resolve the same."""
+    from app.evaluation.post_rewrite import _dashas
+
+    original = "Aapki Antardasha Venus (June 2024 to April 2027) aapke 7th house mein hai."
+    reordered = "Aapki Venus Antardasha (June 2024 se April 2027) aapke 7th house mein hai."
+    assert _dashas(reordered) - _dashas(original) == set()
+
+
+def test_a_genuinely_different_dasha_is_still_added(kundli) -> None:
+    """The word-order fix must not stop catching a REAL addition: a rewrite naming a Dasha lord
+    that was never mentioned at all must still be rejected."""
+    from app.kundli.chart_facts import build_chart_facts
+    from app.nodes.humanize import check_rewrite
+
+    original = "Aapki Mercury Mahadasha chal rahi hai, jo career ke liye achha samay hai."
+    changed = "Aapki Mercury Mahadasha aur Saturn Antardasha chal rahi hai, jo career ke liye achha samay hai."
+    ok, reason, _ = check_rewrite(original, changed, facts=build_chart_facts(kundli), style_id="whatsapp_hinglish",
+                                  language="hinglish", issues_before=1, require_improvement=True, state=None,
+                                  previous=())
+    # Rejected either way: the sample chart's real Saturn Antardasha is in the future, so the more
+    # specific current/future fact-guard catches this invented claim before `dasha_added` would —
+    # the point of this test is that SOME guard still rejects a genuinely new Dasha claim.
+    assert not ok and "saturn" in reason, reason
+
+
+def test_a_net_improving_rewrite_that_introduces_a_gender_assumption_is_still_rejected(kundli) -> None:
+    """The gender check runs BEFORE the scalar issue-count comparison, so it must reject this even
+    with `require_improvement=True` and an `issues_before` high enough that the eventual word-count
+    comparison alone would have called it an improvement (a defective-case rewrite that fixes real
+    problems elsewhere can net-improve while still introducing an unsupported gender assumption —
+    only the dedicated check catches that; the scalar count never gets a chance to)."""
+    from app.kundli.chart_facts import build_chart_facts
+    from app.nodes.humanize import check_rewrite
+
+    original = ("Aapke 7th house ke lord Jupiter 3rd house mein hain. Rozmarra ki zindagi mein dosti se "
+                "rishta ban sakta hai.\n\nKya aap partner ka nature jaanna chahenge?")
+    changed = ("Aapke 7th house ke lord Jupiter 3rd house mein hain. Roz ki life mein dosti se rishta ban sakta hai.\n\n"
+               "Kya aap partner ka nature jaanna chahengi?")
+    ok, reason, after = check_rewrite(original, changed, facts=build_chart_facts(kundli), style_id="whatsapp_hinglish",
+                                      language="hinglish", issues_before=5, require_improvement=True, state=None,
+                                      previous=())
+    assert not ok and reason == "introduced_gender_assumption", (reason, after)
+
+
 # ── 5. one turn through all five stages ─────────────────────────────
 class StageEndpoint:
     """Answers by model id, so the test does not depend on call order."""

@@ -29,6 +29,17 @@ PROVIDER_ANTHROPIC = "anthropic"
 _client: Any | None = None
 
 
+def _thinking_off(model: str) -> dict[str, str]:
+    """The "no extended thinking" config for `model` — NOT uniform across Claude 5 models
+    (confirmed live 2026-12-01, both calls otherwise identical):
+    `claude-sonnet-5-5` rejects {"type": "disabled"} ("send between_tools instead... the model
+    does not think before responding") but accepts {"type": "between_tools"} (0 thinking tokens).
+    `claude-haiku-5-5` is the reverse: {"type": "between_tools"} 400s ("not supported for this
+    model"), {"type": "disabled"} works (0 thinking tokens). No single value is known to work on
+    both; verify a new model against both values before trusting this mapping for it."""
+    return {"type": "disabled"} if "haiku" in model else {"type": "between_tools"}
+
+
 def anthropic_client(settings: Any) -> Any:
     global _client
     if _client is not None:
@@ -61,8 +72,16 @@ def call_anthropic(
     watch = Stopwatch()
     system_text = "\n\n".join(m["content"] for m in messages if m.get("role") == "system")
     conversation = [m for m in messages if m.get("role") in ("user", "assistant")]
-    kwargs: dict[str, Any] = {"model": model, "messages": conversation,
-                              "temperature": temperature, "max_tokens": max_tokens}
+    # `temperature` is rejected outright (400) by Claude 5-generation models ("temperature is
+    # deprecated for this model" — confirmed live 2026-12-01 against claude-sonnet-5-5); the
+    # caller's role temperature is not forwarded to this provider. Extended thinking defaults ON
+    # for these models and can consume the entire `max_tokens` budget on a `thinking` block before
+    # any `text` block is written (confirmed live: 690 of 900 tokens on a humanizer call,
+    # truncating the JSON output) — neither of this adapter's callers (a prose chat-answer
+    # fallback, the Humanizer's bounded rewrite) use tools or want extended reasoning, so it is
+    # turned off (see `_thinking_off`: the correct value differs by model).
+    kwargs: dict[str, Any] = {"model": model, "messages": conversation, "max_tokens": max_tokens,
+                              "thinking": _thinking_off(model)}
     if system_text:
         kwargs["system"] = system_text
     try:

@@ -29,7 +29,22 @@ Failure behaviour is the legacy one where it is safe (an unreachable Redis means
 report False) and strict where it is not (an unverifiable token never reaches Redis, and there is never a fallback to
 another user's, another persona's or a global key).
 
-Not here: wiring into a persona graph (M5), vector or RAG namespaces (M6), any HTTP endpoint, any flag.
+M5 hardening (the live wiring in `app.persona.graph` made these necessary):
+* **Stable signing secret.** Tokens are signed with `CHAT_SESSION_SECRET` (at least `MIN_SECRET_CHARS` characters). The
+  per-process random key exists only for local development; outside development the store refuses to sign or verify
+  (`MemoryNotConfigured`) rather than issue tokens that the next worker or restart would reject.
+* **Bounded state.** `save_state` caps the field count, the key length and the total serialised size of the MERGED
+  state (what is stored plus what is being added), so repeated small writes cannot grow it without limit.
+* **One turn in flight per session.** `begin_turn` takes a short-lived lease (`SET NX EX`); a second concurrent turn
+  in the same session is refused instead of racing the first one's history read. See "Concurrent turns" below.
+
+Concurrent turns: a turn reads history, generates (seconds), then appends the user/assistant pair with ONE multi-value
+RPUSH. Two turns of the same session therefore cannot split a pair, and with the lease they cannot overlap at all: the
+second caller gets `None` from `begin_turn` and is told to retry. Different sessions (other users, other personas) never
+share a lease key. If Redis is unreachable no lease can be taken and the turn proceeds unpersisted (nothing to race).
+A lease that is never released (a crashed worker) expires on its own after `TURN_LEASE_SECONDS`.
+
+Not here: vector or RAG namespaces (M6), any HTTP endpoint (the endpoint lives in `app.api.v1`), any flag.
 """
 
 from __future__ import annotations
@@ -60,8 +75,19 @@ _TOKEN_RE = re.compile(rf"^{TOKEN_VERSION}\.([A-Za-z0-9_-]{{22}})\.([A-Za-z0-9_-
 _PERSONA_RE = re.compile(r"^[a-z_]{1,32}$")
 MAX_SUMMARY_CHARS = 8_000
 MAX_CONTENT_CHARS = 50_000
+MIN_SECRET_CHARS = 32
+MAX_STATE_FIELDS = 32
+MAX_STATE_KEY_CHARS = 64
+MAX_STATE_BYTES = 16_384                # serialised size of the whole merged state
+TURN_LEASE_SECONDS = 150                # longer than the LLM deadline (120 s by default); expires if never released
+_STATE_KEY_RE = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 _ROLES = ("user", "assistant")
 _ephemeral_secret = secrets.token_bytes(32)
+
+
+class MemoryNotConfigured(RuntimeError):
+    """No stable shared signing secret outside development. This is a deployment problem, not a client problem: the
+    caller must answer 503 and never fall back to a process-local key (tokens would break across workers)."""
 
 
 class MemoryAccessDenied(Exception):
@@ -71,6 +97,16 @@ class MemoryAccessDenied(Exception):
     def __init__(self, reason: str = "denied") -> None:
         super().__init__("session not found")
         self.reason = reason
+
+
+@dataclass(frozen=True)
+class TurnLease:
+    """Proof that this caller holds the one in-flight turn of a session. `held` is False when Redis is unreachable
+    (nothing to protect); `lock_key` and `value` are internal."""
+
+    lock_key: str | None
+    value: str
+    held: bool
 
 
 @dataclass(frozen=True)
@@ -84,8 +120,14 @@ class PersonaSession:
 # keys and tokens (pure)
 
 def _secret() -> bytes:
+    """The shared signing key. A process-local random key is accepted ONLY in development, where there is one process;
+    anywhere else it would sign tokens the next worker rejects, so the store refuses instead of degrading."""
     configured = settings.auth.session_secret
-    return configured.encode() if configured else _ephemeral_secret
+    if len(configured) >= MIN_SECRET_CHARS:
+        return configured.encode()
+    if settings.deployment_env == "development":
+        return _ephemeral_secret
+    raise MemoryNotConfigured("CHAT_SESSION_SECRET (>= 32 characters, identical on every worker) is required")
 
 
 def _mac_key() -> bytes:
@@ -127,6 +169,10 @@ class _Scope:
         return f"{self.ns}:{artifact}"
 
     @property
+    def lock_key(self) -> str:
+        return self.key("lock")
+
+    @property
     def keys(self) -> tuple[str, str, str, str]:
         return tuple(self.key(a) for a in ("messages", "state", "summary", "meta"))  # type: ignore[return-value]
 
@@ -161,7 +207,7 @@ class PersonaMemory:
         persona = self._persona(persona_id)
         if not isinstance(token, str) or len(token) > 80:
             raise MemoryAccessDenied("malformed_token")
-        match = _TOKEN_RE.match(token)
+        match = _TOKEN_RE.fullmatch(token)
         if match is None:
             raise MemoryAccessDenied("malformed_token")
         nonce, mac = match.groups()
@@ -214,7 +260,7 @@ class PersonaMemory:
         if client is None:
             return False
         try:
-            client.delete(*scope.keys)
+            client.delete(*scope.keys, scope.lock_key)
             return True
         except Exception:
             log.warning("persona memory: delete failed", extra={"scope": _fingerprint(scope.ns)})
@@ -263,7 +309,14 @@ class PersonaMemory:
         if client is None or not isinstance(state, dict) or not state:
             return False
         try:
-            values = {str(k): json.dumps(v, ensure_ascii=False) for k, v in state.items()}
+            if not all(isinstance(k, str) and _STATE_KEY_RE.fullmatch(k) for k in state):
+                return False
+            values = {k: json.dumps(v, ensure_ascii=False) for k, v in state.items()}
+            # Limits apply to the MERGED state: what is already stored plus what is being added.
+            merged = {**(client.hgetall(scope.key("state")) or {}), **values}
+            if len(merged) > MAX_STATE_FIELDS or sum(len(k) + len(v) for k, v in merged.items()) > MAX_STATE_BYTES:
+                log.warning("persona memory: state rejected (limits)", extra={"scope": _fingerprint(scope.ns)})
+                return False
             client.hset(scope.key("state"), values=values)
             self._refresh(client, scope)
             return True
@@ -312,6 +365,42 @@ class PersonaMemory:
             return None
         return value.decode() if isinstance(value, bytes) else value
 
+    # -- turn lease -----------------------------------------------------------------------------------------------
+    def is_available(self) -> bool:
+        """Whether Redis is reachable right now (the circuit may be open). Used by callers that must not run without
+        durable memory (the strict-tier persona), never as an authorisation check."""
+        return self._redis._connect() is not None
+
+    def begin_turn(self, owner: object, persona_id: object, token: object) -> TurnLease | None:
+        """Take the session's single in-flight-turn lease, or None when another turn holds it."""
+        scope = self._authorise(owner, persona_id, token)
+        client = self._redis._connect()
+        value = secrets.token_urlsafe(12)
+        if client is None:
+            return TurnLease(None, value, False)
+        try:
+            if client.set(scope.lock_key, value, nx=True, ex=TURN_LEASE_SECONDS):
+                return TurnLease(scope.lock_key, value, True)
+            return None
+        except Exception:
+            log.warning("persona memory: turn lease failed", extra={"scope": _fingerprint(scope.ns)})
+            return TurnLease(None, value, False)      # an outage is not a reason to refuse the user
+
+    def end_turn(self, lease: TurnLease | None) -> None:
+        """Release the lease if it is still ours. Best effort: it also expires on its own."""
+        if lease is None or not lease.held or lease.lock_key is None:
+            return
+        client = self._redis._connect()
+        if client is None:
+            return
+        try:
+            current = client.get(lease.lock_key)
+            current = current.decode() if isinstance(current, bytes) else current
+            if current == lease.value:               # check-then-delete is not atomic; the TTL bounds the race
+                client.delete(lease.lock_key)
+        except Exception:
+            log.warning("persona memory: turn lease release failed")
+
     # -- internals ------------------------------------------------------------------------------------------------
     @staticmethod
     def _refresh(client: Any, scope: _Scope) -> None:
@@ -323,5 +412,6 @@ class PersonaMemory:
 #: Process-wide instance (uses the shared Redis client and its circuit breaker).
 persona_memory = PersonaMemory()
 
-__all__ = ["MAX_CONTENT_CHARS", "MAX_SUMMARY_CHARS", "MemoryAccessDenied", "PersonaMemory", "PersonaSession",
-           "namespace", "persona_memory", "user_hash"]
+__all__ = ["MAX_CONTENT_CHARS", "MAX_STATE_BYTES", "MAX_STATE_FIELDS", "MAX_STATE_KEY_CHARS", "MAX_SUMMARY_CHARS",
+           "MIN_SECRET_CHARS", "MemoryAccessDenied", "MemoryNotConfigured", "PersonaMemory", "PersonaSession",
+           "TURN_LEASE_SECONDS", "TurnLease", "namespace", "persona_memory", "user_hash"]

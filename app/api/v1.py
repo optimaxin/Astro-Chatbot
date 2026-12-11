@@ -1,9 +1,16 @@
-"""`/api/v1` persona endpoints (M2: recommendation only).
+"""`/api/v1` persona endpoints.
 
-    POST /api/v1/personas/recommend
+    POST /api/v1/personas/recommend   (M2) advisory routing
+    POST /api/v1/personas/chat        (M5) one turn with an explicitly chosen persona, behind its own flag
 
-Advisory routing: it tells the client which persona probably fits a message. It never creates a conversation, never
-reads or writes memory, never changes the active persona and never generates an answer. The legacy endpoints (`/chat`,
+`recommend` tells the client which persona probably fits a message. It never creates a conversation, never reads or
+writes memory, never changes the active persona and never generates an answer.
+
+`chat` runs the separate persona graph (`app.persona.graph`): the persona is the one the client NAMED (resolved and
+validated server-side; a recommendation is never applied), the owner is the verified signed-in identity (the body has no
+user field), and the conversation is a server-signed session in the isolated persona memory (a token issued for another
+user or persona is "session not found"). It answers 404 like a path that does not exist unless BOTH `MULTI_PERSONA_ENABLED`
+and `PERSONA_CHAT_ENABLED` are on, and Health answers only with its own further flag. The legacy endpoints (`/chat`,
 `/chat/stream`, `/chat/history`, `/personas`, ...) are not touched.
 
 The router is mounted by `app.api.server` behind `require_multi_persona`: with `MULTI_PERSONA_ENABLED` off (the default)
@@ -11,7 +18,10 @@ every route here answers exactly like a path that does not exist (404), before a
 
 Errors use the existing envelope `{"error": <code>, "detail": <text>}`:
     401 auth_required / 403 forbidden / 503 auth_unavailable   (app-level handlers in server.py)
-    404 persona_not_found                                      (unknown `active_persona_id`)
+    404 persona_not_found                                      (unknown persona id)
+    404 session_not_found                                      (chat: forged, expired, other user's or other persona's)
+    409 turn_in_progress                                       (chat: the session already has a turn running)
+    503 persona_unavailable                                    (chat: persona memory is not configured)
     422                                                        (FastAPI validation)
     429 rate_limited                                           (per identity)
 """
@@ -20,14 +30,16 @@ from __future__ import annotations
 
 from typing import Literal
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.api.auth import Forbidden, resolve_identity
+from app.api.auth import AuthRequired, Forbidden, resolve_identity
 from app.config.settings import settings
 from app.logging_setup import get_logger
+from app.llm.usage_tracker import new_request_id
 from app.memory.redis_memory import memory
+from app.persona.graph import run_persona_turn
 from app.persona.resolver import PersonaNotFound
 from app.persona.routing import RouteResult, recommend
 
@@ -36,10 +48,33 @@ log = get_logger("api.v1")
 router = APIRouter(prefix="/api/v1", tags=["personas-v1"])
 
 
-def require_multi_persona() -> None:
-    """Router-level gate: 404 (indistinguishable from an unknown path) unless the master flag is on."""
+CHAT_PATH = "/api/v1/personas/chat"
+
+
+def require_multi_persona(request: Request) -> None:
+    """Router-level gate: 404 (indistinguishable from an unknown path) unless the master flag is on. The chat path also
+    needs its own flag, checked HERE so that a disabled chat route is rejected before rate limiting, authentication or
+    body validation do any work (the route repeats the check as a second, independent gate)."""
     if not settings.persona.multi_persona_enabled:
         raise HTTPException(status_code=404, detail="Not Found")
+    if request.url.path.rstrip("/") == CHAT_PATH and not settings.persona.chat_enabled:
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+def require_persona_chat() -> None:
+    """Route-level gate for the chat endpoint: 404 unless the master flag AND the chat flag are on (both default OFF)."""
+    if not (settings.persona.multi_persona_enabled and settings.persona.chat_enabled):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+def _bounded_text(value: str) -> str:
+    value = value.strip()
+    if not value:
+        raise ValueError("message must not be blank")
+    limit = settings.api.max_question_chars
+    if len(value) > limit:
+        raise ValueError(f"message must be at most {limit} characters")
+    return value
 
 
 class RecommendRequest(BaseModel):
@@ -137,3 +172,80 @@ def recommend_persona(payload: RecommendRequest,
         "degraded": result.degraded, "had_active": payload.active_persona_id is not None,
         "message_chars": len(payload.message)})
     return _to_response(result)
+
+
+# ── chat (M5) ───────────────────────────────────────────────────────────────────────────────────────
+
+class PersonaChatRequest(BaseModel):
+    # No user id, no owner, no flags: identity comes only from the verified bearer token. Unknown fields are a 422.
+    model_config = ConfigDict(extra="forbid")
+
+    persona_id: str = Field(min_length=1, max_length=64)           # the user's explicit choice; resolved server-side
+    message: str
+    session_token: str | None = Field(default=None, max_length=80)  # issued by this endpoint; omit to start a new chat
+    language: Literal["auto", "en", "hi", "hinglish"] = "auto"
+
+    @field_validator("message")
+    @classmethod
+    def _bounded_message(cls, value: str) -> str:
+        return _bounded_text(value)
+
+    @field_validator("persona_id")
+    @classmethod
+    def _stripped_id(cls, value: str) -> str:
+        return value.strip()
+
+
+class PersonaChatResponse(BaseModel):
+    status: Literal["answered", "redirect", "clarify", "refused", "emergency", "blocked", "unavailable", "delegated",
+                    "safe_failure"]
+    persona_id: str | None = None                  # canonical id of the persona that handled the turn
+    reply: str = ""
+    session_token: str | None = None               # send it back with the next message of this conversation
+    new_session: bool = False
+    redirect_to: str | None = None                 # a SUGGESTION: the client must start a new chat to act on it
+    requires_confirmation: bool = False
+    language: Literal["en", "hi", "hinglish"] = "en"
+    persisted: bool = False                        # False: the turn was not saved (memory unreachable); the reply stands
+
+
+_CHAT_ERRORS = {
+    "persona_not_found": (404, "That persona does not exist."),
+    "session_not_found": (404, "That conversation was not found."),
+    "turn_in_progress": (409, "Please wait for the previous reply before sending another message."),
+    "memory_not_configured": (503, "Persona chat is not available right now."),
+    "invalid_request": (422, "The message could not be processed."),
+    "auth_required": (401, "Please sign in to use a persona."),
+}
+
+
+@router.post("/personas/chat", response_model=PersonaChatResponse, dependencies=[Depends(require_persona_chat)])
+def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header(default=None)):
+    """One turn with the persona the user chose. Signed-in users only."""
+    if settings.auth.mode == "off":
+        # The new surface never runs without real identities (a legacy identity is a body-supplied user id).
+        raise Forbidden("Persona chat is not available when authentication is switched off.")
+    identity = resolve_identity(authorization=authorization, session_token=None, body_user_id="", has_birth=False)
+    if not identity.authenticated:
+        raise AuthRequired("Please sign in to use a persona.")
+
+    limit = max(1, min(20, settings.api.rate_limit_per_minute))
+    allowed, _ = memory.check_rate_limit(f"persona-chat:{identity.key}", limit, 60)
+    if settings.api.rate_limit_enabled and not allowed:
+        log.warning("persona chat rate limited", extra={"scope": "identity"})
+        return JSONResponse(status_code=429, content={"error": "rate_limited",
+                                                      "detail": "Too many requests. Please slow down."})
+
+    result = run_persona_turn(
+        identity, payload.persona_id, payload.message, session_token=payload.session_token,
+        language=payload.language, user_id=identity.user_id, request_id=new_request_id(),
+        allow_health_generation=settings.persona.health_chat_enabled)
+    if result.status == "error":
+        code, detail = _CHAT_ERRORS.get(result.error or "", (503, "Persona chat is not available right now."))
+        return JSONResponse(status_code=code, content={"error": result.error or "persona_unavailable",
+                                                       "detail": detail})
+    return PersonaChatResponse(
+        status=result.status, persona_id=result.persona_id, reply=result.reply, session_token=result.session_token,
+        new_session=result.new_session, redirect_to=result.redirect_to,
+        requires_confirmation=result.redirect_to is not None,
+        language=result.language if result.language in ("en", "hi", "hinglish") else "en", persisted=result.persisted)

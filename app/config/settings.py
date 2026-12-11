@@ -718,6 +718,12 @@ class PersonaFlags:
     routing_llm_fallback_enabled: bool = field(default_factory=lambda: _bool("PERSONA_ROUTING_LLM_FALLBACK", False))
     routing_llm_timeout_seconds: float = field(
         default_factory=lambda: max(1.0, min(30.0, _float("PERSONA_ROUTING_LLM_TIMEOUT", 6.0))))
+    # M5: the persona chat endpoint (POST /api/v1/personas/chat). OFF by default, and independent of the persona
+    # availability flags above: with it off the route answers 404 exactly like a path that does not exist.
+    chat_enabled: bool = field(default_factory=lambda: _bool("PERSONA_CHAT_ENABLED", False))
+    # M5: Health ANSWER GENERATION needs its own explicit opt-in on top of `health_enabled` (which only makes the persona
+    # resolvable). Health is not approved for public use; turning the persona on must never silently turn on answers.
+    health_chat_enabled: bool = field(default_factory=lambda: _bool("PERSONA_HEALTH_CHAT_ENABLED", False))
 
     def allows(self, persona_id: str) -> bool:
         """True when `persona_id` (a non-Astrology top-level persona) is switched on. Unknown ids are never allowed."""

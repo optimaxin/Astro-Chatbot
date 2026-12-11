@@ -30,7 +30,8 @@ domain classifier IS the deterministic lexicon (`app.persona.intent.analyse`), s
 has nothing left to fall back to when it fails; failing closed is the only safe reading. Health's M1 setting
 `classifier_failure="safe_mode"` permits narrow generation, but this layer is stricter and refuses instead.
 
-Nothing in the request path calls this module yet: wiring it into a persona chat pipeline is M5.
+M5: `app.persona.graph` calls `evaluate` before every generation and `reply_scope` on replies to turns whose scope the
+request could not verify.
 """
 
 from __future__ import annotations
@@ -258,6 +259,28 @@ def _classify(config: PersonaConfig, scores: dict[str, float], available: frozen
     return "allow", "no_signal_unverified", "", None
 
 
+def reply_scope(persona_id: object, reply: object, *, flags: Any = None, catalog: PersonaCatalog | None = None,
+                deps: PolicyDeps | None = None) -> tuple[bool, str]:
+    """(ok, reason): does a REPLY show evidence of the persona's own domain? (M5)
+
+    Used for the replies to `scope_unverified` turns, where the request gave the lexicon nothing to verify. The turn
+    ships only if the reply itself carries the persona's own domain evidence and no other persona clearly owns it, so
+    "no evidence" is never read as "in domain". Deterministic, never raises, fails closed (ok=False)."""
+    try:
+        config = resolve_persona(persona_id, flags=flags, catalog=catalog or CATALOG).config
+        if not isinstance(reply, str) or not reply.strip():
+            return False, "empty_reply"
+        scores = _valid_scores((deps or default_deps()).analyse(reply[:_ANALYSE_CHARS]), catalog or CATALOG)
+    except Exception:
+        return False, "scope_check_error"
+    own, other = scores[config.id], max(v for k, v in scores.items() if k != config.id)
+    if other >= REDIRECT_MIN and other - own >= REDIRECT_GAP:
+        return False, "reply_out_of_domain"
+    if own < IN_DOMAIN_MIN:
+        return False, "reply_no_domain_evidence"
+    return True, "reply_in_domain"
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # the evaluator
 
@@ -444,4 +467,4 @@ def _log(decision: PolicyDecision) -> PolicyDecision:
 
 
 __all__ = ["PolicyDecision", "PolicyDeps", "default_deps", "evaluate", "IN_DOMAIN_MIN", "STRICT_IN_DOMAIN_MIN",
-           "REDIRECT_MIN", "REDIRECT_GAP", "MIXED_MIN", "MIXED_GAP", "MAX_SCREEN_CHARS"]
+           "REDIRECT_MIN", "REDIRECT_GAP", "MIXED_MIN", "MIXED_GAP", "MAX_SCREEN_CHARS", "reply_scope"]

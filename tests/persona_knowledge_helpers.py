@@ -29,6 +29,8 @@ def meta(persona: str, n: int = 1, /, **over: Any) -> dict[str, Any]:
     base = {
         "persona": persona, "source_id": f"{persona}-doc-{n}", "licence": "Test-Licence-1.0",
         "reviewed_by": "Test Reviewer", "reviewed_at": "2026-01-15", "corpus_version": "1.0.0",
+        "source_version": "1.0", "approval_id": f"appr-{persona}-{n}",
+        "source_sha256": hashlib.sha256(f"{persona}-doc-{n}".encode()).hexdigest(), "attribution_required": False,
         "text": f"A passage about {persona}, number {n}.", "heading": "ignored extra key",
     }
     base.update(over)

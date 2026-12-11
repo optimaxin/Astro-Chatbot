@@ -38,12 +38,14 @@ import time
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from app.persona.knowledge.cache import BoundedTTLCache, embedding_key, result_key
 from app.persona.knowledge.embedding import (
     DimensionMismatch, EmbeddingError, QueryEmbedder, validate_model_id, validate_vector,
 )
+from app.persona.knowledge.licensing import EligibleCorpus
 from app.persona.knowledge.privacy import RedactionError, redact_query
 from app.persona.knowledge.startup import ValidatedPolicy
 from app.persona.knowledge.types import KnowledgeChunk, KnowledgeResult, Reason
@@ -131,7 +133,9 @@ class PersonaKnowledgeRetriever:
                  policy: ValidatedPolicy | None = None, allow_unconfigured: bool = False,
                  config: RetrievalConfig | None = None, cache: BoundedTTLCache | None = None,
                  allow_strict_tier: bool = False, embedding_dimension: int | None = None,
-                 clock: Callable[[], float] = time.monotonic) -> None:
+                 approved_corpus: EligibleCorpus | None = None,
+                 clock: Callable[[], float] = time.monotonic,
+                 wall_clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         if policy is not None and type(policy) is not ValidatedPolicy:
             raise TypeError("policy must come from startup.validate_startup(...).raise_if_failed()")
         if allow_unconfigured and policy is not None:
@@ -141,6 +145,10 @@ class PersonaKnowledgeRetriever:
             # check, so a process that is not a test run must never be able to construct one.
             raise RuntimeError("allow_unconfigured is for unit tests only")
         self._policy = policy
+        if approved_corpus is not None and type(approved_corpus) is not EligibleCorpus:
+            raise TypeError("approved_corpus must come from licensing.build_eligible_corpus(...)")
+        self._corpus = approved_corpus
+        self._wall_clock = wall_clock
         self._allow_unconfigured = allow_unconfigured
         self._index = index
         self._embedder = embedder
@@ -184,6 +192,8 @@ class PersonaKnowledgeRetriever:
         if isinstance(resolved, str):
             return fail(resolved)  # type: ignore[arg-type]
         namespace, source = resolved
+        if self._corpus is not None and (self._corpus.persona_id != pid or self._corpus.namespace != namespace):
+            return fail("invalid_namespace")       # an approval ledger for another persona's corpus is never consulted
 
         if self._policy is None and not self._allow_unconfigured:
             return fail("missing_configuration")
@@ -200,7 +210,8 @@ class PersonaKnowledgeRetriever:
         min_score = self._cfg.min_score
         rkey = result_key(pid, namespace, plan.cache_identity, plan.text, k, min_score, plan.redaction_version)
         cached = self._cache.get(rkey)
-        if isinstance(cached, KnowledgeResult) and cached.persona_id == pid and cached.status in ("ok", "empty"):
+        if (isinstance(cached, KnowledgeResult) and cached.persona_id == pid and cached.status in ("ok", "empty")
+                and self._still_approved(cached)):
             return cached.model_copy(update={"cached": True})
         if cached is not None:
             self._cache.discard(rkey)  # an entry that fails its own persona check is dropped, not trusted
@@ -230,6 +241,13 @@ class PersonaKnowledgeRetriever:
             log.warning("persona knowledge: %d chunk(s) rejected (persona=%s status=%s reason=%s)",
                         result.rejected, pid, result.status, result.reason)
         return result
+
+    def _still_approved(self, result: KnowledgeResult) -> bool:
+        """A cached answer is only as good as the approvals behind it: re-check them, an approval may have lapsed."""
+        if self._corpus is None:
+            return True
+        now = self._wall_clock()
+        return all(self._corpus.check(chunk.provenance, now) is None for chunk in result.chunks)
 
     def _failure(self, pid: str, reason: Reason) -> KnowledgeResult:
         log.info("persona knowledge: failed closed (persona=%s reason=%s)", pid, reason)
@@ -355,13 +373,19 @@ class PersonaKnowledgeRetriever:
                 continue
             seen.add(chunk_id)
             try:
-                accepted.append(build_chunk(chunk_id, score, _field(match, "metadata"), pid,
-                                            self._cfg.max_chunk_chars))
+                chunk = build_chunk(chunk_id, score, _field(match, "metadata"), pid, self._cfg.max_chunk_chars)
             except ChunkRejected as rejected:
                 reasons.append(rejected.reason)
+                continue
+            if self._corpus is not None and self._corpus.check(chunk.provenance, self._wall_clock()) is not None:
+                reasons.append("unapproved_source")   # stored outside the approved corpus, or its approval has lapsed
+                continue
+            accepted.append(chunk)
 
         if not accepted and reasons:
-            return fail("persona_mismatch" if "persona_mismatch" in reasons else "invalid_metadata", len(reasons))
+            code = ("persona_mismatch" if "persona_mismatch" in reasons else
+                    "unapproved_source" if "unapproved_source" in reasons else "invalid_metadata")
+            return fail(code, len(reasons))
         kept = sorted((c for c in accepted if c.score >= min_score), key=lambda c: c.score, reverse=True)[:k]
         if not kept:
             return KnowledgeResult.empty(pid, rejected=len(reasons))

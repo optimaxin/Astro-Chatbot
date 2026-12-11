@@ -15,6 +15,7 @@ detail that never reaches a prompt, a log line or a client.
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictFloat, StrictInt, StrictStr, model_validator
@@ -45,6 +46,8 @@ Reason = Literal[
     "index_mismatch",           # failed: the injected index declares a different index than the binding names
     "dimension_mismatch",       # failed: the vector's length is not the configured dimension
     "redaction_failed",         # failed: the query could not be made safe to send to the embedding provider
+    # M6.3: provenance and licensing
+    "unapproved_source",        # failed: every returned chunk came from a source the eligible corpus does not cover
 ]
 
 FAILURE_REASONS: frozenset[str] = frozenset({
@@ -52,7 +55,20 @@ FAILURE_REASONS: frozenset[str] = frozenset({
     "strict_tier_not_enabled", "invalid_query", "embedding_error", "timeout", "backend_error",
     "malformed_response", "namespace_mismatch", "persona_mismatch", "invalid_metadata",
     "embedding_config_missing", "model_mismatch", "index_mismatch", "dimension_mismatch", "redaction_failed",
+    "unapproved_source",
 })
+
+
+@dataclass(frozen=True)
+class Citation:
+    """Where a passage came from, built only from its validated provenance. Never from the passage text."""
+
+    persona_id: str
+    source_id: str
+    source_version: str
+    approval_id: str
+    attribution_required: bool
+    attribution_text: str | None
 
 
 class KnowledgeChunk(BaseModel):
@@ -74,6 +90,12 @@ class KnowledgeChunk(BaseModel):
     @property
     def persona_id(self) -> str:
         return self.provenance.persona
+
+    @property
+    def citation(self) -> Citation:
+        p = self.provenance
+        return Citation(p.persona, p.source_id, p.source_version, p.approval_id, p.attribution_required,
+                        p.attribution_text)
 
 
 class KnowledgeResult(BaseModel):
@@ -123,4 +145,4 @@ class KnowledgeResult(BaseModel):
         return cls(status="empty", reason="no_matching_chunks", persona_id=persona_id, rejected=rejected)
 
 
-__all__ = ["FAILURE_REASONS", "KnowledgeChunk", "KnowledgeResult", "Reason", "Status"]
+__all__ = ["Citation", "FAILURE_REASONS", "KnowledgeChunk", "KnowledgeResult", "Reason", "Status"]

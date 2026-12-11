@@ -62,6 +62,29 @@ def _free_text(value: str, label: str) -> str:
     return cleaned
 
 
+def parse_past_timestamp(value: Any, label: str) -> datetime:
+    """An ISO-8601 date or datetime string, timezone-aware (UTC if none was given), not in the future."""
+    # Strings only: a number or a datetime object in metadata is a malformed record, not a convenience.
+    if not isinstance(value, str):
+        raise ValueError(f"{label} must be an ISO-8601 string")
+    text = value.strip()
+    try:
+        if len(text) == 10:
+            parsed = datetime.combine(date.fromisoformat(text), datetime.min.time(), tzinfo=timezone.utc)
+        else:
+            parsed = datetime.fromisoformat(text)
+    except ValueError as exc:
+        raise ValueError(f"{label} is not a valid ISO-8601 date") from exc
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    if parsed > datetime.now(timezone.utc) + _FUTURE_TOLERANCE:
+        raise ValueError(f"{label} is in the future")
+    return parsed
+
+
+validate_free_text = _free_text
+
+
 class Provenance(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -106,22 +129,7 @@ class Provenance(BaseModel):
     @field_validator("reviewed_at", mode="before")
     @classmethod
     def _reviewed_at(cls, value: Any) -> datetime:
-        # Strings only: a number or a datetime object in metadata is a malformed record, not a convenience.
-        if not isinstance(value, str):
-            raise ValueError("reviewed_at must be an ISO-8601 string")
-        text = value.strip()
-        try:
-            if len(text) == 10:
-                parsed = datetime.combine(date.fromisoformat(text), datetime.min.time(), tzinfo=timezone.utc)
-            else:
-                parsed = datetime.fromisoformat(text)
-        except ValueError as exc:
-            raise ValueError("reviewed_at is not a valid ISO-8601 date") from exc
-        if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=timezone.utc)
-        if parsed > datetime.now(timezone.utc) + _FUTURE_TOLERANCE:
-            raise ValueError("reviewed_at is in the future")
-        return parsed
+        return parse_past_timestamp(value, "reviewed_at")
 
 
 def parse_provenance(metadata: Mapping[str, Any]) -> Provenance:
@@ -140,4 +148,5 @@ def parse_provenance(metadata: Mapping[str, Any]) -> Provenance:
         raise ProvenanceError(f"invalid provenance fields: {bad}") from None
 
 
-__all__ = ["PLACEHOLDERS", "PROVENANCE_FIELDS", "Provenance", "ProvenanceError", "parse_provenance"]
+__all__ = ["PLACEHOLDERS", "PROVENANCE_FIELDS", "Provenance", "ProvenanceError", "parse_past_timestamp",
+           "parse_provenance", "validate_free_text"]

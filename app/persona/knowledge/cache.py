@@ -7,8 +7,13 @@ are neither read nor modified.
 Keys are tuples, never joined strings, so no field can bleed into its neighbour. Every key carries the persona id,
 the namespace and the embedding model, and a result key also carries the search parameters:
 
-    ("emb", persona_id, namespace, model_id, text)
-    ("res", persona_id, namespace, model_id, text, top_k, min_score)
+    ("emb", persona_id, namespace, model_id, redaction_version, text)
+    ("res", persona_id, namespace, model_id, redaction_version, text, top_k, min_score)
+
+`model_id` is the *effective* embedding identity: in a configured retriever it is `provider/model@version#<profile
+fingerprint>`, so a change to any part of the embedding configuration (dimension, metric, index, input limit) is a new
+key. `text` is the text that is actually embedded - the redacted text when a redaction policy applies - so the raw
+query never becomes a cache key.
 
 Only successful outcomes are cached. A failure is never cached, so an outage cannot outlive itself.
 """
@@ -23,12 +28,13 @@ from typing import Any, Callable
 CacheKey = tuple
 
 
-def embedding_key(persona_id: str, namespace: str, model_id: str, text: str) -> CacheKey:
-    return ("emb", persona_id, namespace, model_id, text)
+def embedding_key(persona_id: str, namespace: str, model_id: str, text: str, redaction_version: str = "none") -> CacheKey:
+    return ("emb", persona_id, namespace, model_id, redaction_version, text)
 
 
-def result_key(persona_id: str, namespace: str, model_id: str, text: str, top_k: int, min_score: float) -> CacheKey:
-    return ("res", persona_id, namespace, model_id, text, top_k, min_score)
+def result_key(persona_id: str, namespace: str, model_id: str, text: str, top_k: int, min_score: float,
+               redaction_version: str = "none") -> CacheKey:
+    return ("res", persona_id, namespace, model_id, redaction_version, text, top_k, min_score)
 
 
 class BoundedTTLCache:

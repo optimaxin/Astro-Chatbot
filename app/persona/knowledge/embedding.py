@@ -15,6 +15,10 @@ class EmbeddingError(Exception):
     """The embedder failed or returned something unusable."""
 
 
+class DimensionMismatch(EmbeddingError):
+    """The vector is well formed but not of the configured dimension."""
+
+
 @runtime_checkable
 class QueryEmbedder(Protocol):
     model_id: str  # e.g. "<provider>/<model>@<version>"; part of every cache key
@@ -37,7 +41,7 @@ def validate_vector(raw: object, *, expected_dimension: int | None, max_dimensio
     if not 0 < len(raw) <= max_dimension:
         raise EmbeddingError("embedding has an unusable length")
     if expected_dimension is not None and len(raw) != expected_dimension:
-        raise EmbeddingError("embedding dimension does not match the embedder's declared dimension")
+        raise DimensionMismatch("embedding dimension does not match the configured dimension")
     out: list[float] = []
     for item in raw:
         if isinstance(item, bool) or not isinstance(item, (int, float)) or not math.isfinite(item):
@@ -46,4 +50,4 @@ def validate_vector(raw: object, *, expected_dimension: int | None, max_dimensio
     return tuple(out)
 
 
-__all__ = ["EmbeddingError", "QueryEmbedder", "validate_model_id", "validate_vector"]
+__all__ = ["DimensionMismatch", "EmbeddingError", "QueryEmbedder", "validate_model_id", "validate_vector"]

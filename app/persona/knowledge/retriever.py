@@ -13,9 +13,18 @@ What it guarantees, and where each guarantee lives:
     contract before it is exposed;
   * every failure becomes a `KnowledgeResult(status="failed", reason=...)`; `retrieve` does not raise.
 
+M6.2 adds the embedding boundary. A retriever built with a `ValidatedPolicy` (see `startup.validate_startup`):
+  * looks up the persona's server-side binding (`embedding_config_missing` if there is none) and checks that the
+    injected embedder is exactly the configured model (`model_mismatch`), that an index which names itself is the
+    configured one (`index_mismatch`) and that the vector has the configured dimension (`dimension_mismatch`);
+  * redacts the query with the versioned redaction policy and embeds ONLY the redacted text; if redaction cannot be
+    shown to have worked it fails closed (`redaction_failed`) without calling the embedder;
+  * keys its caches on the effective embedding configuration and the redaction version, and on the redacted text.
+Without a policy it refuses to run (`missing_configuration`) unless built with `allow_unconfigured=True`, which is for
+unit tests of the isolation logic and means no compatibility check and no redaction.
+
 The vector index and embedder are injected, nothing is imported from `app.rag`, and no settings, flags or network
-are touched at import or construction. The retriever does not redact the query: the caller must pass text it is
-willing to send to the embedding provider (M6.4 decides where redaction happens).
+are touched at import or construction.
 """
 
 from __future__ import annotations
@@ -23,6 +32,7 @@ from __future__ import annotations
 import logging
 import math
 import re
+import sys
 import threading
 import time
 import unicodedata
@@ -31,7 +41,11 @@ from dataclasses import dataclass
 from typing import Any, Callable, Mapping, Protocol, Sequence
 
 from app.persona.knowledge.cache import BoundedTTLCache, embedding_key, result_key
-from app.persona.knowledge.embedding import EmbeddingError, QueryEmbedder, validate_model_id, validate_vector
+from app.persona.knowledge.embedding import (
+    DimensionMismatch, EmbeddingError, QueryEmbedder, validate_model_id, validate_vector,
+)
+from app.persona.knowledge.privacy import RedactionError, redact_query
+from app.persona.knowledge.startup import ValidatedPolicy
 from app.persona.knowledge.types import KnowledgeChunk, KnowledgeResult, Reason
 from app.persona.knowledge.validation import ChunkRejected, build_chunk
 from app.persona.schema import NAMESPACE_RE, PERSONA_ID_RE, KnowledgeSource, PersonaConfig
@@ -97,11 +111,37 @@ class _Timeout(Exception):
     pass
 
 
+@dataclass(frozen=True)
+class _Plan:
+    """What will actually be embedded and under which identity (decided before any embedding call)."""
+
+    embedder: Any
+    cache_identity: str
+    redaction_version: str
+    dimension: int | None
+    text: str
+
+
 class PersonaKnowledgeRetriever:
-    def __init__(self, index: VectorIndex | None, embedder: QueryEmbedder | None, *,
+    """`policy` is the validated embedding/privacy configuration (see `startup.validate_startup`). Without one the
+    retriever refuses to run unless `allow_unconfigured=True`, which exists for unit tests of the isolation logic and
+    means: no model/index compatibility check and NO redaction. Production wiring must pass a policy."""
+
+    def __init__(self, index: VectorIndex | None, embedder: QueryEmbedder | Mapping[str, QueryEmbedder] | None, *,
+                 policy: ValidatedPolicy | None = None, allow_unconfigured: bool = False,
                  config: RetrievalConfig | None = None, cache: BoundedTTLCache | None = None,
                  allow_strict_tier: bool = False, embedding_dimension: int | None = None,
                  clock: Callable[[], float] = time.monotonic) -> None:
+        if policy is not None and type(policy) is not ValidatedPolicy:
+            raise TypeError("policy must come from startup.validate_startup(...).raise_if_failed()")
+        if allow_unconfigured and policy is not None:
+            raise ValueError("allow_unconfigured and policy are mutually exclusive")
+        if allow_unconfigured and "pytest" not in sys.modules:
+            # Defence in depth behind the static scan: the unconfigured mode skips redaction and every compatibility
+            # check, so a process that is not a test run must never be able to construct one.
+            raise RuntimeError("allow_unconfigured is for unit tests only")
+        self._policy = policy
+        self._allow_unconfigured = allow_unconfigured
         self._index = index
         self._embedder = embedder
         self._cfg = config or RetrievalConfig()
@@ -138,26 +178,27 @@ class PersonaKnowledgeRetriever:
 
         if not isinstance(persona, PersonaConfig) or pid == _UNKNOWN_PERSONA or not persona.enabled:
             return fail("invalid_persona")
-        if persona.safety_policy.tier == "strict" and not self._allow_strict:
+        if (persona.safety_policy.tier == "strict" or pid == "health") and not self._allow_strict:
             return fail("strict_tier_not_enabled")
         resolved = self._resolve_namespace(persona)
         if isinstance(resolved, str):
             return fail(resolved)  # type: ignore[arg-type]
         namespace, source = resolved
 
+        if self._policy is None and not self._allow_unconfigured:
+            return fail("missing_configuration")
         if self._index is None or self._embedder is None:
             return fail("missing_configuration")
         text = self._clean_query(query)
         k = self._clean_top_k(top_k, source)
         if text is None or k is None:
             return fail("invalid_query")
-        try:
-            model_id = validate_model_id(self._embedder)
-        except EmbeddingError:
-            return fail("embedding_error")
+        plan = self._prepare(pid, namespace, text)
+        if isinstance(plan, str):
+            return fail(plan)  # type: ignore[arg-type]
 
         min_score = self._cfg.min_score
-        rkey = result_key(pid, namespace, model_id, text, k, min_score)
+        rkey = result_key(pid, namespace, plan.cache_identity, plan.text, k, min_score, plan.redaction_version)
         cached = self._cache.get(rkey)
         if isinstance(cached, KnowledgeResult) and cached.persona_id == pid and cached.status in ("ok", "empty"):
             return cached.model_copy(update={"cached": True})
@@ -165,7 +206,7 @@ class PersonaKnowledgeRetriever:
             self._cache.discard(rkey)  # an entry that fails its own persona check is dropped, not trusted
 
         deadline = self._clock() + self._cfg.timeout_seconds
-        vector = self._embed(pid, namespace, model_id, text, deadline)
+        vector = self._embed(pid, namespace, plan, deadline)
         if isinstance(vector, str):
             return fail(vector)  # type: ignore[arg-type]
 
@@ -227,21 +268,61 @@ class PersonaKnowledgeRetriever:
             return None
         return top_k
 
-    def _embed(self, pid: str, namespace: str, model_id: str, text: str, deadline: float) -> tuple[float, ...] | Reason:
-        ekey = embedding_key(pid, namespace, model_id, text)
+    def _prepare(self, pid: str, namespace: str, text: str) -> _Plan | Reason:
+        policy = self._policy
+        if policy is None:  # unconfigured mode (tests only): the injected embedder's own declared id, no redaction
+            try:
+                return _Plan(self._embedder, validate_model_id(self._embedder), "none", self._dimension, text)
+            except EmbeddingError:
+                return "embedding_error"
+        binding = policy.binding_for(pid)
+        if binding is None:
+            return "embedding_config_missing"
+        if binding.namespace != namespace:
+            return "invalid_namespace"
+        profile = binding.profile
+        declared = getattr(self._index, "index_name", None)
+        if not isinstance(declared, str) or declared != profile.index_name:
+            return "index_mismatch"      # an index that cannot name itself cannot be shown to be the validated one
+        embedder = self._embedder.get(profile.profile_id) if isinstance(self._embedder, Mapping) else self._embedder
+        if embedder is None:
+            return "missing_configuration"
+        try:
+            declared_model = validate_model_id(embedder)
+        except EmbeddingError:
+            return "embedding_error"
+        if declared_model != profile.model_ref:
+            return "model_mismatch"
+        # The privacy boundary: only redacted text is ever passed on, and nothing is passed on if that cannot be shown.
+        if getattr(policy.redactor, "version", None) != policy.redaction_version:
+            log.warning("persona knowledge: the redaction policy changed after validation (persona=%s)", pid)
+            return "redaction_failed"
+        try:
+            redacted = redact_query(text, policy.redactor)
+        except RedactionError as exc:
+            log.warning("persona knowledge: redaction failed closed (persona=%s: %s)", pid, exc)
+            return "redaction_failed"
+        if len(redacted.text) > min(self._cfg.max_query_chars, profile.max_input_chars):
+            return "invalid_query"
+        return _Plan(embedder, profile.cache_identity, policy.redaction_version, profile.dimension, redacted.text)
+
+    def _embed(self, pid: str, namespace: str, plan: _Plan, deadline: float) -> tuple[float, ...] | Reason:
+        ekey = embedding_key(pid, namespace, plan.cache_identity, plan.text, plan.redaction_version)
         hit = self._cache.get(ekey)
         if isinstance(hit, tuple):
             return hit
         try:
-            raw = self._run(lambda: self._embedder.embed_query(text), deadline)  # type: ignore[union-attr]
+            raw = self._run(lambda: plan.embedder.embed_query(plan.text), deadline)
         except (_Timeout, TimeoutError):
             return "timeout"
         except Exception as exc:
             log.warning("persona knowledge: embedding failed (%s, persona=%s)", type(exc).__name__, pid)
             return "embedding_error"
         try:
-            vector = validate_vector(raw, expected_dimension=self._dimension,
+            vector = validate_vector(raw, expected_dimension=plan.dimension,
                                      max_dimension=self._cfg.max_vector_dimension)
+        except DimensionMismatch:
+            return "dimension_mismatch"
         except EmbeddingError:
             return "embedding_error"
         self._cache.put(ekey, vector)

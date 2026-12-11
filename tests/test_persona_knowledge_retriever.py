@@ -13,7 +13,7 @@ from app.persona.catalog import CATALOG
 from app.persona.knowledge import KnowledgeResult, PersonaKnowledgeRetriever, RetrievalConfig, persona_filter
 from app.persona.schema import PersonaConfig
 from tests.persona_knowledge_helpers import (
-    PERSONAS, FakeEmbedder, FakeIndex, full_corpus, make, meta, rec, with_namespace,
+    PERSONAS, FakeEmbedder, FakeIndex, full_corpus, make, meta, rec, unconfigured, with_namespace,
 )
 
 Q = "how do I handle this situation"
@@ -188,7 +188,7 @@ def test_a_statically_disabled_persona_is_not_searched():
 def test_missing_configuration_fails_closed():
     persona = with_namespace("love")
     for index, emb in ((None, FakeEmbedder()), (FakeIndex(full_corpus()), None), (None, None)):
-        result = PersonaKnowledgeRetriever(index, emb).retrieve(persona, Q)
+        result = unconfigured(index, emb).retrieve(persona, Q)
         assert result.failed and result.reason == "missing_configuration"
 
 
@@ -225,7 +225,7 @@ def test_the_query_is_normalised_once_and_the_same_text_is_embedded():
 def test_a_search_timeout_returns_a_failure_not_an_exception():
     release = threading.Event()
     index = FakeIndex(full_corpus(), block=release)
-    retriever = PersonaKnowledgeRetriever(index, FakeEmbedder(), config=RetrievalConfig(timeout_seconds=0.15))
+    retriever = unconfigured(index, FakeEmbedder(), config=RetrievalConfig(timeout_seconds=0.15))
     try:
         result = retriever.retrieve(with_namespace("love"), Q)
     finally:
@@ -237,7 +237,7 @@ def test_a_search_timeout_returns_a_failure_not_an_exception():
 def test_an_embedding_timeout_returns_a_failure_and_never_reaches_the_store():
     release = threading.Event()
     index = FakeIndex(full_corpus())
-    retriever = PersonaKnowledgeRetriever(index, FakeEmbedder(block=release),
+    retriever = unconfigured(index, FakeEmbedder(block=release),
                                           config=RetrievalConfig(timeout_seconds=0.15))
     try:
         result = retriever.retrieve(with_namespace("love"), Q)
@@ -261,7 +261,7 @@ def test_a_store_exception_returns_an_empty_failure(exc):
 
 def test_an_embedder_exception_returns_a_failure_and_never_reaches_the_store():
     index = FakeIndex(full_corpus())
-    retriever = PersonaKnowledgeRetriever(index, FakeEmbedder(raises=RuntimeError("provider down")))
+    retriever = unconfigured(index, FakeEmbedder(raises=RuntimeError("provider down")))
     result = retriever.retrieve(with_namespace("career"), Q)
     assert result.reason == "embedding_error" and index.calls == []
 
@@ -270,21 +270,28 @@ def test_an_embedder_exception_returns_a_failure_and_never_reaches_the_store():
                                     {"a": 1}])
 def test_an_unusable_embedding_fails_closed(vector):
     index = FakeIndex(full_corpus())
-    result = PersonaKnowledgeRetriever(index, FakeEmbedder(result=vector)).retrieve(with_namespace("career"), Q)
+    result = unconfigured(index, FakeEmbedder(result=vector)).retrieve(with_namespace("career"), Q)
     assert result.reason == "embedding_error" and index.calls == []
 
 
 def test_a_declared_embedding_dimension_is_enforced():
     index = FakeIndex(full_corpus())
-    retriever = PersonaKnowledgeRetriever(index, FakeEmbedder(dim=4), embedding_dimension=1024)
-    assert retriever.retrieve(with_namespace("love"), Q).reason == "embedding_error" and index.calls == []
+    retriever = unconfigured(index, FakeEmbedder(dim=4), embedding_dimension=1024)
+    assert retriever.retrieve(with_namespace("love"), Q).reason == "dimension_mismatch" and index.calls == []
+
+
+def test_a_retriever_without_a_policy_refuses_to_run_unless_explicitly_unconfigured():
+    from app.persona.knowledge import PersonaKnowledgeRetriever as Retriever
+    index = FakeIndex(full_corpus())
+    result = Retriever(index, FakeEmbedder()).retrieve(with_namespace("love"), Q)
+    assert result.failed and result.reason == "missing_configuration" and index.calls == []
 
 
 def test_an_embedder_without_a_model_id_is_refused():
     emb = FakeEmbedder()
     emb.model_id = ""
     index = FakeIndex(full_corpus())
-    assert PersonaKnowledgeRetriever(index, emb).retrieve(with_namespace("love"), Q).reason == "embedding_error"
+    assert unconfigured(index, emb).retrieve(with_namespace("love"), Q).reason == "embedding_error"
     assert index.calls == []
 
 
@@ -327,7 +334,7 @@ def test_nothing_unexpected_escapes_retrieve():
         def embed_query(self, text):
             return [0.1]
 
-    result = PersonaKnowledgeRetriever(FakeIndex(full_corpus()), Weird()).retrieve(with_namespace("love"), Q)
+    result = unconfigured(FakeIndex(full_corpus()), Weird()).retrieve(with_namespace("love"), Q)
     assert result.failed and result.reason == "backend_error"
 
 

@@ -39,12 +39,19 @@ Reason = Literal[
     "namespace_mismatch",       # failed: the response says it came from a different namespace than requested
     "persona_mismatch",         # failed: every returned chunk belonged to another persona
     "invalid_metadata",         # failed: every returned chunk had missing or malformed metadata or provenance
+    # M6.2: embedding configuration, compatibility and privacy
+    "embedding_config_missing",  # failed: no validated embedding binding for this persona
+    "model_mismatch",           # failed: the injected embedder is not the model the binding names
+    "index_mismatch",           # failed: the injected index declares a different index than the binding names
+    "dimension_mismatch",       # failed: the vector's length is not the configured dimension
+    "redaction_failed",         # failed: the query could not be made safe to send to the embedding provider
 ]
 
 FAILURE_REASONS: frozenset[str] = frozenset({
     "missing_configuration", "invalid_persona", "no_knowledge_source", "invalid_namespace",
     "strict_tier_not_enabled", "invalid_query", "embedding_error", "timeout", "backend_error",
     "malformed_response", "namespace_mismatch", "persona_mismatch", "invalid_metadata",
+    "embedding_config_missing", "model_mismatch", "index_mismatch", "dimension_mismatch", "redaction_failed",
 })
 
 

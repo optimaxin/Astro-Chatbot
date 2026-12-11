@@ -7,9 +7,11 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app.persona.knowledge import BoundedTTLCache, PersonaKnowledgeRetriever, RetrievalConfig
+from app.persona.knowledge import BoundedTTLCache, RetrievalConfig
 from app.persona.knowledge.cache import embedding_key, result_key
-from tests.persona_knowledge_helpers import PERSONAS, FakeEmbedder, FakeIndex, full_corpus, make, rec, with_namespace
+from tests.persona_knowledge_helpers import (
+    PERSONAS, FakeEmbedder, FakeIndex, full_corpus, make, rec, unconfigured, with_namespace,
+)
 
 Q = "how do I handle this situation"
 
@@ -41,8 +43,8 @@ def test_the_same_question_under_two_embedding_models_is_cached_separately():
     shared, index = BoundedTTLCache(), FakeIndex(full_corpus())
     one, two = FakeEmbedder("provider/model@1"), FakeEmbedder("provider/model@2")
     persona = with_namespace("love")
-    PersonaKnowledgeRetriever(index, one, cache=shared).retrieve(persona, Q)
-    PersonaKnowledgeRetriever(index, two, cache=shared).retrieve(persona, Q)
+    unconfigured(index, one, cache=shared).retrieve(persona, Q)
+    unconfigured(index, two, cache=shared).retrieve(persona, Q)
     assert len(one.calls) == 1 and len(two.calls) == 1 and len(index.calls) == 2
 
 
@@ -64,7 +66,7 @@ def test_a_changed_top_k_or_namespace_version_is_not_a_cache_hit():
 
 def test_failures_are_never_cached():
     index = FakeIndex(full_corpus(), raises=RuntimeError("down"))
-    retriever = PersonaKnowledgeRetriever(index, FakeEmbedder())
+    retriever = unconfigured(index, FakeEmbedder())
     persona = with_namespace("love")
     assert retriever.retrieve(persona, Q).failed
     index.raises = None
@@ -81,7 +83,7 @@ def test_a_result_with_rejected_chunks_is_not_cached_so_the_signal_keeps_firing(
 def test_a_cached_entry_for_another_persona_is_never_served():
     cache = BoundedTTLCache()
     index, emb = FakeIndex(full_corpus()), FakeEmbedder()
-    retriever = PersonaKnowledgeRetriever(index, emb, cache=cache)
+    retriever = unconfigured(index, emb, cache=cache)
     love = retriever.retrieve(with_namespace("love"), Q)
     cache.clear()
     cache.put(result_key("career", "career-v1", "fake/embed@1", Q, 4, 0.10), love)   # poisoned under career's key
@@ -113,7 +115,7 @@ def test_the_legacy_global_caches_are_not_touched():
 # ══ 7. concurrency ════════════════════════════════════════════════════
 def test_concurrent_requests_for_different_personas_never_share_content():
     index = FakeIndex(full_corpus(), delay=0.002)
-    retriever = PersonaKnowledgeRetriever(index, FakeEmbedder(),
+    retriever = unconfigured(index, FakeEmbedder(),
                                           config=RetrievalConfig(timeout_seconds=5, max_workers=16),
                                           allow_strict_tier=True)
     personas = {p: with_namespace(p) for p in PERSONAS}
@@ -158,7 +160,7 @@ def test_an_injected_empty_cache_is_the_one_that_is_used():
     """Regression: `cache or default` replaced an injected cache that was merely empty (len 0 is falsy)."""
     shared = BoundedTTLCache()
     assert len(shared) == 0
-    retriever = PersonaKnowledgeRetriever(FakeIndex(full_corpus()), FakeEmbedder(), cache=shared)
+    retriever = unconfigured(FakeIndex(full_corpus()), FakeEmbedder(), cache=shared)
     retriever.retrieve(with_namespace("love"), Q)
     assert len(shared) == 2          # the query embedding and the result
     assert {key[0] for key in shared._data} == {"emb", "res"}

@@ -93,6 +93,11 @@ class FakeEmbedder:
         return [digest[i] / 255 for i in range(self.dim)]
 
 
+def unconfigured(*args: Any, **kwargs: Any) -> PersonaKnowledgeRetriever:
+    """A retriever with no embedding/privacy policy: for tests of the isolation logic only (no redaction)."""
+    return PersonaKnowledgeRetriever(*args, allow_unconfigured=True, **kwargs)
+
+
 def full_corpus() -> dict[str, list[dict]]:
     """One namespace per persona, each holding only its own persona's chunks."""
     return {f"{p}-v1": [rec(p, 1, 0.9), rec(p, 2, 0.7), rec(p, 3, 0.5)] for p in PERSONAS}
@@ -102,6 +107,6 @@ def make(corpus=None, *, embedder=None, config: RetrievalConfig | None = None, a
          **index_kw):
     index = FakeIndex(full_corpus() if corpus is None else corpus, **index_kw)
     emb = embedder or FakeEmbedder()
-    retriever = PersonaKnowledgeRetriever(index, emb, config=config or RetrievalConfig(timeout_seconds=2.0),
-                                          allow_strict_tier=allow_strict_tier)
+    retriever = unconfigured(index, emb, config=config or RetrievalConfig(timeout_seconds=2.0),
+                             allow_strict_tier=allow_strict_tier)
     return retriever, index, emb

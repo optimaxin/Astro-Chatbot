@@ -1,0 +1,2 @@
+# The routing benchmark datasets are hash-pinned by tests; never let a checkout rewrite their line endings.
+tests/data/persona_routing*.jsonl -text

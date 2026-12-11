@@ -149,3 +149,52 @@ def test_default_persona_must_exist():
 def test_catalogue_is_read_only():
     with pytest.raises(TypeError):
         CATALOG.aliases["x"] = "astrology"  # type: ignore[index]
+
+
+# ── namespace naming (M6.1 finalisation): "<persona id>-vN", checked centrally ────────────────────────────────────
+def _with_namespace(cfg, namespace):
+    return _clone(cfg, knowledge_sources=({"kind": "namespace", "namespace": namespace, "domains": (), "top_k": 4},),
+                  capabilities={**cfg.capabilities.model_dump(), "uses_rag": True})
+
+
+@pytest.mark.parametrize("cfg,namespace", [(LOVE, "love-v1"), (LOVE, "love-v12"), (CAREER, "career-v3"),
+                                           (HEALTH, "health-v1")])
+def test_a_persona_may_own_its_own_namespace(cfg, namespace):
+    declared = _with_namespace(cfg, namespace)
+    catalog = PersonaCatalog(tuple(declared if p.id == cfg.id else p for p in (ASTROLOGY, LOVE, CAREER, HEALTH)))
+    assert catalog.get(cfg.id).knowledge_sources[0].namespace == namespace
+
+
+@pytest.mark.parametrize("cfg,namespace", [(LOVE, "career-v1"), (CAREER, "love-v1"), (HEALTH, "astrology-v1"),
+                                           (LOVE, "lovely-v1"), (LOVE, "my-love-v1"), (LOVE, "love-v1-v2"),
+                                           (LOVE, "lov-v1")])
+def test_a_namespace_belonging_to_another_persona_or_misnamed_is_rejected(cfg, namespace):
+    """Rejected even though no other persona declares that namespace (so the 'used by both' check cannot catch it)."""
+    with pytest.raises(CatalogError, match="may only own its own namespace"):
+        PersonaCatalog(tuple(_with_namespace(cfg, namespace) if p.id == cfg.id else p
+                             for p in (ASTROLOGY, LOVE, CAREER, HEALTH)))
+
+
+@pytest.mark.parametrize("namespace", ["Love v1; drop", "love", "love_v1", "", None, 7])
+def test_a_malformed_namespace_that_bypassed_source_validation_is_rejected(namespace):
+    good = _with_namespace(LOVE, "love-v1")
+    forged_source = good.knowledge_sources[0].model_copy(update={"namespace": namespace})
+    forged = good.model_copy(update={"knowledge_sources": (forged_source,)})
+    with pytest.raises(CatalogError, match="malformed namespace"):
+        PersonaCatalog((ASTROLOGY, forged, CAREER, HEALTH))
+
+
+def test_personas_without_knowledge_sources_and_the_legacy_astrology_sources_are_unaffected():
+    assert CATALOG.ids == TOP_LEVEL
+    for pid in ("love", "career", "health"):
+        assert CATALOG.get(pid).knowledge_sources == ()
+    assert [s.kind for s in CATALOG.get("astrology").knowledge_sources] == ["legacy_astrology", "premium_kb_rag"]
+    PersonaCatalog((ASTROLOGY, LOVE, CAREER, HEALTH))    # still builds
+
+
+def test_the_sharing_check_still_reports_a_shared_namespace_first():
+    src = ({"kind": "namespace", "namespace": "love-v1", "domains": (), "top_k": 4},)
+    a = _clone(LOVE, knowledge_sources=src, capabilities={**LOVE.capabilities.model_dump(), "uses_rag": True})
+    b = _clone(CAREER, knowledge_sources=src, capabilities={**CAREER.capabilities.model_dump(), "uses_rag": True})
+    with pytest.raises(CatalogError, match="used by both"):
+        PersonaCatalog((ASTROLOGY, a, b, HEALTH))

@@ -4,7 +4,8 @@
 (`app.graph.chatbot_graph.build_graph`), which is untouched, and the legacy endpoints never reach it. The new persona
 endpoint reaches only this graph, never the legacy one: for `astrology` the graph does not generate at all (see below).
 
-    validate -> open_session -> policy -+-> prepare -> generate -> quality -> humanize -> guard -> persist -> END
+    validate -> open_session -> policy -+-> retrieve -> prepare -> generate -> quality -> humanize -> attribute
+                                        |                                                               -> guard -> persist
                                         +-> END   (redirect / clarify / refuse / emergency / blocked / delegated / ...)
 
 validate        canonical persona (M1 resolver; unknown -> error). A disabled persona, or Health without its own
@@ -18,11 +19,17 @@ policy          M3 `evaluate`: emergency screen, crisis continuation, red flags,
                 restricted requests, domain classification. ONLY an `allow` continues; everything else is answered
                 from deterministic copy and the model is never called. A gated turn runs this too: an emergency (or a
                 safety-dependency failure) is answered whatever the gate; anything else ends `unavailable`.
-prepare         the persona's own prompt (`prompting`), built from that persona's definition only.
+retrieve        M6.4, only after `policy` allowed the turn: persona knowledge from that persona's own approved corpus
+                (`retrieval_stage`; `app.persona.knowledge`). Personas that declare no knowledge skip it. A retrieval that
+                cannot show it was isolated, configured and approved ends the turn `unavailable` with no model call;
+                a transient outage or an empty result continues as an ordinary turn (the table is in `retrieval_stage`).
+prepare         the persona's own prompt (`prompting`), built from that persona's definition only. Retrieved text goes in
+                the user-role message as a quoted, untrusted block, never in the system prompt.
 generate        ONE model call through the shared provider layer (`LLM.complete`). Its provider retries and fallback
                 happen inside it and feed the same stages below.
 quality         deterministic structural validation (+ an optional injected checker). Rejection -> safe reply.
 humanize        opt-in; its output is used only if it preserves every number, otherwise the original text is kept.
+attribute       appends the attribution a source's licence requires, from validated provenance, after the Humanizer.
 guard           for turns the request could not verify: `reply_scope`; then the M3 output guard, LAST. A rejected
                 reply is replaced wholesale and reported as `refused`, never as an answer.
 persist         only now, and only for an accepted answer, is the turn written to the session's memory.
@@ -52,6 +59,7 @@ from app.persona.pipeline import (
 from app.persona.policy import evaluate
 from app.persona.prompting import build_messages, build_system_prompt
 from app.persona.resolver import PersonaDisabled, PersonaNotFound, resolve_persona
+from app.persona.retrieval_stage import attribution_footer, leaks_reference_block, retrieve_for_turn
 
 log = get_logger("persona.graph")
 
@@ -80,6 +88,8 @@ class PersonaTurnResult:
     redirect_to: str | None = None
     persisted: bool = False
     generated: bool = False     # a model call was attempted
+    knowledge: str = ""         # M6.4: not_applicable|skipped|used|empty|degraded|unavailable ("" = never reached)
+    sources: tuple = ()         # M6.4: `Citation`s of the passages the model was given (validated provenance only)
     reason: str = ""
     error: str | None = None
 
@@ -111,6 +121,9 @@ class PersonaTurnState(TypedDict, total=False):
     system_prompt: str
     reply: str
     generated: bool
+    knowledge: str
+    reference_block: str
+    sources: tuple
     result: PersonaTurnResult
 
 
@@ -135,7 +148,8 @@ def build_persona_graph(deps: PersonaDeps | None = None):
         return {"result": PersonaTurnResult(
             status=status, persona_id=config.id if config else None, reply=reply,
             session_token=kw.pop("session_token", state.get("token")), new_session=state.get("new_session", False),
-            language=kw.pop("language", lang_of(state)), generated=bool(state.get("generated")), reason=reason, **kw)}
+            language=kw.pop("language", lang_of(state)), generated=bool(state.get("generated")), reason=reason,
+            knowledge=state.get("knowledge", ""), **kw)}
 
     def error(state: PersonaTurnState, code: str, reason: str = "") -> dict:
         return {"result": PersonaTurnResult(status="error", persona_id=None, reason=reason or code, error=code,
@@ -221,12 +235,24 @@ def build_persona_graph(deps: PersonaDeps | None = None):
         return {**update, **out({**state, **update}, _STATUS[decision.status], decision.reply,
                                 reason=decision.reason_code, redirect_to=decision.redirect_to, persisted=persisted)}
 
+    def retrieve(state: PersonaTurnState) -> dict:
+        config, decision = state["config"], state["decision"]
+        outcome = retrieve_for_turn(deps.knowledge, config, state["message"], scope_unverified=decision.scope_unverified)
+        update = {"knowledge": outcome.status}
+        if outcome.blocks_turn:
+            # Nothing is generated and nothing is remembered. The reason is internal (logs, tests), never in a reply.
+            return {**update, **out({**state, **update}, "unavailable", copy.refusal("unavailable", lang_of(state)),
+                                    reason="knowledge:" + outcome.reason)}
+        return {**update, "reference_block": outcome.reference_block, "sources": outcome.citations}
+
     def prepare(state: PersonaTurnState) -> dict:
         config, decision = state["config"], state["decision"]
-        unverified = decision.scope_unverified
-        return {"system_prompt": build_system_prompt(config, language=decision.language, scope_unverified=unverified),
+        unverified, block = decision.scope_unverified, state.get("reference_block", "")
+        return {"system_prompt": build_system_prompt(config, language=decision.language, scope_unverified=unverified,
+                                                     has_knowledge=bool(block)),
                 "messages": build_messages(config, state.get("history") or [], state["message"],
-                                           language=decision.language, scope_unverified=unverified)}
+                                           language=decision.language, scope_unverified=unverified,
+                                           reference_block=block)}
 
     def generate(state: PersonaTurnState) -> dict:
         update = {"generated": True}
@@ -241,10 +267,16 @@ def build_persona_graph(deps: PersonaDeps | None = None):
 
     def quality(state: PersonaTurnState) -> dict:
         why = run_quality(deps, state.get("reply"), state["config"], lang_of(state), state["system_prompt"])
+        if not why and state.get("reference_block") and leaks_reference_block(state["reply"]):
+            why = "reference_block_in_reply"
         return safe_failure(state, f"quality:{why}") if why else {}
 
     def humanize(state: PersonaTurnState) -> dict:
         return {"reply": run_humanizer(deps, state["reply"], state["config"], lang_of(state))}
+
+    def attribute(state: PersonaTurnState) -> dict:
+        footer = attribution_footer(state.get("sources") or (), lang_of(state))
+        return {"reply": f"{state['reply']}\n\n{footer}"} if footer else {}
 
     def guard(state: PersonaTurnState) -> dict:
         config, decision = state["config"], state["decision"]
@@ -257,21 +289,23 @@ def build_persona_graph(deps: PersonaDeps | None = None):
 
     def persist(state: PersonaTurnState) -> dict:
         saved = remember(state, state["message"], state["reply"])
-        return out(state, "answered", state["reply"], reason=state["decision"].reason_code, persisted=saved)
+        return out(state, "answered", state["reply"], reason=state["decision"].reason_code, persisted=saved,
+                   sources=tuple(state.get("sources") or ()))
 
     # -- wiring ---------------------------------------------------------------------------------------------------
     def then(next_node: str):
         return lambda state: END if state.get("result") is not None else next_node
 
     graph = StateGraph(PersonaTurnState)
-    for name, fn in (("validate", validate), ("open_session", open_session), ("policy", policy), ("prepare", prepare),
-                     ("generate", generate), ("quality", quality), ("humanize", humanize), ("guard", guard),
-                     ("persist", persist)):
+    for name, fn in (("validate", validate), ("open_session", open_session), ("policy", policy), ("retrieve", retrieve),
+                     ("prepare", prepare), ("generate", generate), ("quality", quality), ("humanize", humanize),
+                     ("attribute", attribute), ("guard", guard), ("persist", persist)):
         graph.add_node(name, fn)
     graph.add_edge(START, "validate")
-    for here, nxt in (("validate", "open_session"), ("open_session", "policy"), ("policy", "prepare"),
-                      ("prepare", "generate"), ("generate", "quality"), ("quality", "humanize"),
-                      ("humanize", "guard"), ("guard", "persist")):
+    for here, nxt in (("validate", "open_session"), ("open_session", "policy"), ("policy", "retrieve"),
+                      ("retrieve", "prepare"), ("prepare", "generate"), ("generate", "quality"),
+                      ("quality", "humanize"), ("humanize", "attribute"), ("attribute", "guard"),
+                      ("guard", "persist")):
         graph.add_conditional_edges(here, then(nxt), {nxt: nxt, END: END})
     graph.add_edge("persist", END)
     return graph.compile()
@@ -308,6 +342,7 @@ def run_persona_turn(owner: object, persona_id: object, message: object, *, sess
         deps.memory.end_turn(ctx.lease)
     log.info("persona turn", extra={"persona": result.persona_id, "status": result.status, "reason": result.reason,
                                     "generated": result.generated, "persisted": result.persisted,
+                                    "knowledge": result.knowledge,
                                     "new_session": result.new_session,
                                     "message_chars": len(message) if isinstance(message, str) else -1})
     return result

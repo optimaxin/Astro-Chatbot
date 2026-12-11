@@ -79,6 +79,11 @@ class PersonaDeps:
     policy: PolicyDeps | None = None
     flags: Any = None                       # passed through to the M1 resolver / M3 policy (None = process flags)
     catalog: Any = None
+    # M6.4: the persona knowledge runtime (`app.persona.knowledge.runtime.KnowledgeRuntime`). None = none configured:
+    # a persona that declares a knowledge namespace then fails closed (`unavailable`), a persona that declares none is
+    # unaffected. There is deliberately no default: production has no verified model identity, licence allow-list or
+    # approved corpus yet, so nothing may build one implicitly.
+    knowledge: Any = None
 
 
 def session_ref(token: str) -> str:

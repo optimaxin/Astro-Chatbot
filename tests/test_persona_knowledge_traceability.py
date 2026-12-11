@@ -287,9 +287,19 @@ def test_retrieved_text_never_changes_which_persona_the_result_belongs_to():
     assert result.persona_id == "career" and all(c.persona_id == "career" for c in result.chunks)
 
 
-def test_the_context_module_is_not_wired_into_the_application():
+def test_the_context_module_is_reached_only_through_the_retrieval_stage():
+    import ast
     from pathlib import Path
     root = Path(__file__).resolve().parents[1] / "app"
+
+    def imports_knowledge(path: Path) -> bool:         # real imports only: a docstring may name the package
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            names = ([a.name for a in node.names] if isinstance(node, ast.Import)
+                     else [node.module or ""] if isinstance(node, ast.ImportFrom) else [])
+            if any(n.startswith("app.persona.knowledge") for n in names):
+                return True
+        return False
+
     offenders = [p.relative_to(root).as_posix() for p in root.rglob("*.py")
-                 if "persona/knowledge" not in p.as_posix() and "app.persona.knowledge" in p.read_text(encoding="utf-8")]
-    assert offenders == [] and datetime.now(timezone.utc).year >= 2026
+                 if "persona/knowledge" not in p.as_posix() and imports_knowledge(p)]
+    assert offenders == ["persona/retrieval_stage.py"] and datetime.now(timezone.utc).year >= 2026

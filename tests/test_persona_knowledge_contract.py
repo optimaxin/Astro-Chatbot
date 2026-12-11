@@ -182,15 +182,20 @@ def test_the_source_never_names_the_legacy_namespace_index_or_settings():
         assert needle not in text
 
 
-def test_the_new_package_is_not_wired_into_anything_yet():
-    """M6.1 adds a library only: no graph, route, node or setting imports it."""
+# M6.4: the ONE module through which the persona graph reaches the knowledge package. Anything else importing it is a
+# new trust boundary and must be argued for here.
+WIRED = {"app/persona/retrieval_stage.py"}
+
+
+def test_the_new_package_is_reached_only_through_the_retrieval_stage():
+    """No route, node, legacy graph or setting imports it; the persona graph reaches it via `retrieval_stage` only."""
     offenders = []
     for path in (ROOT / "app").rglob("*.py"):
         if PKG in path.parents:
             continue
         if any(m.startswith("app.persona.knowledge") for m in _imports(path)):
             offenders.append(path.relative_to(ROOT).as_posix())
-    assert offenders == []
+    assert sorted(offenders) == sorted(WIRED)
 
 
 def test_the_catalogue_still_declares_no_knowledge_namespace_for_any_new_persona():

@@ -48,6 +48,8 @@ Reason = Literal[
     "redaction_failed",         # failed: the query could not be made safe to send to the embedding provider
     # M6.3: provenance and licensing
     "unapproved_source",        # failed: every returned chunk came from a source the eligible corpus does not cover
+    # M6.4: runtime enforcement
+    "approved_corpus_missing",  # failed: runtime retrieval was required to carry an approved corpus and has none
 ]
 
 FAILURE_REASONS: frozenset[str] = frozenset({
@@ -55,7 +57,7 @@ FAILURE_REASONS: frozenset[str] = frozenset({
     "strict_tier_not_enabled", "invalid_query", "embedding_error", "timeout", "backend_error",
     "malformed_response", "namespace_mismatch", "persona_mismatch", "invalid_metadata",
     "embedding_config_missing", "model_mismatch", "index_mismatch", "dimension_mismatch", "redaction_failed",
-    "unapproved_source",
+    "unapproved_source", "approved_corpus_missing",
 })
 
 

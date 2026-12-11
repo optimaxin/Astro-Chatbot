@@ -17,6 +17,7 @@ from app.persona.knowledge.licensing import (
 )
 from app.persona.knowledge.provenance import Provenance, ProvenanceError, parse_provenance
 from app.persona.knowledge.retriever import PersonaKnowledgeRetriever, RetrievalConfig, persona_filter
+from app.persona.knowledge.runtime import KnowledgeRuntime
 from app.persona.knowledge.startup import (
     ConfigurationError, IndexDescription, KnowledgePolicy, StartupReport, ValidatedPolicy, validate_startup,
 )
@@ -28,7 +29,7 @@ __all__ = [
     "SourceRecord", "build_eligible_corpus", "citations", "evaluate_mappings", "evaluate_source", "record_digest",
     "render_reference_block",
     "BoundedTTLCache", "ConfigurationError", "EmbeddingError", "EmbeddingProfile", "IndexDescription", "KnowledgeBinding",
-    "KnowledgeChunk", "KnowledgePolicy", "KnowledgeResult", "ModelRegistry", "ModelSpec", "PersonaKnowledgeRetriever",
+    "KnowledgeChunk", "KnowledgePolicy", "KnowledgeRuntime", "KnowledgeResult", "ModelRegistry", "ModelSpec", "PersonaKnowledgeRetriever",
     "Provenance", "ProvenanceError", "ProviderAuthorization", "ProviderSpec", "QueryEmbedder", "QueryRedactor",
     "REDACTION_VERSION", "RegexRedactorV1", "RetrievalConfig", "StartupReport", "ValidatedPolicy", "repository_default_registry",
     "parse_provenance", "persona_filter", "redact_query", "validate_startup",

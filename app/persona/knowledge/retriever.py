@@ -133,7 +133,7 @@ class PersonaKnowledgeRetriever:
                  policy: ValidatedPolicy | None = None, allow_unconfigured: bool = False,
                  config: RetrievalConfig | None = None, cache: BoundedTTLCache | None = None,
                  allow_strict_tier: bool = False, embedding_dimension: int | None = None,
-                 approved_corpus: EligibleCorpus | None = None,
+                 approved_corpus: EligibleCorpus | None = None, require_approved_corpus: bool = False,
                  clock: Callable[[], float] = time.monotonic,
                  wall_clock: Callable[[], datetime] = lambda: datetime.now(timezone.utc)) -> None:
         if policy is not None and type(policy) is not ValidatedPolicy:
@@ -148,6 +148,7 @@ class PersonaKnowledgeRetriever:
         if approved_corpus is not None and type(approved_corpus) is not EligibleCorpus:
             raise TypeError("approved_corpus must come from licensing.build_eligible_corpus(...)")
         self._corpus = approved_corpus
+        self._require_corpus = bool(require_approved_corpus)
         self._wall_clock = wall_clock
         self._allow_unconfigured = allow_unconfigured
         self._index = index
@@ -192,6 +193,8 @@ class PersonaKnowledgeRetriever:
         if isinstance(resolved, str):
             return fail(resolved)  # type: ignore[arg-type]
         namespace, source = resolved
+        if self._require_corpus and self._corpus is None:
+            return fail("approved_corpus_missing")  # runtime retrieval never runs without an approval ledger
         if self._corpus is not None and (self._corpus.persona_id != pid or self._corpus.namespace != namespace):
             return fail("invalid_namespace")       # an approval ledger for another persona's corpus is never consulted
 

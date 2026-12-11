@@ -196,6 +196,13 @@ class PersonaChatRequest(BaseModel):
         return value.strip()
 
 
+class PersonaSource(BaseModel):
+    """One document the model was shown for this reply, from validated provenance only."""
+    source_id: str
+    source_version: str
+    attribution: str | None = None
+
+
 class PersonaChatResponse(BaseModel):
     status: Literal["answered", "redirect", "clarify", "refused", "emergency", "blocked", "unavailable", "delegated",
                     "safe_failure"]
@@ -207,6 +214,9 @@ class PersonaChatResponse(BaseModel):
     requires_confirmation: bool = False
     language: Literal["en", "hi", "hinglish"] = "en"
     persisted: bool = False                        # False: the turn was not saved (memory unreachable); the reply stands
+    # M6.4: the documents the reply was grounded on. Present ONLY when knowledge was used, so every other response is
+    # byte-for-byte what it was before M6.4.
+    sources: list[PersonaSource] | None = None
 
 
 _CHAT_ERRORS = {
@@ -244,8 +254,15 @@ def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header
         code, detail = _CHAT_ERRORS.get(result.error or "", (503, "Persona chat is not available right now."))
         return JSONResponse(status_code=code, content={"error": result.error or "persona_unavailable",
                                                        "detail": detail})
-    return PersonaChatResponse(
+    response = PersonaChatResponse(
         status=result.status, persona_id=result.persona_id, reply=result.reply, session_token=result.session_token,
         new_session=result.new_session, redirect_to=result.redirect_to,
         requires_confirmation=result.redirect_to is not None,
-        language=result.language if result.language in ("en", "hi", "hinglish") else "en", persisted=result.persisted)
+        language=result.language if result.language in ("en", "hi", "hinglish") else "en", persisted=result.persisted,
+        sources=[PersonaSource(source_id=c.source_id, source_version=c.source_version,
+                               attribution=c.attribution_text if c.attribution_required else None)
+                 for c in result.sources] or None)
+    body = response.model_dump()
+    if body["sources"] is None:
+        del body["sources"]
+    return JSONResponse(content=body)

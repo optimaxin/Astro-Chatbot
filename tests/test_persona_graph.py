@@ -38,8 +38,9 @@ def test_the_persona_graph_builds_independently_of_the_legacy_graph():
 
     persona_nodes = set(build_persona_graph().get_graph().nodes) - {"__start__", "__end__"}
     legacy_nodes = set(build_graph().get_graph().nodes) - {"__start__", "__end__"}
-    assert persona_nodes == {"validate", "open_session", "policy", "prepare", "generate", "quality", "humanize", "guard",
-                             "persist"}
+    # M6.4 added `retrieve` (after policy) and `attribute` (after humanize); nothing else changed.
+    assert persona_nodes == {"validate", "open_session", "policy", "retrieve", "prepare", "generate", "quality",
+                             "humanize", "attribute", "guard", "persist"}
     # some names coincide ("generate", "humanize") but they are different functions in different modules: the persona
     # graph is built from closures in app.persona.graph, and test_the_two_graphs_cannot_reach_each_other_by_import
     # proves neither side imports the other.

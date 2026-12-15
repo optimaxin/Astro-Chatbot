@@ -1,5 +1,15 @@
 export type ParamKey = 'temperature' | 'top_p' | 'top_k' | 'max_tokens';
-export type Mode = 'kundli_chatbot' | 'direct_provider';
+export type Mode = 'kundli_chatbot' | 'direct_provider' | 'persona_chat';
+/** What a tester picks. Astrology = the Kundli chatbot; Love/Career = ai-core's persona API; Health = never available. */
+export type PersonaId = 'astrology' | 'love' | 'career' | 'health';
+export type ChatPersona = Exclude<PersonaId, 'health'>;
+
+export interface PersonaInfo {
+  id: PersonaId;
+  label: string;
+  available: boolean;
+  note?: string;
+}
 
 export interface ProviderInfo {
   id: string;
@@ -26,6 +36,7 @@ export interface Birth {
 
 export interface Catalog {
   modes: { id: Mode; label: string; available?: boolean }[];
+  personas?: PersonaInfo[];
   chatbot: { styles: { id: string; name: string }[]; sample_birth: Birth };
   providers: ProviderInfo[];
   models: ModelInfo[];
@@ -153,6 +164,16 @@ export interface AiCoreMeta {
   birth?: Birth;
 }
 
+export interface PersonaMeta {
+  persona?: string;
+  status?: string;
+  new_session?: boolean;
+  redirect_to?: string | null;
+  language?: string;
+  persisted?: boolean;
+  sources?: number;
+}
+
 export interface Experiment {
   id: number;
   created_at: number;
@@ -176,6 +197,7 @@ export interface Experiment {
     params_ignored?: string[];
     response_style?: string;
     birth?: Birth;
+    persona?: string;
     messages: { role: string; content: string }[];
   } | null;
   status: 'pending' | 'success' | 'failed';
@@ -213,6 +235,7 @@ export interface Experiment {
     cost_source?: string | null;
     ttft_note?: string;
     ai_core?: AiCoreMeta;
+    persona?: PersonaMeta;
   } | null;
 }
 
@@ -222,6 +245,7 @@ export interface ExperimentSummary {
   mode: Mode;
   provider: string;
   model: string;
+  model_requested?: string | null;
   user_prompt: string;
   status: 'pending' | 'success' | 'failed';
   total_tokens: number | null;
@@ -234,6 +258,7 @@ export interface ExperimentSummary {
 
 export interface PlaygroundConfig {
   mode: Mode;
+  persona: ChatPersona;
   // Kundli Chatbot
   style: string; // 'auto' = decided by the chatbot, as on the website
   birth: Birth;

@@ -8,7 +8,7 @@ import type { ExperimentFilters, Row } from './store';
 import { addDays, dayKey, dayStart } from './time';
 
 export const STATUSES = ['success', 'failed', 'pending'] as const;
-export const MODES = ['kundli_chatbot', 'direct_provider'] as const;
+export const MODES = ['kundli_chatbot', 'direct_provider', 'persona_chat'] as const;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export class FilterError extends Error {}
@@ -29,7 +29,7 @@ export function parseFilters(raw: RawFilters, tz: string): ExperimentFilters {
     f[key] = dayStart(addDays(value, shift), tz);
   }
   if (raw.status && !(STATUSES as readonly string[]).includes(raw.status)) throw new FilterError("status must be 'success', 'failed' or 'pending'.");
-  if (raw.mode && !(MODES as readonly string[]).includes(raw.mode)) throw new FilterError("mode must be 'kundli_chatbot' or 'direct_provider'.");
+  if (raw.mode && !(MODES as readonly string[]).includes(raw.mode)) throw new FilterError("mode must be 'kundli_chatbot', 'direct_provider' or 'persona_chat'.");
   for (const key of ['provider', 'model', 'status', 'mode', 'tester', 'session_id', 'q'] as const) {
     const v = raw[key]?.trim();
     if (v) f[key] = v.slice(0, 200);

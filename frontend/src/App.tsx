@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, randomId, session } from './api';
-import type { Catalog, ChatTurn, Experiment, ExperimentSummary, ParamKey, PlaygroundConfig, Tester } from './types';
+import type {
+  Birth, Catalog, ChatPersona, ChatTurn, Experiment, ExperimentSummary, ParamKey, PersonaInfo, PlaygroundConfig, Tester,
+} from './types';
+import BirthStep from './components/BirthStep';
+import PersonaTabs from './components/PersonaTabs';
 import ConfigPanel from './components/ConfigPanel';
 import ChatPanel, { type Turn } from './components/ChatPanel';
 import TokenMeter from './components/TokenMeter';
@@ -22,6 +26,7 @@ function defaultConfig(catalog: Catalog): PlaygroundConfig {
   return {
     // The Kundli chatbot is what this playground exists to test, so it is the default.
     mode: chatbotUp ? 'kundli_chatbot' : 'direct_provider',
+    persona: 'astrology',
     style: 'auto',
     birth: catalog.chatbot.sample_birth,
     provider: provider?.id ?? '',
@@ -71,6 +76,34 @@ function bubbleTextsFor(exp: Experiment): string[] {
   return [exp.response ?? ''];
 }
 
+const CHAT_PERSONAS: ChatPersona[] = ['astrology', 'love', 'career'];
+const FALLBACK_PERSONAS: PersonaInfo[] = [
+  { id: 'astrology', label: 'Astrology', available: true },
+  { id: 'love', label: 'Love', available: false },
+  { id: 'career', label: 'Career', available: false },
+  { id: 'health', label: 'Health', available: false, note: 'Not available for testing yet.' },
+];
+
+interface Thread { conversationId: string; turns: Turn[] }
+/** One independent conversation per persona: switching persona never moves messages, memory or sessions across. */
+const freshThreads = (): Record<ChatPersona, Thread> =>
+  Object.fromEntries(CHAT_PERSONAS.map((p): [ChatPersona, Thread] => [p, { conversationId: randomId(`c${p.slice(0, 3)}`), turns: [] }])) as
+    unknown as Record<ChatPersona, Thread>;
+
+const PERSONA_STATUS_TAGS = new Set(['refused', 'emergency', 'redirect', 'clarify', 'blocked', 'unavailable']);
+
+// Birth details from onboarding, kept for this browser tab and this tester session only.
+const birthKey = (sessionId: string) => `playground.birth.${sessionId}`;
+function loadBirth(sessionId: string): { birth: Birth; placeId?: string } | null {
+  try {
+    const raw = sessionStorage.getItem(birthKey(sessionId));
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+function saveBirth(sessionId: string, birth: Birth, placeId?: string) {
+  try { sessionStorage.setItem(birthKey(sessionId), JSON.stringify({ birth, placeId })); } catch { /* storage unavailable */ }
+}
+
 function readTheme(): 'light' | 'dark' {
   try {
     const saved = localStorage.getItem('playground.theme');
@@ -84,8 +117,8 @@ export default function App() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
   const [config, setConfig] = useState<PlaygroundConfig | null>(null);
   const [fatal, setFatal] = useState('');
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [conversationId, setConversationId] = useState(() => randomId('c'));
+  const [threads, setThreads] = useState<Record<ChatPersona, Thread>>(freshThreads);
+  const [birthDone, setBirthDone] = useState(false);
   const [experiments, setExperiments] = useState<Record<number, Experiment>>({});
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
@@ -108,13 +141,19 @@ export default function App() {
   const reset = useCallback(() => {
     setCatalog(null);
     setConfig(null);
-    setTurns([]);
+    setThreads(freshThreads());
+    setBirthDone(false);
     setExperiments({});
     setSelectedId(null);
     setHistory([]);
     setFatal('');
     setEvalError('');
-    setConversationId(randomId('c'));
+  }, []);
+
+  const persona: ChatPersona = config?.persona ?? 'astrology';
+  const turns = threads[persona].turns;
+  const setTurnsFor = useCallback((p: ChatPersona, update: (prev: Turn[]) => Turn[]) => {
+    setThreads(prev => ({ ...prev, [p]: { ...prev[p], turns: update(prev[p].turns) } }));
   }, []);
 
   // A 401 anywhere means the server-side session is gone: ask for the name again.
@@ -135,7 +174,12 @@ export default function App() {
   useEffect(() => {
     if (!tester) return;
     api.models()
-      .then(c => { setCatalog(c); setConfig(prev => prev ?? defaultConfig(c)); })
+      .then(c => {
+        setCatalog(c);
+        const saved = loadBirth(tester.session_id);
+        setBirthDone(Boolean(saved));
+        setConfig(prev => prev ?? { ...defaultConfig(c), ...(saved ? { birth: saved.birth, placeId: saved.placeId } : {}) });
+      })
       .catch(err => { if (!handleAuthError(err)) setFatal(err.message); });
   }, [tester, handleAuthError]);
 
@@ -156,19 +200,25 @@ export default function App() {
 
   const send = async (message: string) => {
     if (!config) return;
-    const kundli = config.mode === 'kundli_chatbot';
+    // Captured now: the reply belongs to the persona it was sent to, even if the tester switches meanwhile.
+    const target = config.persona;
+    const thread = threads[target];
+    const kundli = target === 'astrology' && config.mode === 'kundli_chatbot';
+    const personaApi = target === 'love' || target === 'career';
     const params = Object.fromEntries(
       PARAM_KEYS.filter(k => config.enabled[k]).map(k => [k, config.params[k]]),
     ) as Partial<Record<ParamKey, number>>;
-    const history = historyFrom(turns);
-    setTurns(prev => [...prev, { key: turnKey(), role: 'user', content: message }]);
+    const history = historyFrom(thread.turns);
+    setTurnsFor(target, prev => [...prev, { key: turnKey(), role: 'user', content: message }]);
     setLoading(true);
     setEvalError('');
     // A new message while the previous reply is still revealing its bubbles: show the rest of it at once.
     deliveryRef.current?.flush();
     try {
-      const base = { message, request_id: randomId('r'), conversation_id: conversationId };
-      const exp = await api.chat(kundli
+      const base = { message, request_id: randomId('r'), conversation_id: thread.conversationId };
+      const exp = await api.chat(personaApi
+        ? { ...base, mode: 'persona_chat', persona: target }
+        : kundli
         ? { ...base, mode: 'kundli_chatbot', style: config.style === 'auto' ? null : config.style, birth: config.birth }
         : {
           ...base, mode: 'direct_provider', provider: config.provider, model: config.model,
@@ -180,35 +230,62 @@ export default function App() {
         const turnId = randomId('tg');
         // `let`, not `const`: a one-bubble reply finishes synchronously, before deliverBubbles has returned.
         let handle: DeliveryHandle | null = null;
+        const outcome = exp.metadata?.persona?.status;
+        const tag = outcome && PERSONA_STATUS_TAGS.has(outcome) ? outcome : undefined;
+        let tagged = false;
         handle = deliverBubbles(bubbleTextsFor(exp), {
-          onShow: text => setTurns(prev => [...prev, { key: turnKey(), role: 'assistant', content: text, experimentId: exp.id, turnId }]),
+          onShow: text => {
+            const first = !tagged;
+            tagged = true;
+            setTurnsFor(target, prev => [...prev, {
+              key: turnKey(), role: 'assistant', content: text, experimentId: exp.id, turnId, tag: first ? tag : undefined,
+            }]);
+          },
           onTyping: setPacing,
           onDone: () => { if (deliveryRef.current === handle) deliveryRef.current = null; },
         }, { reducedMotion: prefersReducedMotion() });
         if (!handle.finished) deliveryRef.current = handle;
+        const suggested = exp.metadata?.persona?.redirect_to;
+        if (suggested && suggested !== target) {
+          const info = (catalog?.personas ?? FALLBACK_PERSONAS).find(p => p.id === suggested);
+          setTurnsFor(target, prev => [...prev, {
+            key: turnKey(), role: 'notice', content: info?.available
+              ? `The persona suggests ${info.label} for this question. Switch with the tabs above — it starts its own conversation; nothing from here is carried over.`
+              : 'The persona suggests a different persona that is not available in this playground.',
+          }]);
+        }
       } else {
-        setTurns(prev => [...prev, { key: turnKey(), role: 'error', content: `Generation failed — ${exp.error}`, experimentId: exp.id }]);
+        setTurnsFor(target, prev => [...prev, { key: turnKey(), role: 'error', content: `Generation failed — ${exp.error}`, experimentId: exp.id }]);
       }
       if (exp.status === 'success' && config.autoEvaluate) void runEvaluation(exp.id);
     } catch (err) {
       if (!handleAuthError(err)) {
         const text = err instanceof Error ? err.message : 'Request failed.';
-        setTurns(prev => [...prev, { key: turnKey(), role: 'error', content: text }]);
+        setTurnsFor(target, prev => [...prev, { key: turnKey(), role: 'error', content: text }]);
       }
     } finally {
       setLoading(false);
     }
   };
 
+  // Starts over in the CURRENT persona only; the other personas' conversations are untouched.
   const newConversation = useCallback(() => {
     deliveryRef.current?.cancel();
     deliveryRef.current = null;
     setPacing(false);
-    setTurns([]);
+    setThreads(prev => ({ ...prev, [persona]: { conversationId: randomId(`c${persona.slice(0, 3)}`), turns: [] } }));
     setSelectedId(null);
-    setConversationId(randomId('c'));
     setEvalError('');
-  }, []);
+  }, [persona]);
+
+  const switchPersona = useCallback((next: ChatPersona) => {
+    if (!config || next === config.persona) return;
+    // Finish revealing the current reply into its own thread, then show the other persona's own conversation.
+    deliveryRef.current?.flush();
+    setSelectedId(null);
+    setEvalError('');
+    setConfig({ ...config, persona: next, mode: next === 'astrology' ? 'kundli_chatbot' : 'persona_chat' });
+  }, [config]);
 
   const openHistory = useCallback(async () => {
     setHistoryOpen(true);
@@ -233,7 +310,13 @@ export default function App() {
         ? (exp.effective_request?.messages ?? []).slice(0, -1).filter(m => m.role !== 'system')
         : [];
       const turnId = randomId('tg');
-      setTurns([
+      const reopened: ChatPersona = exp.mode === 'persona_chat'
+        ? (exp.model_requested === 'career' ? 'career' : 'love')
+        : 'astrology';
+      // A reopened past exchange is shown read-only in a NEW conversation of its persona, so a follow-up never
+      // silently continues a different conversation's memory.
+      setThreads(prev => ({ ...prev, [reopened]: { conversationId: randomId(`c${reopened.slice(0, 3)}`), turns: [] } }));
+      setTurnsFor(reopened, () => [
         ...prior.map(m => ({ key: turnKey(), role: m.role as 'user' | 'assistant', content: m.content })),
         { key: turnKey(), role: 'user', content: exp.user_prompt },
         // Reopening shows every bubble of a past reply at once — the staggered
@@ -243,9 +326,11 @@ export default function App() {
           : [{ key: turnKey(), role: 'error' as const, content: `Generation failed — ${exp.error}`, experimentId: exp.id }]),
       ]);
       setSelectedId(exp.id);
-      setConfig(prev => prev && (exp.mode === 'kundli_chatbot'
+      setConfig(prev => prev && (exp.mode === 'persona_chat'
+        ? { ...prev, mode: 'persona_chat', persona: reopened }
+        : exp.mode === 'kundli_chatbot'
         ? {
-          ...prev, mode: 'kundli_chatbot',
+          ...prev, mode: 'kundli_chatbot', persona: 'astrology',
           style: exp.params?.response_style ?? 'auto',
           birth: exp.effective_request?.birth ?? prev.birth,
         }
@@ -286,6 +371,24 @@ export default function App() {
   if (tester === null) {
     return <Welcome onStart={async name => { setTester(await session.start(name)); }} />;
   }
+  if (catalog && config && !birthDone) {
+    const sample = catalog.chatbot.sample_birth;
+    return (
+      <BirthStep
+        testerName={tester.tester_name}
+        initial={{ ...sample, date: '', time: '', placeLabel: '' }}
+        sample={sample}
+        locationEnabled={Boolean(catalog.location?.enabled)}
+        onContinue={(birth, placeId) => {
+          saveBirth(tester.session_id, birth, placeId);
+          setConfig({ ...config, birth, placeId });
+          setBirthDone(true);
+        }}
+      />
+    );
+  }
+  const personas = catalog?.personas ?? FALLBACK_PERSONAS;
+  const personaLabel = personas.find(p => p.id === persona)?.label ?? 'Assistant';
 
   return (
     <div className="app">
@@ -308,6 +411,8 @@ export default function App() {
       {!catalog || !config ? (
         !fatal && <p className="empty center">Loading models…</p>
       ) : (
+        <>
+        <PersonaTabs personas={personas} active={persona} disabled={loading} onSelect={switchPersona} />
         <div className="layout">
           <ConfigPanel catalog={catalog} config={config} onChange={setConfig} disabled={loading} onAuthError={handleAuthError} />
           <ChatPanel
@@ -317,6 +422,8 @@ export default function App() {
             selectedId={selectedId}
             selected={selected}
             mode={config.mode}
+            persona={persona}
+            personaLabel={personaLabel}
             onSelect={id => { setSelectedId(id); setEvalError(''); }}
             onSend={send}
             onNewConversation={newConversation}
@@ -333,6 +440,7 @@ export default function App() {
             <FeedbackPanel experiment={selected} onSave={saveFeedback} />
           </aside>
         </div>
+        </>
       )}
 
       <HistoryDrawer open={historyOpen} items={history} loading={historyLoading}

@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Experiment, Mode } from '../types';
+import type { ChatPersona, Experiment, Mode } from '../types';
 
 export interface Turn {
   key: string;
-  role: 'user' | 'assistant' | 'error';
+  role: 'user' | 'assistant' | 'error' | 'notice';
   content: string;
+  /** Persona outcome worth flagging on the bubble (refused, emergency, redirect, ...). */
+  tag?: string;
   experimentId?: number;
   /** Groups the bubbles of one multi-bubble reply together (same experiment, several Turn entries). */
   turnId?: string;
@@ -18,12 +20,16 @@ interface Props {
   selectedId: number | null;
   selected: Experiment | null;
   mode: Mode;
+  persona: ChatPersona;
+  personaLabel: string;
   onSelect: (experimentId: number) => void;
   onSend: (message: string) => void;
   onNewConversation: () => void;
 }
 
-export default function ChatPanel({ turns, loading, pacing, selectedId, selected, mode, onSelect, onSend, onNewConversation }: Props) {
+export default function ChatPanel({
+  turns, loading, pacing, selectedId, selected, mode, persona, personaLabel, onSelect, onSend, onNewConversation,
+}: Props) {
   const [draft, setDraft] = useState('');
   const [showRequest, setShowRequest] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
@@ -44,7 +50,7 @@ export default function ChatPanel({ turns, loading, pacing, selectedId, selected
   return (
     <main className="panel chat" aria-label="Chat test area">
       <div className="chat-toolbar">
-        <span className="section-title">Conversation</span>
+        <span className="section-title">Conversation · {personaLabel}</span>
         <div className="toolbar-actions">
           <button className="btn ghost" onClick={() => setShowRequest(s => !s)} disabled={!selected}>
             {showRequest ? 'Hide request' : 'Inspect request'}
@@ -61,7 +67,9 @@ export default function ChatPanel({ turns, loading, pacing, selectedId, selected
             #{selected.id} ·{' '}
             {selected.effective_request.mode === 'kundli_chatbot'
               ? `${selected.effective_request.endpoint ?? 'POST /chat'} (Kundli chatbot) · answered by ${selected.provider} / ${selected.model}`
-              : `${selected.provider} · ${selected.effective_request.model}`}
+              : selected.effective_request.mode === 'persona_chat'
+                ? `${selected.effective_request.endpoint ?? 'POST /api/v1/personas/chat'} · ${selected.effective_request.persona} persona`
+                : `${selected.provider} · ${selected.effective_request.model}`}
           </div>
           {(selected.effective_request.params_ignored?.length ?? 0) > 0 && (
             <p className="hint warn">
@@ -77,7 +85,13 @@ export default function ChatPanel({ turns, loading, pacing, selectedId, selected
                   messages: selected.effective_request.messages,
                   note: 'The chatbot adds its own system instructions, chart data, knowledge and memory.',
                 }
-                : { params: selected.effective_request.params_sent, messages: selected.effective_request.messages },
+                : selected.effective_request.mode === 'persona_chat'
+                  ? {
+                    persona: selected.effective_request.persona,
+                    messages: selected.effective_request.messages,
+                    note: 'The persona adds its own instructions, safety policy and conversation memory. Sent by the playground server with a short-lived tester sign-in; your browser never talks to the AI service.',
+                  }
+                  : { params: selected.effective_request.params_sent, messages: selected.effective_request.messages },
               null,
               2,
             )}
@@ -88,11 +102,17 @@ export default function ChatPanel({ turns, loading, pacing, selectedId, selected
       <div className="messages" ref={listRef}>
         {turns.length === 0 && (
           <div className="empty-chat">
-            <p className="empty-title">{mode === 'kundli_chatbot' ? 'Test the Kundli chatbot' : 'Start an experiment'}</p>
+            <p className="empty-title">
+              {mode === 'persona_chat' ? `Test the ${personaLabel} persona` : mode === 'kundli_chatbot' ? 'Test the Kundli chatbot' : 'Start an experiment'}
+            </p>
             <p className="empty">
-              {mode === 'kundli_chatbot'
-                ? 'Check the birth details on the left, then ask a question as a website visitor would.'
-                : 'Pick a model, adjust the prompt on the left, and send a message.'}
+              {mode === 'persona_chat'
+                ? (persona === 'love'
+                  ? 'Ask about a relationship, as a real user would — in English, Hindi or Hinglish.'
+                  : 'Ask about a job, interview or workplace situation, as a real user would — in English, Hindi or Hinglish.')
+                : mode === 'kundli_chatbot'
+                  ? 'Check the birth details on the left, then ask a question as a website visitor would.'
+                  : 'Pick a model, adjust the prompt on the left, and send a message.'}
             </p>
           </div>
         )}
@@ -101,8 +121,9 @@ export default function ChatPanel({ turns, loading, pacing, selectedId, selected
           return (
             <div key={t.key} className={`msg msg-${t.role}`}>
               <div className="msg-meta">
-                {t.role === 'user' ? 'User' : t.role === 'assistant' ? 'Assistant' : 'Error'}
+                {t.role === 'user' ? 'User' : t.role === 'assistant' ? personaLabel : t.role === 'notice' ? 'Note' : 'Error'}
                 {t.experimentId != null && t.role !== 'user' && <span className="mono"> · #{t.experimentId}</span>}
+                {t.tag && <span className={`chip tag-${t.tag}`}>{t.tag.replace('_', ' ')}</span>}
               </div>
               <div
                 className={`bubble ${clickable ? 'clickable' : ''} ${selectedId === t.experimentId && clickable ? 'selected' : ''}`}
@@ -118,7 +139,7 @@ export default function ChatPanel({ turns, loading, pacing, selectedId, selected
         })}
         {(loading || pacing) && (
           <div className="msg msg-assistant">
-            <div className="msg-meta">Assistant</div>
+            <div className="msg-meta">{personaLabel}</div>
             <div className="bubble typing" aria-label={loading ? 'Generating' : 'Typing'}><span /><span /><span /></div>
           </div>
         )}

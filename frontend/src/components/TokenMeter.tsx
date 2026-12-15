@@ -42,6 +42,7 @@ export default function TokenMeter({ experiment: e, loading }: Props) {
   const meta = e.metadata ?? {};
   const core = meta.ai_core;
   const kundli = e.mode === 'kundli_chatbot';
+  const persona = e.mode === 'persona_chat';
   const tokensKnown = e.input_tokens != null && e.output_tokens != null;
   const max = Math.max(e.input_tokens ?? 0, e.output_tokens ?? 0);
   const breakdown = meta.prompt_breakdown_estimate ?? {};
@@ -55,9 +56,10 @@ export default function TokenMeter({ experiment: e, loading }: Props) {
       </div>
       <p className="meter-model mono">
         {kundli ? 'Kundli Chatbot' : meta.provider_name ?? e.provider}
-        {e.provider !== 'unknown' ? ` · ${kundli ? `${e.provider} / ` : ''}${e.model}` : ''}
+        {e.provider !== 'unknown' && !persona ? ` · ${kundli ? `${e.provider} / ` : ''}${e.model}` : ''}
       </p>
       {kundli && <p className="hint">Provider and model are what the chatbot itself reports it used for this reply.</p>}
+      {persona && <p className="hint">The persona API does not report its model, tokens or cost, so none are shown or estimated. Latency is measured here.</p>}
 
       {e.status === 'failed' ? (
         <div className="notice error">

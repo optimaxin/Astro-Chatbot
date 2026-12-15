@@ -108,7 +108,9 @@ export const paramsSchema = z.object({
 export function chatSchema(maxChars: number) {
   const text = z.string().max(maxChars);
   return z.object({
-    mode: z.enum(['kundli_chatbot', 'direct_provider']),
+    mode: z.enum(['kundli_chatbot', 'direct_provider', 'persona_chat']),
+    // persona_chat only. Validated against the playground's own allow-list in the route (Health is refused there).
+    persona: z.string().regex(/^[a-z_]{1,32}$/, 'persona is malformed').optional(),
     message: text.refine((v) => v.trim().length > 0, 'message must not be blank'),
     request_id: z.string().regex(ID, 'request_id is malformed'),
     conversation_id: z.string().regex(ID, 'conversation_id is malformed'),

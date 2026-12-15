@@ -55,6 +55,24 @@ export async function setAicoreToken(sql: Sql, id: string, token: string) {
   await sql`update playground.sessions set aicore_session_token = ${token} where id = ${id}`;
 }
 
+// ── persona sessions (ai-core persona API; Love / Career only) ─────────
+export async function getPersonaSessionToken(sql: Sql, sessionId: string, persona: string, conversationId: string) {
+  const [row] = await sql`
+    select aicore_session_token from playground.persona_sessions
+    where session_id = ${sessionId} and persona = ${persona} and conversation_id = ${conversationId}`;
+  return (row?.aicore_session_token as string | null | undefined) ?? null;
+}
+
+export async function setPersonaSessionToken(
+  sql: Sql, sessionId: string, persona: string, conversationId: string, token: string | null,
+) {
+  await sql`
+    insert into playground.persona_sessions (session_id, persona, conversation_id, aicore_session_token)
+    values (${sessionId}, ${persona}, ${conversationId}, ${token})
+    on conflict (session_id, persona, conversation_id)
+    do update set aicore_session_token = excluded.aicore_session_token, updated_at = now()`;
+}
+
 export async function countSessionsSince(sql: Sql, ipHash: string, sinceSec: number) {
   const [row] = await sql`
     select count(*)::int as n from playground.sessions
@@ -68,7 +86,7 @@ export interface PendingExperiment {
   session_id: string;
   tester_name: string;
   ip_hash: string | null;
-  mode: 'kundli_chatbot' | 'direct_provider';
+  mode: 'kundli_chatbot' | 'direct_provider' | 'persona_chat';
   provider: string;
   model: string;
   model_requested: string | null;
@@ -159,7 +177,7 @@ export async function getOwnedExperiment(sql: Sql, id: number, sessionId: string
 
 export async function listForSession(sql: Sql, sessionId: string, limit: number, offset: number) {
   const rows = await sql`
-    select id, created_at, session_id, tester_name, mode, provider, model, user_prompt, status, total_tokens,
+    select id, created_at, session_id, tester_name, mode, provider, model, model_requested, user_prompt, status, total_tokens,
            total_cost, currency, latency_ms, evaluation_overall, human_rating
     from playground.experiments where session_id = ${sessionId}
     order by id desc limit ${limit} offset ${offset}`;
@@ -341,7 +359,7 @@ export async function searchExperiments(sql: Sql, f: ExperimentFilters, limit: n
   const [counted] = await sql`select count(*)::int as total from playground.experiments ${where}`;
   const total = counted!.total as number;
   const rows = await sql`
-    select id, created_at, request_id, session_id, tester_name, mode, provider, model,
+    select id, created_at, request_id, session_id, tester_name, mode, provider, model, model_requested,
            left(user_prompt, 160) as prompt_preview, left(response, 160) as response_preview,
            input_tokens, output_tokens, total_tokens, total_cost, currency, latency_ms, status, error,
            evaluation_overall, human_rating

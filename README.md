@@ -64,7 +64,7 @@ worker/       The API (the folder keeps its old name because the Cloudflare conf
   src/node/     Express server (main.ts = entry point, server.ts = app)
   migrations/   SQL for the `playground` schema
   scripts/      migrate.mjs, hash-password.mjs, smoke.mjs
-  tests/        130 tests against a real Postgres
+  tests/        tests against a real Postgres
 ```
 
 ## Deploy to Render Free
@@ -91,6 +91,23 @@ ai-core, and the provider keys you want testers to use.
 
 Later changes: push to the `playground` branch and Render redeploys. Rollback is one click in Render's *Events* tab.
 
+### Persona testing (Astrology / Love / Career)
+
+Testers pick a persona after onboarding (name, then birth details). Astrology is the existing Kundli chatbot
+(`POST /chat`, unchanged). Love and Career call ai-core's persona API from this server only — the browser never talks to
+ai-core and never sees the tester secret, the tester token or the persona session token. Health is shown as unavailable
+and refused by the server. Each persona keeps its own conversation; switching never carries anything across.
+
+Love and Career need, in this order:
+1. ai-core deployed from the branch with tester auth (`app/api/tester_auth.py`), with `MULTI_PERSONA_ENABLED=true`,
+   `PERSONA_CHAT_ENABLED=true`, `PERSONA_LOVE_ENABLED=true`, `PERSONA_CAREER_ENABLED=true`,
+   `PLAYGROUND_TESTER_AUTH_ENABLED=true` and `PLAYGROUND_TESTER_SECRET=<32+ random chars>`. Keep
+   `PERSONA_HEALTH_ENABLED` / `PERSONA_HEALTH_CHAT_ENABLED` off. ai-core also needs its Redis configured for persona memory.
+2. `npm run migrate` here (applies `0003_persona_chat.sql`).
+3. `PLAYGROUND_TESTER_SECRET` on this service, the same value as ai-core's.
+
+Until then Love/Career show as offline, or a turn fails with a message naming the missing piece; nothing is bypassed.
+
 ### Environment variables
 
 | Variable | Required | Value |
@@ -99,6 +116,7 @@ Later changes: push to the `playground` branch and Render redeploys. Rollback is
 | `SESSION_SECRET` | yes | 16+ random characters (Render generates it). Changing it signs admin out and resets client-address hashes. |
 | `ADMIN_PASSWORD_HASH` | for `/admin` | Output of `npm run hash-password` (`$argon2id$…`). Unset = admin login disabled. |
 | `AI_CORE_URL` | for Kundli mode | Public ai-core URL, no trailing slash. Unset = that mode is shown as unavailable. |
+| `PLAYGROUND_TESTER_SECRET` | for Love / Career | The same 32+ character value as ai-core's `PLAYGROUND_TESTER_SECRET`. Server-side only; it mints short-lived tester tokens at ai-core's `POST /api/v1/testers/token`. Unset = Love and Career are shown as offline (Astrology is unaffected). Needs migration `0003_persona_chat.sql` and an ai-core deployment with tester auth (see below). |
 | `TREDEV_BACKEND_URL` | for Reference Kundli & location | Public Tredev backend URL, no trailing slash. Used for Reference Kundli (`POST /api/calculators/kundli-full` — the same calculator ai-core itself uses, never a second engine) **and** birthplace search (`GET /place-suggest`, `/place-resolve` — the backend's own existing Amazon Location Service integration; the playground holds no AWS key of its own). Unset = Reference Kundli generation returns 503 and location search is hidden. |
 | `NVIDIA_API_KEY` | recommended | NVIDIA models, the AI evaluator, **and** the claim-extraction step of response verification. |
 | `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | optional | Unset = that provider's models are hidden. |

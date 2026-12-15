@@ -31,7 +31,7 @@ export interface Analytics {
 
 export interface Row {
   id: number; created_at: number; request_id: string; session_id: string;
-  tester_name: string; mode: 'kundli_chatbot' | 'direct_provider'; provider: string; model: string;
+  tester_name: string; mode: 'kundli_chatbot' | 'direct_provider' | 'persona_chat'; provider: string; model: string; model_requested?: string | null;
   prompt_preview: string; response_preview: string | null;
   input_tokens: number | null; output_tokens: number | null; total_tokens: number | null;
   total_cost: number | null; currency: string | null; latency_ms: number | null;

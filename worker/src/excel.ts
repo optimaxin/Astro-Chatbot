@@ -102,7 +102,7 @@ function addSheet(
 const usd = (c: Record<string, number>) => c.USD ?? null;
 const otherCurrencies = (c: Record<string, number>) =>
   Object.entries(c).filter(([k]) => k !== 'USD').map(([k, v]) => `${v.toFixed(6)} ${k}`).join(', ') || null;
-const modeLabel = (m: string) => (m === 'kundli_chatbot' ? 'Kundli Chatbot' : 'Direct provider');
+const modeLabel = (m: string) => (m === 'kundli_chatbot' ? 'Kundli Chatbot' : m === 'persona_chat' ? 'Persona chat' : 'Direct provider');
 
 export async function buildWorkbook(
   rows: Row[], filterNote: string, tz: string, referenceKundlis: Row[] = [], claimVerifications: Row[] = [],

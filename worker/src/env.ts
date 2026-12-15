@@ -16,6 +16,9 @@ export interface Env {
   SESSION_SECRET: string;
   ADMIN_PASSWORD_HASH?: string;
   AI_CORE_URL?: string;
+  // Shared with ai-core's PLAYGROUND_TESTER_SECRET (>= 32 chars). Lets this server mint short-lived tester tokens for
+  // the Love/Career persona API. Server-side only: never sent to the browser.
+  PLAYGROUND_TESTER_SECRET?: string;
   TREDEV_BACKEND_URL?: string;
   NVIDIA_API_KEY?: string;
   GEMINI_API_KEY?: string;

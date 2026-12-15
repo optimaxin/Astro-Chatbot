@@ -19,7 +19,7 @@ export async function adminHash(password = ADMIN_PASSWORD) {
 export const sql = postgres(DB_URL, { max: 4, onnotice: () => {} });
 
 export async function resetDb() {
-  await sql`truncate playground.claim_verifications, playground.reference_kundlis,
+  await sql`truncate playground.persona_sessions, playground.claim_verifications, playground.reference_kundlis,
             playground.experiments, playground.sessions, playground.admin_sessions, playground.audit_logs
             restart identity cascade`;
 }

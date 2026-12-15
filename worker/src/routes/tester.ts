@@ -15,6 +15,7 @@ import { locationEnabled, resolvePlace, suggestPlaces } from '../location';
 import {
   chatbotStyles, generateChatbot, generateDirect, ProviderError, type Generation, type Message,
 } from '../providers';
+import { generatePersona, isPersonaApiId, personaChatConfigured } from '../persona';
 import * as store from '../store';
 import { startOfToday } from '../time';
 import { verifyReply } from '../verification';
@@ -90,6 +91,14 @@ playground.get('/models', async (c) => {
     // "only Kundli Chatbot testing should be visible".
     modes: [
       { id: 'kundli_chatbot', label: catalog.chatbot.label, available: Boolean(env.AI_CORE_URL?.trim()) },
+    ],
+    // What a tester can pick. Astrology is the Kundli chatbot above; Love/Career go through ai-core's persona API;
+    // Health is listed only so the UI can show it as unavailable — the server refuses it whatever the browser sends.
+    personas: [
+      { id: 'astrology', label: 'Astrology', available: Boolean(env.AI_CORE_URL?.trim()) },
+      { id: 'love', label: 'Love', available: personaChatConfigured(env) },
+      { id: 'career', label: 'Career', available: personaChatConfigured(env) },
+      { id: 'health', label: 'Health', available: false, note: 'Not available for testing yet.' },
     ],
     chatbot: { styles: await chatbotStyles(env, catalog.chatbot.fallback_styles), sample_birth: catalog.chatbot.sample_birth },
     providers: catalog.providers.map((p) => ({
@@ -179,7 +188,49 @@ playground.post('/chat', async (c) => {
   let pending: store.PendingExperiment;
   let run: (sql: Sql) => Promise<Partial<Record<string, unknown>>>;
 
-  if (body.mode === 'kundli_chatbot') {
+  if (body.mode === 'persona_chat') {
+    const persona = body.persona;
+    if (persona === 'health') throw fail(403, 'The Health persona is not available in this playground.');
+    if (!isPersonaApiId(persona)) throw fail(422, 'persona must be one of: love, career.');
+    if (!personaChatConfigured(c.env)) throw fail(503, 'Love and Career persona chat is not configured on this playground.');
+    pending = {
+      ...base, provider: 'ai-core-persona', model: 'unknown', model_requested: persona, system_prompt: null,
+      context: null, params: { persona }, pricing_snapshot: null,
+      effective_request: {
+        mode: 'persona_chat', endpoint: 'POST /api/v1/personas/chat', persona, language: 'auto',
+        conversation: body.conversation_id, messages: [{ role: 'user', content: body.message }],
+      },
+    };
+    run = async (db) => {
+      const stored = await store.getPersonaSessionToken(db, sess.id, persona, body.conversation_id);
+      const g = await generatePersona(c.env, {
+        persona, message: body.message, sessionId: sess.id, personaSessionToken: stored,
+      }, s.llmTimeoutMs);
+      if (g.sessionLost) {
+        // Forget the dead token so the next message starts a fresh ai-core session; never retry silently with
+        // the tester's message, which would quietly drop the conversation's context.
+        await store.setPersonaSessionToken(db, sess.id, persona, body.conversation_id, null);
+        throw new ProviderError('Persona chat', 'This conversation expired on the AI service. Start a new conversation to continue.');
+      }
+      if (g.personaSessionToken !== stored) {
+        await store.setPersonaSessionToken(db, sess.id, persona, body.conversation_id, g.personaSessionToken);
+      }
+      const status = g.response?.status ?? 'unknown';
+      return {
+        ...success(g, started),
+        error: g.text ? null : `The AI service returned no reply (status: ${status}).`,
+        status: g.text ? 'success' : 'failed',
+        provider: 'ai-core-persona', model: g.model,
+        input_cost: null, output_cost: null, total_cost: null, currency: null, first_token_latency_ms: null,
+        metadata: {
+          provider_name: `${persona === 'love' ? 'Love' : 'Career'} persona`, model_reported: null,
+          cost_source: null, ttft_note: 'Not available: the persona API returns the whole reply at once.',
+          overhead_ms: Date.now() - started - g.providerLatencyMs,
+          persona: g.extra,
+        },
+      };
+    };
+  } else if (body.mode === 'kundli_chatbot') {
     if (!c.env.AI_CORE_URL?.trim()) throw fail(503, 'The Kundli chatbot is not configured on this playground.');
     const birth: Birth = body.birth ?? catalog.chatbot.sample_birth;
     const style = body.style && body.style !== 'auto' ? body.style : null;

@@ -6,7 +6,7 @@ import { DayBars, HBars } from './charts';
 const usd = (c: Costs) => c.USD ?? 0;
 const costText = (c: Costs) =>
   Object.keys(c).length ? Object.entries(c).map(([cur, v]) => fmtCost(v, cur)).join(' + ') : 'N/A';
-const MODE_LABEL: Record<string, string> = { kundli_chatbot: 'Kundli Chatbot', direct_provider: 'Direct provider' };
+const MODE_LABEL: Record<string, string> = { kundli_chatbot: 'Kundli Chatbot', direct_provider: 'Direct provider', persona_chat: 'Persona chat' };
 const METRIC_LABEL: Record<string, string> = {
   relevance: 'Relevance', accuracy: 'Accuracy', human_likeness: 'Human-likeness', tone: 'Tone', conciseness: 'Conciseness',
   context_awareness: 'Context awareness', emoji_usage: 'Emoji usage', language_preservation: 'Language kept',
@@ -60,6 +60,7 @@ export default function Dashboard({ onAuthError }: { onAuthError: (e: unknown) =
             <option value="">All</option>
             <option value="kundli_chatbot">Kundli Chatbot</option>
             <option value="direct_provider">Direct provider</option>
+            <option value="persona_chat">Persona chat (Love / Career)</option>
           </select></label>
         {active && <button className="btn small" onClick={() => setFilters({})}>Clear</button>}
       </div>

@@ -311,3 +311,24 @@ input[type='text'], input[type='date'], input[type='time'], input[type='number']
   position: sticky; top: 0; z-index: 50; padding: 10px 16px; text-align: center; font-size: 14px;
   background: var(--accent-soft); color: var(--accent); border-bottom: 1px solid var(--border);
 }
+
+/* ── persona picker (one conversation per persona) ─────────────── */
+.persona-tabs {
+  display: flex; gap: 6px; padding: 8px 16px; border-bottom: 1px solid var(--border); background: var(--panel);
+  overflow-x: auto; flex-shrink: 0;
+}
+.persona-tab {
+  display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--border); background: var(--panel-2);
+  color: var(--muted); padding: 6px 14px; border-radius: 999px; font-size: 13px; cursor: pointer; white-space: nowrap;
+}
+.persona-tab.active { background: var(--panel); color: var(--text); font-weight: 600; border-color: var(--text); }
+.persona-tab:disabled { opacity: 0.55; cursor: not-allowed; }
+.persona-tab-note { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+.msg-notice { align-self: center; max-width: 90%; }
+.msg-notice .bubble { background: transparent; border-style: dashed; color: var(--muted); font-size: 12.5px; }
+.msg-meta .chip { margin-left: 6px; }
+.tag-emergency, .tag-refused, .tag-blocked { color: var(--bad); }
+@media (max-width: 600px) {
+  .persona-tabs { padding: 6px 10px; }
+  .persona-tab { padding: 5px 11px; font-size: 12.5px; }
+}

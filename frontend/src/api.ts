@@ -55,6 +55,7 @@ export interface ChatPayload {
   conversation_id: string;
   style?: string | null;
   birth?: Birth;
+  persona?: 'love' | 'career';
   provider?: string;
   model?: string;
   system_prompt?: string;

@@ -27,7 +27,7 @@ function Detail({ id, onClose, onAuthError }: { id: number; onClose: () => void;
             <div className="kv-grid">
               {([
                 ['Time', fmtTime(exp.created_at)], ['Status', exp.status],
-                ['Testing mode', exp.mode === 'kundli_chatbot' ? 'Kundli Chatbot' : 'Direct provider'], ['Provider', exp.provider],
+                ['Testing mode', exp.mode === 'kundli_chatbot' ? 'Kundli Chatbot' : exp.mode === 'persona_chat' ? `Persona chat (${exp.model_requested ?? '?'})` : 'Direct provider'], ['Provider', exp.provider],
                 ['Model', exp.model], ['Model reported', exp.metadata?.model_reported ?? '—'], ['Tester', exp.tester_name ?? '—'],
                 ['Session', exp.session_id ?? '—'], ['Request ID', exp.request_id ?? '—'],
                 ['Input tokens', fmtInt(exp.input_tokens)], ['Output tokens', fmtInt(exp.output_tokens)],
@@ -97,7 +97,7 @@ export default function Experiments({ onAuthError }: { onAuthError: (e: unknown)
         </label>
         <label className="field inline"><span>Testing mode</span>
           <select value={draft.mode ?? ''} onChange={e => set('mode', e.target.value)}>
-            <option value="">All</option><option value="kundli_chatbot">Kundli Chatbot</option><option value="direct_provider">Direct provider</option>
+            <option value="">All</option><option value="kundli_chatbot">Kundli Chatbot</option><option value="direct_provider">Direct provider</option><option value="persona_chat">Persona chat</option>
           </select>
         </label>
         <label className="field inline"><span>Provider</span>
@@ -162,7 +162,7 @@ export default function Experiments({ onAuthError }: { onAuthError: (e: unknown)
                 <td className="nowrap">{fmtTime(r.created_at)}</td>
                 <td>{r.tester_name}</td>
                 <td className="mono" title={r.session_id}>{r.session_id.slice(0, 8)}</td>
-                <td>{r.mode === 'kundli_chatbot' ? 'Kundli bot' : 'Direct'}</td>
+                <td>{r.mode === 'kundli_chatbot' ? 'Kundli bot' : r.mode === 'persona_chat' ? `Persona · ${r.model_requested ?? ''}` : 'Direct'}</td>
                 <td>{r.provider}</td>
                 <td className="mono">{r.model}</td>
                 <td className="preview">{r.prompt_preview}</td>

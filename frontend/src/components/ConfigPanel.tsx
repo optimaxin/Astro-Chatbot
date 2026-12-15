@@ -1,6 +1,6 @@
 import LocationSearch from './LocationSearch';
 import ReferenceKundli from './ReferenceKundli';
-import type { Catalog, PlaygroundConfig } from '../types';
+import type { Catalog, ChatPersona, PlaygroundConfig } from '../types';
 
 interface Props {
   catalog: Catalog;
@@ -13,15 +13,21 @@ interface Props {
 export default function ConfigPanel({ catalog, config, onChange, disabled, onAuthError }: Props) {
   const set = (patch: Partial<PlaygroundConfig>) => onChange({ ...config, ...patch });
   const chatbotUp = catalog.modes.find(m => m.id === 'kundli_chatbot')?.available !== false;
+  const persona = config.persona;
 
   return (
     <aside className="panel config" aria-label="Test configuration">
-      <section className="section">
-        <h2 className="section-title">Kundli Chatbot Testing</h2>
-        {!chatbotUp && <p className="hint warn">The Kundli chatbot is not connected on this deployment.</p>}
-      </section>
-
-      <KundliSettings catalog={catalog} config={config} set={set} disabled={disabled} onAuthError={onAuthError} />
+      {persona === 'astrology' ? (
+        <>
+          <section className="section">
+            <h2 className="section-title">Astrology · Kundli Chatbot</h2>
+            {!chatbotUp && <p className="hint warn">The Kundli chatbot is not connected on this deployment.</p>}
+          </section>
+          <KundliSettings catalog={catalog} config={config} set={set} disabled={disabled} onAuthError={onAuthError} />
+        </>
+      ) : (
+        <PersonaSettings persona={persona} />
+      )}
 
       <section className="section">
         <label className="toggle">
@@ -94,5 +100,37 @@ function KundliSettings({ catalog, config, set, disabled, onAuthError }: Section
         onChanged={chart => { if (chart) set({ birth: { ...birth, timezoneOffsetMinutes: chart.birth.timezoneOffsetMinutes } }); }}
       />
     </>
+  );
+}
+
+const PERSONA_TEXT: Record<Exclude<ChatPersona, 'astrology'>, { title: string; scope: string; boundaries: string }> = {
+  love: {
+    title: 'Love persona',
+    scope: 'Relationships, dating, marriage, breakups and communication with a partner.',
+    boundaries: 'It will not tell you to stay or leave, help manipulate or track a partner, read birth charts, or give medical or legal advice.',
+  },
+  career: {
+    title: 'Career persona',
+    scope: 'Jobs, interviews, resumes, salary talks, workplace situations and career moves.',
+    boundaries: 'It will not guarantee outcomes, invent credentials, give legal or investment advice, or act as a general coding assistant.',
+  },
+};
+
+function PersonaSettings({ persona }: { persona: Exclude<ChatPersona, 'astrology'> }) {
+  const t = PERSONA_TEXT[persona];
+  return (
+    <section className="section">
+      <h2 className="section-title">{t.title}</h2>
+      <div className="notice">
+        <strong>Testing the real persona</strong>
+        <span>{t.scope}</span>
+      </div>
+      <p className="hint">{t.boundaries}</p>
+      <p className="hint">
+        This persona keeps its own conversation memory, separate from Astrology and the other personas. Your birth
+        details are not sent. It replies in the language you write in. Emergencies and unsafe requests get a safety
+        reply instead of advice: that is expected behaviour worth rating.
+      </p>
+    </section>
   );
 }

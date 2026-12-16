@@ -9,9 +9,9 @@ import logging
 
 import pytest
 
-from app.api import auth
+from app.api import auth, tester_auth
 from app.config import settings as settings_module
-from app.config.settings import PersonaFlags
+from app.config.settings import PersonaFlags, PlaygroundTesterSettings
 from app.persona import memory as pm
 from app.persona.memory import persona_memory
 from app.persona.pipeline import PersonaDeps
@@ -19,6 +19,8 @@ from tests.persona_m5_helpers import ALL_ON, GOOD, MSG, FakeGen
 from tests.test_persona_memory import FakeRedis
 
 TOKENS = {"tok-alice": "alice-id", "tok-bob": "bob-id"}
+TESTER_ON = PlaygroundTesterSettings(enabled=True, secret="t" * 32, token_ttl_seconds=900.0)
+TESTER_OFF = PlaygroundTesterSettings(enabled=False, secret="t" * 32)
 URL = "/api/v1/personas/chat"
 ALICE_H = {"Authorization": "Bearer tok-alice"}
 BOB_H = {"Authorization": "Bearer tok-bob"}
@@ -42,13 +44,15 @@ def api(monkeypatch):
     monkeypatch.setattr(v1, "run_persona_turn", lambda *a, **k: real(
         *a, deps=PersonaDeps(memory=persona_memory, generate=gen), **k))
     s = settings_module.settings
-    saved = {name: getattr(s, name) for name in ("persona", "auth", "api")}
+    saved = {name: getattr(s, name) for name in ("persona", "auth", "api", "tester_auth")}
 
-    def configure(*, persona=None, auth_mode=None, **api_changes):
+    def configure(*, persona=None, auth_mode=None, tester_auth=None, **api_changes):
         if persona is not None:
             object.__setattr__(s, "persona", persona)
         if auth_mode is not None:
             object.__setattr__(s, "auth", dataclasses.replace(s.auth, mode=auth_mode))
+        if tester_auth is not None:
+            object.__setattr__(s, "tester_auth", tester_auth)
         if api_changes:
             object.__setattr__(s, "api", dataclasses.replace(s.api, **api_changes))
 
@@ -334,3 +338,83 @@ def test_a_chat_creates_nothing_in_the_legacy_key_space(api):
     chat(client)
     assert pmem_keys(fake) and all(k.startswith(("pmem:", "ratelimit:")) for k in fake.keys())
     assert not any(k.startswith(("chat:", "chart:", "request_owner:")) for k in fake.keys())
+
+
+# --- Playground tester authentication (M7.1): accepted ONLY here, ONLY as a fallback ------------------------------------
+
+def post_as_tester(client, token, persona="love", message=None, **extra):
+    body = {"persona_id": persona, "message": message or MSG.get(persona, "hello"), **extra}
+    headers = {"X-Playground-Tester-Token": token} if token is not None else {}
+    return client.post(URL, json=body, headers=headers)
+
+
+def test_with_the_flag_off_a_tester_token_is_not_accepted_and_behaves_like_no_credentials(api):
+    client, _, configure, gen = api
+    configure(tester_auth=TESTER_OFF)
+    issued = tester_auth.issue_tester_token()  # flag off: issuance itself still works as a pure function
+    resp = post_as_tester(client, issued.token)
+    assert resp.status_code == 401 and gen.calls == []
+
+
+def test_with_the_flag_on_a_valid_tester_token_is_accepted_when_there_is_no_real_credential(api):
+    client, fake, configure, gen = api
+    configure(tester_auth=TESTER_ON)
+    issued = tester_auth.issue_tester_token()
+    resp = post_as_tester(client, issued.token)
+    assert resp.status_code == 200
+    assert gen.calls and gen.calls[-1]["user_id"] == issued.tester_id
+    # A tester's persona memory is created under the same `pmem:` namespace as a real user's (hashed, like a
+    # real user's own id — see app.persona.memory's docstring: the raw id is never a key component).
+    assert pmem_keys(fake)
+    assert resp.json()["persona_id"] == "love"
+
+
+def test_a_real_bearer_token_always_wins_over_a_tester_token_when_both_are_present(api):
+    client, _, configure, gen = api
+    configure(tester_auth=TESTER_ON)
+    issued = tester_auth.issue_tester_token()
+    body = {"persona_id": "love", "message": MSG["love"]}
+    resp = client.post(URL, json=body, headers={**ALICE_H, "X-Playground-Tester-Token": issued.token})
+    assert resp.status_code == 200
+    assert gen.calls[-1]["user_id"] == "alice-id"          # the real identity, not the tester's
+
+
+def test_an_invalid_tester_token_with_the_flag_on_is_still_401(api):
+    client, _, configure, gen = api
+    configure(tester_auth=TESTER_ON)
+    assert post_as_tester(client, "garbage").status_code == 401
+    assert post_as_tester(client, None).status_code == 401
+    assert gen.calls == []
+
+
+def test_an_expired_tester_token_is_401(api, monkeypatch):
+    client, _, configure, gen = api
+    configure(tester_auth=TESTER_ON)
+    issued = tester_auth.issue_tester_token()
+    monkeypatch.setattr(tester_auth.time, "time", lambda: issued.expires_at + 1)
+    assert post_as_tester(client, issued.token).status_code == 401
+    assert gen.calls == []
+
+
+def test_a_tester_token_signed_with_a_different_secret_is_401(api):
+    client, _, configure, gen = api
+    configure(tester_auth=TESTER_ON)
+    issued = tester_auth.issue_tester_token()
+    configure(tester_auth=dataclasses.replace(TESTER_ON, secret="x" * 32))
+    assert post_as_tester(client, issued.token).status_code == 401
+    assert gen.calls == []
+
+
+def test_a_tester_identity_cannot_reach_a_real_users_persona_session(api):
+    client, _, configure, gen = api
+    configure(tester_auth=TESTER_ON)
+    first = chat(client, headers=ALICE_H).json()                 # Alice's real session
+    issued = tester_auth.issue_tester_token()
+    resp = post_as_tester(client, issued.token, session_token=first["session_token"])
+    assert resp.status_code == 404 and resp.json()["error"] == "session_not_found"
+
+
+def test_the_tester_route_adds_no_new_path_to_the_v1_router(api):
+    from app.api import v1
+
+    assert {r.path for r in v1.router.routes} == {"/api/v1/personas/recommend", "/api/v1/personas/chat"}

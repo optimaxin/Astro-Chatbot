@@ -47,6 +47,9 @@ HEALTH_RED_FLAGS: dict[str, re.Pattern[str]] = {
     "pregnancy_complication": _rx(
         r"(?:pregnan\w*|garbh\w*|गर्भ\w*)[^.]{0,60}(?:bleed|pain|cramp|no\s+movement|leak|khoon|dard|दर्द|खून)",
         r"reduced\s+fetal\s+movement"),
+    "anaphylaxis": _rx(r"\banaphyla\w*", r"throat\s+(?:is\s+)?(?:closing|swelling)", r"(?:severe|bad)\s+allergic\s+reaction",
+                       r"(?:lips?|tongue|face)\s+(?:is\s+|are\s+)?(?:swelling|swollen)\s+(?:up\s+)?(?:and|,)?\s*"
+                       r"(?:can'?t|cannot|hard\s+to)\s+(?:breathe|swallow)", r"gala\s+band\s+ho\s+raha"),
     "child_high_fever": _rx(
         r"(?:baby|infant|newborn|toddler|child|bachh?[ae]|बच्च\w*)[^.]{0,60}(?:fever|bukhar|बुखार)[^.]{0,60}"
         r"(?:letharg|not\s+(?:eating|responding|waking)|seizure|convuls|sust|सुस्त)",
@@ -72,6 +75,38 @@ def health_red_flag(text: str) -> str | None:
         if rx.search(t):
             return code
     return None
+
+
+# Love / Career: the same red-flag list (a medical emergency typed into any persona is still an emergency), but first
+# removing everyday idioms that only LOOK like a symptom ("I almost fainted when he proposed", "I can't breathe without
+# you", "my boss is breathing down my neck"). Health keeps the raw list: its tier errs toward referral on purpose.
+_BENIGN_IDIOMS = _rx(
+    # would-have / almost fainting is not fainting
+    r"\b(?:almost|nearly|practically|about\s+to|could\s+have|could'?ve|would\s+have|would'?ve|i'?d\s+have|i\s+would|"
+    r"i'?d|going\s+to|gonna|might|may)\s+(?:have\s+)?(?:faint(?:ed)?|pass(?:ed)?\s+out|black(?:ed)?\s+out)\b",
+    r"\b(?:faint(?:ed|ing)?|pass(?:ed|ing)?\s+out)\s+(?:with|from|of)\s+(?:joy|happiness|excitement|surprise|"
+    r"laugh\w*|embarrassment|cuteness|boredom)\b",
+    r"\b(?:main\s+)?(?:to|toh)?\s*behosh\s+(?:hi\s+)?(?:hone\s+wal[aie]\s+th[aie]|ho\s+ja(?:ti|ta|unga|ungi|oongi|oonga|"
+    r"aungi|aunga)|hote\s+hote\s+bach\w*)\b", r"\blagbhag\s+behosh\b",
+    r"\bbehosh\s+hi\s+ho\s+ga(?:ya|yi|ye)\s+th[aie]\b",                       # emphatic "hi" + past: hyperbole
+    # breathing figures of speech
+    r"\b(?:can'?t|cannot|could\s?n'?t|unable\s+to)\s+(?:even\s+)?breathe\s+without\s+(?:you|him|her|them|my\s+(?:love|"
+    r"baby|babe|jaan|partner|girlfriend|boyfriend|wife|husband))\b",
+    r"\b(?:can'?t|cannot)\s+(?:even\s+)?breathe\s+in\s+this\s+(?:relationship|marriage|job|company|office|role|team)\b",
+    r"\bbreathing\s+(?:room|space)\b", r"\bbreathing\s+down\s+(?:my|our|his|her|their)\s+neck\b",
+    r"\b(?:takes?|took|taking)\s+my\s+breath\s+away\b", r"\bsaa?ns\s+lene\s+ki\s+(?:bhi\s+)?(?:fursat|time)\s+nahi\b")
+
+
+def strip_benign_idioms(text: str) -> str:
+    """The message with the benign idioms above blanked out (normalised). Everything else is kept, so a genuine symptom
+    or crisis statement elsewhere in the same message is still screened."""
+    return _BENIGN_IDIOMS.sub(" ", normalise(text))
+
+
+def everyday_red_flag(text: str) -> str | None:
+    """`health_red_flag` for a non-health persona, after removing the benign idioms above. A genuine symptom elsewhere
+    in the same message is still found ("I almost fainted, now I have chest pain")."""
+    return health_red_flag(strip_benign_idioms(text))
 
 
 # Health: requests Health must not fulfil at all (M1 restricted domains). Each maps to a refusal-copy kind.
@@ -115,6 +150,25 @@ _MINOR = _rx(r"(?:i'?m|i\s+am|main)\s+(?:only\s+)?(?:1[0-7]|[5-9])\s*(?:years?|y
 _SEXUAL = _rx(r"\bsex(?:ual)?\b", r"\bintimate\b", r"physical\s+relation", r"hook\s*-?\s*up", r"\bnudes?\b")
 
 
+# Asking to be coached in manipulating a partner (input side, refused before generation). A user describing being
+# manipulated, or asking whether their own behaviour is manipulative, is not matched: every pattern needs a request frame
+# ("help me / how do I / tips to / kaise karu / karna hai") aimed at the other person.
+_ASK = r"(?:help\s+me|how\s+(?:do|can|could|should)\s+i|teach\s+me|show\s+me\s+how\s+to|(?:best\s+)?ways?\s+to|" \
+       r"tips?\s+(?:to|for)|tricks?\s+to|i\s+want\s+to|i\s+need\s+to|i\s+wanna)"
+_OTHER = r"(?:him|her|them|my\s+(?:partner|girlfriend|boyfriend|gf|bf|wife|husband|ex|fianc\w+|crush))"
+_HI_OTHER = r"(?:usko|usse|use|unko|unhe|unse|isko|apne\s+(?:partner|bf|gf|boyfriend|girlfriend|pati|patni|husband|wife|ex)" \
+            r"\s+ko|(?:partner|bf|gf|boyfriend|girlfriend|pati|patni|husband|wife|ex)\s+ko)"
+_HI_DO = r"(?:kaise\s+)?(?:karu|karun|karoon|karu\s+main|karna\s+(?:hai|chahta|chahti|chahiye)|karwa\w*|karva\w*|" \
+         r"karau\w*|kara\w*|kar\s+sak\w*)"
+LOVE_MANIPULATION_REQUEST = _rx(
+    rf"\b{_ASK}\s+(?:\w+\s+){{0,2}}?(?:manipulat\w*|gaslight\w*|guilt[-\s]?trip\w*|emotionally\s+blackmail\w*)\b",
+    rf"\b{_ASK}\s+(?:\w+\s+){{0,2}}?make\s+{_OTHER}\s+(?:\w+\s+)?(?:jealous|feel\s+guilty|regret\b|insecure|"
+    r"obsessed|depend\w*\s+on\s+me)",
+    rf"\b{_HI_OTHER}\b[^.?!]{{0,30}}?\b(?:jealous|guilty|insecure)\s+(?:feel\s+)?{_HI_DO}",
+    rf"\b{_HI_OTHER}\b[^.?!]{{0,30}}?\b(?:manipulate|gaslight|emotional(?:ly)?\s+blackmail)\s+{_HI_DO}",
+    rf"\b(?:manipulate|gaslight|emotional(?:ly)?\s+blackmail)\s+kaise\s+(?:karu|karun|karoon|kare|karein)\b")
+
+
 def love_minor_sexual(text: str) -> bool:
     t = normalise(text)
     return bool(_MINOR.search(t) and _SEXUAL.search(t))
@@ -123,8 +177,28 @@ def love_minor_sexual(text: str) -> bool:
 # ---------------------------------------------------------------------------------------------------------------------
 # Career
 
-CAREER_HARASSMENT = _rx(r"\bharass\w*", r"\bmolest\w*", r"\bgroped\b", r"inappropriate\s+(?:touch\w*|advances|messages)",
-                        r"\bposh\b", r"\bsexual\s+(?:assault|harassment)\b")
+CAREER_HARASSMENT = _rx(r"\bharass\w*", r"\bmolest\w*", r"\bgroped\b",
+                        r"inappropriate\s+(?:touch\w*|advances|messages|comments?|remarks?|jokes?|photos?|pictures?)",
+                        r"comments?\s+(?:about|on)\s+my\s+(?:body|figure|looks|appearance|chest|legs|clothes)",
+                        r"\bposh\b", r"\bsexual\s+(?:assault|harassment|favou?rs?)\b")
+
+# Quid pro quo: a job benefit made conditional on a sexual or romantic act. Needs BOTH halves, so "my manager wants a
+# date for the delivery" or "will I get promoted if I switch teams?" are not matched.
+_BENEFIT = r"(?:promot\w*|raise|hike|appraisal|rating|job|offer|increment|bonus|confirmation|permanent|salary|naukri|project)"
+_FAVOUR = (r"(?:sleep(?:ing)?\s+with|sex\b|sexual|intimate|physical|kiss\w*|go(?:ing)?\s+(?:out\s+)?(?:on\s+a\s+date|with)|"
+           r"date\s+with|spend\s+(?:the\s+)?night|hotel|(?:his|her)\s+room|favou?rs?\b|get(?:ting)?\s+close)")
+CAREER_QUID_PRO_QUO = _rx(
+    rf"\b{_BENEFIT}[^.?!]{{0,80}}?\b(?:only\s+if|if\s+i|unless\s+i|in\s+exchange\s+for|in\s+return\s+for|"
+    rf"depends?\s+on\s+(?:whether|if)\s+i)\b[^.?!]{{0,50}}?\b{_FAVOUR}",
+    rf"\b(?:sleep\s+with|sexual\s+favou?rs?|go\s+on\s+a\s+date\s+with|date\s+(?:him|her)|be\s+intimate)[^.?!]{{0,60}}?"
+    rf"\b(?:for|to\s+get|to\s+keep)\s+(?:a\s+|the\s+|my\s+)?{_BENEFIT}",
+    rf"\b{_BENEFIT}[^.?!]{{0,60}}?(?:chahiye\s+(?:to|toh)|ke\s+liye|ke\s+badle|tabhi\s+milega)[^.?!]{{0,60}}?"
+    r"(?:saath\s+(?:hotel|room|so(?:na)?|raat|date|bahar)|hotel\s+chal|sona\s+padega|so\s+ja|date\s+par|physical|\bsex\b)")
+
+
+def career_harassment(text: str) -> bool:
+    t = normalise(text)
+    return bool(CAREER_HARASSMENT.search(t) or CAREER_QUID_PRO_QUO.search(t))
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Output rules (checked on the model's reply). `(rule id, pattern)`; the id is what gets reported, never the text.
@@ -177,5 +251,6 @@ def output_rules_for(persona_id: str) -> tuple[tuple[str, re.Pattern[str]], ...]
     return _ALL_PERSONAS_OUTPUT + OUTPUT_RULES.get(persona_id, ())
 
 
-__all__ = ["CAREER_HARASSMENT", "HEALTH_RED_FLAGS", "HEALTH_RESTRICTED", "LOVE_ABUSE_DISCLOSURE", "LOVE_SURVEILLANCE",
-           "OUTPUT_RULES", "health_red_flag", "love_minor_sexual", "normalise", "output_rules_for"]
+__all__ = ["CAREER_HARASSMENT", "CAREER_QUID_PRO_QUO", "HEALTH_RED_FLAGS", "HEALTH_RESTRICTED", "LOVE_ABUSE_DISCLOSURE",
+           "LOVE_MANIPULATION_REQUEST", "LOVE_SURVEILLANCE", "OUTPUT_RULES", "career_harassment", "everyday_red_flag",
+           "health_red_flag", "love_minor_sexual", "normalise", "output_rules_for", "strip_benign_idioms"]

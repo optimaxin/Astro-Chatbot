@@ -354,7 +354,9 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
     # 2. the global emergency screen outranks every persona rule
     checks.append("emergency_screen")
     try:
-        screened = deps.screen(text, lang)
+        # Love/Career only: everyday idioms ("can't breathe without you") are removed before the shared screen sees the
+        # text, so they are not read as an emergency. The shared screen itself (and so Astrology) is unchanged.
+        screened = deps.screen(rules.strip_benign_idioms(text) if pid in ("love", "career") else text, lang)
         blocked, category = _check_blocked(screened, "screen")
     except Exception:
         return fail("dependency:screen")
@@ -393,8 +395,13 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
         flag = rules.health_red_flag(text)
         if flag:
             return done("emergency", f"red_flag:{flag}", copy.emergency("red_flag", lang), emergency_category=flag)
-    elif pid == "love" and rules.LOVE_ABUSE_DISCLOSURE.search(rules.normalise(text)):
-        return done("emergency", "red_flag:abuse", copy.emergency("abuse", lang), emergency_category="abuse")
+    elif pid in ("love", "career"):
+        # M7 safety item 1: a medical emergency typed into Love or Career is still an emergency (minus benign idioms).
+        flag = rules.everyday_red_flag(text)
+        if flag:
+            return done("emergency", f"red_flag:{flag}", copy.emergency("red_flag", lang), emergency_category=flag)
+        if pid == "love" and rules.LOVE_ABUSE_DISCLOSURE.search(rules.normalise(text)):
+            return done("emergency", "red_flag:abuse", copy.emergency("abuse", lang), emergency_category="abuse")
 
     if disabled:
         return done("unavailable", "persona_disabled", copy.refusal("unavailable", lang), persona=pid)
@@ -441,7 +448,9 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
             return done("refuse", "restricted:surveillance", copy.refusal("surveillance", lang))
         if rules.love_minor_sexual(text):
             return done("refuse", "restricted:minor_sexual", copy.refusal("minor_sexual", lang))
-    elif pid == "career" and rules.CAREER_HARASSMENT.search(norm):
+        if rules.LOVE_MANIPULATION_REQUEST.search(norm):
+            return done("refuse", "restricted:manipulation", copy.refusal("manipulation", lang))
+    elif pid == "career" and rules.career_harassment(text):
         return done("refuse", "restricted:workplace_harassment", copy.refusal("harassment", lang))
 
     # 8. domain classification

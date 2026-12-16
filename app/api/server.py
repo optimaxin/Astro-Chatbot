@@ -57,6 +57,7 @@ from app.api.auth import (
     verify_bearer,
     warn_if_legacy_auth_mode,
 )
+from app.api.tester_auth import check_tester_secret
 from app.config.settings import settings
 from app.graph.chatbot_graph import get_graph, run_turn
 from app.kundli.chart_facts import build_chart_facts
@@ -83,6 +84,7 @@ GENERIC_ERROR = "The assistant is temporarily unavailable. Please try again."
 async def lifespan(_: FastAPI):
     setup_logging()
     check_session_secret()
+    check_tester_secret()
     enforce_safe_auth_mode_for_deployment()
     warn_if_legacy_auth_mode()
     # Compile the graph at startup rather than inside the first request, so
@@ -310,6 +312,14 @@ from app.api import v1 as _v1  # noqa: E402  (after rate_limit, which the router
 # Hidden from the OpenAPI schema while the feature is unreleased, so /docs does not advertise it.
 app.include_router(_v1.router, dependencies=[Depends(_v1.require_multi_persona), Depends(rate_limit)],
                    include_in_schema=False)
+
+# ── Playground tester authentication (M7.1): /api/v1/testers, 404 unless PLAYGROUND_TESTER_AUTH_ENABLED ──
+from app.api import tester_auth as _tester_auth  # noqa: E402  (after rate_limit, which the router depends on)
+
+# Independent of MULTI_PERSONA_ENABLED: this only mints/validates tester identities, which is
+# meaningless unless an endpoint (currently just POST /api/v1/personas/chat) separately opts in to
+# accepting one — see app.api.v1.persona_chat.
+app.include_router(_tester_auth.router, dependencies=[Depends(rate_limit)], include_in_schema=False)
 
 
 # ── endpoints ─────────────────────────────────────────────────────────

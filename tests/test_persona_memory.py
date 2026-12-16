@@ -347,16 +347,55 @@ def test_deleting_one_session_leaves_the_users_other_sessions(pmem):
 BAD_OWNERS = [Identity("anon", "anon:x", "anon:x"), Identity("legacy", "u", "legacy:u"), None, "user:alice-id",
               Identity("user", "", "user:"), Identity("user", "a", "alice"), object(), {"kind": "user"},
               Identity("user", "x", "user:" + "x" * 600), Identity("anon", "x", "user:x"), Identity("legacy", "x", "user:x"),
-              Identity("user", "alice-id", "alice-id"), Identity("user", "x", "anon:alice-id")]
+              Identity("user", "alice-id", "alice-id"), Identity("user", "x", "anon:alice-id"),
+              # M7.1: a malformed or mismatched "tester" identity must be refused exactly like a malformed "user" one.
+              Identity("tester", "", "tester:"), Identity("tester", "a", "tester"),
+              Identity("tester", "x", "tester:" + "x" * 600), Identity("tester", "x", "user:x"),
+              Identity("tester", "x", "anon:x"), Identity("anon", "x", "tester:x"), Identity("user", "x", "tester:x")]
 
 
 @pytest.mark.parametrize("owner", [pytest.param(o, id=f"owner{i}") for i, o in enumerate(BAD_OWNERS)])
-def test_only_a_signed_in_user_can_own_persona_memory(pmem, owner):
+def test_only_a_signed_in_user_or_tester_can_own_persona_memory(pmem, owner):
     with pytest.raises(MemoryAccessDenied):
         pmem.start_session(owner, "love")
     s = pmem.start_session(ALICE, "love")
     with pytest.raises(MemoryAccessDenied):
         pmem.get_history(owner, "love", s.session_token)
+
+
+# M7.1: a well-formed Playground tester identity (as `app.api.tester_auth.resolve_tester_identity` builds it —
+# `kind="tester"`, `key` == the same `tester:<random>` string as `user_id`) owns persona memory exactly like a real
+# user, in its own, separate namespace.
+TESTER_A = Identity("tester", "tester:aaaa", "tester:aaaa")
+TESTER_B = Identity("tester", "tester:bbbb", "tester:bbbb")
+
+
+def test_a_well_formed_tester_identity_can_own_persona_memory(pmem):
+    s = chat(pmem, TESTER_A, "love", ("hello from a tester", "hi there"))
+    assert texts(pmem, TESTER_A, "love", s.session_token) == ["hello from a tester", "hi there"]
+
+
+def test_different_tester_identities_share_nothing(pmem):
+    sa = chat(pmem, TESTER_A, "love", ("tester a secret", "a reply"))
+    sb = pmem.start_session(TESTER_B, "love")
+    assert texts(pmem, TESTER_B, "love", sb.session_token) == []
+    with pytest.raises(MemoryAccessDenied):
+        pmem.get_history(TESTER_B, "love", sa.session_token)
+
+
+def test_a_tester_cannot_reach_a_real_users_session_or_vice_versa(pmem):
+    s_alice = chat(pmem, ALICE, "love", ("alice secret", "alice reply"))
+    s_tester = pmem.start_session(TESTER_A, "love")
+    with pytest.raises(MemoryAccessDenied):
+        pmem.get_history(TESTER_A, "love", s_alice.session_token)
+    with pytest.raises(MemoryAccessDenied):
+        pmem.get_history(ALICE, "love", s_tester.session_token)
+
+
+def test_tester_memory_keys_never_contain_the_raw_tester_id(pmem, redis):
+    s = chat(pmem, TESTER_A, "career", ("q", "a"))
+    pmem.save_summary(TESTER_A, "career", s.session_token, "sum")
+    assert not any("aaaa" in k for k in redis.keys())
 
 
 @pytest.mark.parametrize("field,value", [("o", user_hash("user:someone-else")), ("p", "career")])

@@ -483,6 +483,34 @@ class AuthSettings:
 
 
 @dataclass(frozen=True)
+class PlaygroundTesterSettings:
+    """Playground tester authentication (M7.1): a short-lived, server-signed identity the AI Model
+    Playground can use to call `POST /api/v1/personas/chat` for pre-release persona testing, WITHOUT
+    a real Tredev user account and WITHOUT touching `AUTH_MODE` or `resolve_identity`'s real-user path.
+
+    OFF by default (`PLAYGROUND_TESTER_AUTH_ENABLED=false`): with the flag off, nothing here is wired
+    into any request path, and `POST /api/v1/testers/token` answers 404 like a path that does not exist.
+
+    A tester identity is never accepted in place of a real one: `persona_chat` only falls back to a
+    tester identity after the normal bearer-token check has already failed, so a signed-in Tredev user
+    is completely unaffected whether this feature is on or off.
+    """
+
+    enabled: bool = field(default_factory=lambda: _bool("PLAYGROUND_TESTER_AUTH_ENABLED", False))
+    # Shared between whoever is allowed to mint tester tokens (the Playground's own backend, an
+    # operator) and ai-core. Doubles as both the HMAC signing key and the issuance credential, so there
+    # is exactly one secret to provision and rotate, matching CHAT_SESSION_SECRET's own pattern.
+    secret: str = field(default_factory=lambda: _str("PLAYGROUND_TESTER_SECRET"))
+    # Mirrors AuthSettings.require_session_secret: refuse to start with the feature on but no (or a
+    # short) secret configured, rather than silently signing tokens with a per-process throwaway key.
+    require_secret: bool = field(default_factory=lambda: _bool("PLAYGROUND_TESTER_REQUIRE_SECRET", True))
+    # Short-lived by design (a tester session, not a login). Clamped to a sane range so an env typo
+    # cannot turn this into a long-lived credential or an unusable one.
+    token_ttl_seconds: float = field(
+        default_factory=lambda: max(60.0, min(3600.0, _float("PLAYGROUND_TESTER_TOKEN_TTL_SECONDS", 900.0))))
+
+
+@dataclass(frozen=True)
 class AnthropicSettings:
     """Cross-provider fallback for the main-turn answer, and (opt-in) the Humanizer's own model.
 
@@ -744,6 +772,7 @@ class Settings:
     reliability: ReliabilitySettings = field(default_factory=ReliabilitySettings)
     flags: PipelineFlags = field(default_factory=PipelineFlags)
     auth: AuthSettings = field(default_factory=AuthSettings)
+    tester_auth: PlaygroundTesterSettings = field(default_factory=PlaygroundTesterSettings)
     anthropic: AnthropicSettings = field(default_factory=AnthropicSettings)
     models: ModelSettings = field(default_factory=ModelSettings)
     pricing: PricingSettings = field(default_factory=PricingSettings)

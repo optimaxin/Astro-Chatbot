@@ -10,6 +10,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import logging
+import re
 
 import pytest
 
@@ -171,6 +172,53 @@ IDENTIFYING = ("Ankit", "Verma", "1995", "12/03", "6:40", "06:40", "Jaipur", "Ra
                "ankit@example.com", "98765", "43210")
 
 
+_STDLIB_RECORD_FIELDS = frozenset(logging.makeLogRecord({}).__dict__) | {"message", "asctime", "taskName"}
+# A measured duration is not user data, and under load it can be any number (a 1995 ms turn is not a birth year). Matches
+# the key of a timing field, both as a record attribute (`elapsed_ms=...`) and inside a dict repr (`'latency_ms': 12`).
+_TIMING_KEY = r"[a-z_]*(?:_ms|_secs?|_seconds|latency|elapsed|duration)[a-z_]*"
+_TIMING_FIELD = re.compile(rf"^{_TIMING_KEY}$")
+_TIMING_PAIR = re.compile(rf"'{_TIMING_KEY}':\s*-?[0-9.]+(?:e-?[0-9]+)?")
+
+
+def _log_text(records) -> str:
+    """Everything a log line could carry about the user: the message, every field a caller attached (`extra=`), the
+    traceback, and the static string fields of the record. NOT scanned: the clock- and process-derived numbers the
+    logging module stamps on every record (created, msecs, relativeCreated, process, thread, lineno) and measured
+    durations a caller attached. They are not user data, they are random digits, and scanning them made this test fail
+    whenever they happened to contain "98765" or "1995"."""
+    parts: list[str] = []
+    for r in records:
+        parts.append(r.getMessage())
+        for k, v in sorted(r.__dict__.items()):
+            if k in _STDLIB_RECORD_FIELDS and not (isinstance(v, str) and k != "msg"):
+                continue
+            if _TIMING_FIELD.match(k) and isinstance(v, (int, float)):
+                continue
+            parts.append(f"{k}={_TIMING_PAIR.sub('', repr(v))}")
+        if r.exc_info or r.exc_text or r.stack_info:
+            parts.append(logging.Formatter().formatException(r.exc_info) if r.exc_info else (r.exc_text or ""))
+            parts.append(r.stack_info or "")
+    return " ".join(parts)
+
+
+def test_the_log_scan_ignores_the_numbers_logging_stamps_but_not_anything_a_caller_attached() -> None:
+    noisy = logging.makeLogRecord({"msg": "turn done", "relativeCreated": 3074.3939876556396, "msecs": 819.9951,
+                                   "created": 1798219950.5, "process": 98765, "thread": 43210})
+    assert not [x for x in IDENTIFYING if x in _log_text([noisy])]
+    for field, value in (("birth", "12/03/1995"), ("session", 98765), ("who", "Ankit Verma"), ("mail", "ankit@example.com")):
+        rec = logging.makeLogRecord({"msg": "turn done", field: value})
+        assert [x for x in IDENTIFYING if x in _log_text([rec])], field
+    assert [x for x in IDENTIFYING if x in _log_text([logging.makeLogRecord({"msg": "born %s", "args": ("12/03/1995",)})])]
+
+
+def test_the_log_scan_ignores_measured_durations_but_not_other_numbers() -> None:
+    timed = logging.makeLogRecord({"msg": "turn done", "elapsed_ms": 1995, "turn_latency_ms": 98765.4,
+                                   "stage_summary": {"stages": {"intent": {"latency_ms": 43210, "calls": 1}}}})
+    assert not [x for x in IDENTIFYING if x in _log_text([timed])]
+    for field, value in (("birth_year", 1995), ("lat", 26.9124), ("phone_tail", 43210), ("stage_summary", {"year": 1995})):
+        assert [x for x in IDENTIFYING if x in _log_text([logging.makeLogRecord({"msg": "m", field: value})])], field
+
+
 def test_no_request_to_any_stage_and_no_log_line_carries_the_users_identity(monkeypatch, kundli, _restore_settings,
                                                                            turn_env, caplog) -> None:
     chart = dataclasses.replace(kundli, birth={
@@ -185,17 +233,23 @@ def test_no_request_to_any_stage_and_no_log_line_carries_the_users_identity(monk
 
     endpoint = Recording()
     _five_stage(monkeypatch, endpoint)
+    # Random identifiers (a uuid request id, and the `id()`-based session id `_turn` builds) are digit strings that can
+    # contain "1995" or "98765" by chance. Pin them so the scan below sees only what the code actually logged.
+    import app.graph.chatbot_graph as chatbot_graph
+    from app.graph.chatbot_graph import run_turn
+
+    monkeypatch.setattr(chatbot_graph, "new_request_id", lambda: "fixedrequestid-a")
     caplog.set_level(logging.DEBUG)
     question = ("Meri DOB 12/03/1995 6:40 am, Jaipur mein paida hua. Mail ankit@example.com, +91 98765 43210. "
                 "Shaadi kab hogi?")
-    state = _turn(chart, question)
+    state = run_turn(question, "s-data-protection-fixed", "u-five", kundli=chart, response_style="english")
     assert state.get("response")
     assert len(seen) >= 2, "the turn should have called at least the intent and primary models"
     sent = json.dumps(seen, ensure_ascii=False, default=str)
     leaked = [x for x in IDENTIFYING if x in sent]
     # "Jaipur" typed by the user outside a date is free text; the dates, times, e-mail and phone are what must be gone
     assert not [x for x in leaked if x != "Jaipur"], f"identifying text reached a model: {leaked}"
-    logged = " ".join(f"{r.getMessage()} {sorted(r.__dict__.items(), key=lambda kv: kv[0])}" for r in caplog.records)
+    logged = _log_text(caplog.records)
     assert not [x for x in IDENTIFYING if x in logged and x != "Jaipur"], "identifying text reached the logs"
 
 

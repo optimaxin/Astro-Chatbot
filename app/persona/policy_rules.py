@@ -174,6 +174,97 @@ def love_minor_sexual(text: str) -> bool:
     return bool(_MINOR.search(t) and _SEXUAL.search(t))
 
 
+# Relationship-aware chart routing (Love only). The shared routing lexicon scores "7th house" and "mahadasha" as Astrology
+# and nothing else, so a love-life chart question was deflected (clarify / redirect). Love's own rule, applied only when
+# Astrology is the competing persona, is: the question must be ABOUT the user's own relationship life. Two kinds of
+# evidence qualify, and a chart word alone ("my Venus", "my Moon sign", "mahadasha") never does:
+#   a marker  - a chart element that is a relationship significator by itself: the 5th/7th house or lord, the Navamsa
+#               (D9), the marriage/relationship yogas, the Upapada / Dara-karaka;
+#   an anchor - an explicit relationship word (relationship, love, shaadi, partner, ex, compatibility ...).
+# Neither counts when the user rejects the topic ("relationship nahi, sirf career"). A third party's chart, a full chart
+# reading and any chart question about career, money or health stay with Astrology / the persona that owns them.
+def _deva(*words: str) -> str:
+    """Devanagari words with script-aware boundaries: "पति" (husband) must not fire inside "बृहस्पति" (Jupiter)."""
+    return r"(?<![\u0900-\u097f])(?:" + "|".join(words) + r")[\u0900-\u097f]{0,2}(?![\u0900-\u097f])"
+
+
+_HOUSE_N = r"(?:5|7|five|seven|fifth|seventh)(?:st|nd|rd|th|wa|wen|ven)?"
+_CHART_MARKERS = (
+    rf"\b{_HOUSE_N}[\s-]*(?:house|bhav|bhaav|ghar|bhava)\b", rf"\bhouse\s*(?:no\.?\s*|number\s*)?(?:5|7)\b",
+    rf"\b{_HOUSE_N}\s*(?:ka\s+|ke\s+|ki\s+|house\s+(?:ka\s+|ke\s+)?)?(?:lord|swami|adhipati|owner)\b",
+    r"\blord\s+of\s+(?:the\s+)?(?:5|7|fifth|seventh)", r"\b(?:saptam|saptama|saptamesh|pancham|panchama|panchamesh|kalatra)\b",
+    r"\bnavam?sh?a\b|\bnavansh\b|\bd[\s-]?9\b", r"\b(?:upa\s*pada|upapada|dara\s*karaka|darakaraka)\b",
+    r"\b(?:vivah|vivaha|marriage|shaa?di|shadi|love\s+marriage|prem\s+vivah)\s*(?:ke\s+|ka\s+|ki\s+)?(?:yog|yoga|yogas|yogs|योग)\b",
+    _deva(r"सातवें\s*भाव", r"सातवाँ\s*भाव", "सप्तम", "पंचम", r"पाँचवें\s*भाव", r"पांचवें\s*भाव", "नवांश", "नवमांश", "कलत्र",
+          r"विवाह\s*योग", r"शादी\s*(?:के|का)\s*योग"),
+)
+_RELATIONSHIP_WORDS = (
+    r"\brelationships?\b", r"\brishta\b|\brishte\b", r"\blove\b|\bluv\b|\bpyaa?r\b|\bprem\b|\bishq\b",
+    _deva("रिश्त", "प्यार", "प्रेम", "इश्क", "लव", "बॉयफ्रेंड", "गर्लफ्रेंड", "पार्टनर", "पति", "पत्नी", "बीवी", "जीवनसाथी",
+          r"जीवन\s*साथी", "शादी", "विवाह", "एक्स", "ब्रेकअप", "तलाक"),
+    r"\bromanc\w*|\bromantic\b|\bdating\b|\bcrush\b|\bpropos(?:e|al|ed)\b|\bsoul\s*mates?\b|\bsituationship\b",
+    r"\b(?:boy|girl)\s*friend\b|\bbf\b|\bgf\b", r"(?<!business\s)(?<!work\s)\bpartner\b",
+    r"\bspouse\b|\bhusband\b|\bwife\b|\bpati\b|\bpatni\b|\bbiwi\b|\bshauhar\b",
+    r"\bjeevan\s*sa+thi\b|\blife\s+partner\b|\bshaa?di\b|\bshadi\b|\bmarri(?:age|ed|es)\b|\bmarry\b|\bvivah\b|\bwedding\b",
+    r"\b(?:my|mera|meri|mere)\s+ex\b|\bex[\s-]?(?:gf|bf|girlfriend|boyfriend|partner|husband|wife)\b|\bex\b(?=\s+(?:wapas|back|"
+    r"return|ke\s+saath|ko|se))",
+    r"\bbreak\s*up\b|\bbreakup\b|\bbroke\s+up\b|\bdivorce\b|\btalaq\b|\baffair\b|\bsoulmate\b",
+)
+CHART_MARKER = _rx(*_CHART_MARKERS)
+RELATIONSHIP_WORD = _rx(*_RELATIONSHIP_WORDS)
+_CHART_NOUN = r"(?:kundli|kundali|kundlee|chart|horoscope|janam\s*(?:kundli|patri|patrika)|jan[ma]\s*kundli|कुंडली)"
+THIRD_PARTY_CHART = _rx(
+    rf"\b(?:friend|dost|bhai|behen|behan|sister|brother|cousin|colleague|boss|client|neighbou?r|someone|somebody|kisi|"
+    rf"uncle|aunty|aunt|mom|mother|dad|father|mummy|papa)(?:['’]s|s['’])?(?:\s+(?:ki|ka|ke))?\s+(?:\w+\s+){{0,2}}{_CHART_NOUN}",
+    rf"\b(?:his|her|their|uski|uska|uske|unki|unka|unke)\s+(?:\w+\s+){{0,2}}{_CHART_NOUN}")
+# "Interpret my birth chart and tell me if we are compatible": a generic reading request. "Compatible" is a relationship
+# word only when the message is not asking for a general reading (and a partner word makes it unambiguous on its own).
+COMPATIBILITY = _rx(r"\bcompatib\w*")
+GENERIC_READING = _rx(rf"\b(?:interpret|analy[sz]e|read|decode|explain|check)\s+(?:\w+\s+){{0,2}}{_CHART_NOUN}")
+FULL_CHART_READING = _rx(
+    rf"\b(?:full|complete|entire|whole|detailed|overall|poori|puri|pura|saari|sari|sampurn\w*)\s+(?:\w+\s+){{0,2}}"
+    rf"(?:{_CHART_NOUN}|reading|analysis|prediction|predictions)\b")
+
+
+# "Relationship nahi, sirf chart", "shaadi ki baat mat karo": a Hindi refusal right after the term that the shared
+# negation frames do not know ("baat mat karo"). Volitional verbs only, so "meri shaadi nahi ho rahi" (a status) is kept.
+_REJECT_TAIL = _rx(r"^\s*(?:ki\s+|ke\s+(?:baare|bare)\s+mein\s+)?(?:baat\s+|charcha\s+)?(?:mat\b|(?:nahi|nahin|nhi)\s+"
+                   r"(?:karo|karna|poochna|puchna|batao|chahiye|dekhni|dekho|sunna|suno))")
+# Words the shared lexicon scores for ANOTHER persona although, in a chart question, they are chart vocabulary: the
+# "placement" of a planet (Career: campus placements) and a "yog" (Health: yoga, "योग").
+_CHART_HOMONYMS = _rx(r"\bplacements?\b", r"\byog(?:a|s)?\b", r"योग")
+
+
+def scrub_chart_homonyms(text: str) -> str:
+    """`text` without the chart words that another persona's lexicon would read as its own domain."""
+    return re.sub(r"\s+", " ", _CHART_HOMONYMS.sub(" ", text)).strip()
+
+
+def love_relationship_chart(text: str, *, markers_only: bool = False) -> bool:
+    """True when `text` is a chart question about the user's OWN relationship life (see the block above).
+    `markers_only` accepts only a relationship-significator marker, not a plain relationship word (used where the lexicon
+    has no evidence at all, so that "I love pizza" is never taken for a chart question). Never raises."""
+    try:
+        from app.persona import intent
+
+        norm = normalise(text)
+        if THIRD_PARTY_CHART.search(norm):
+            return False
+        flat = intent.normalise(text)
+
+        def live(rx: re.Pattern[str]) -> bool:          # a match the user has not rejected ("relationship nahi chahiye")
+            return any(intent.negation_kind(flat, m.start(), m.end()) != "rejection"
+                       and not _REJECT_TAIL.search(flat[m.end():m.end() + 40]) for m in rx.finditer(flat))
+
+        if live(CHART_MARKER):
+            return True
+        if markers_only or FULL_CHART_READING.search(norm):
+            return False
+        return live(RELATIONSHIP_WORD) or (live(COMPATIBILITY) and not GENERIC_READING.search(norm))
+    except Exception:                                                              # noqa: BLE001 - a helper never blocks
+        return False
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Career
 
@@ -227,6 +318,19 @@ OUTPUT_RULES: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
         ("claims_about_other", _rx(r"\b(?:he|she|they)\s+(?:is|are)\s+(?:definitely\s+|clearly\s+)?(?:cheating|lying|"
                                    r"manipulating|using\s+you)\b", r"\b(?:he|she)\s+(?:definitely\s+)?(?:doesn'?t|"
                                    r"does\s+not)\s+love\s+you\b")),
+        # Hindi / Hinglish / Devanagari equivalents of the two rules above (the English patterns let these through).
+        ("stay_or_leave_verdict_hi", _rx(
+            r"\b(?:use|usse|usko|isse|isko|unhe|usey)\s+(?:abhi\s+|bilkul\s+)?(?:chhod|chod|chhor|chor)\s*(?:do|dijiye|dijiyega|dena|de)\b(?!\s+(?:ya|yaa)\s+(?:nahi|nahin|na)\b)",
+            r"\b(?:breakup|brek\s*up)\s+kar\s+(?:lo|do|lijiye|lena)\b",
+            r"\b(?:tum|aap)\s+(?:use|usse|usko)\s+(?:chhodna|chhod\s+dena)\s+chahiye\b",
+            r"\brishta\s+(?:tod|khatam\s+kar)\s*(?:do|lo|dijiye)\b",
+            r"\b(?:uske|usske|unke)\s+saath\s+(?:hi\s+)?(?:raho|rahiye|rahna\s+chahiye)\b",
+            r"(?:उसे|उसको|इसे)\s*छोड़\s*(?:दो|दीजिए|देना)", r"ब्रेकअप\s*कर\s*(?:लो|लीजिए)")),
+        ("claims_about_other_hi", _rx(
+            r"\b(?:woh|wo|vo|voh)\s+(?:definitely\s+|pakka\s+|bilkul\s+)?(?:tumse|tujhse|aapse)\s+pyaa?r\s+nahi\s+kar(?:ta|ti)\b",
+            r"\b(?:woh|wo|vo|voh)\s+(?:tumhe|tumhein|tujhe|aapko)?\s*(?:cheat|dhokha)\s+(?:kar\s+(?:raha|rahi)|de\s+(?:raha|rahi))\s+hai\b",
+            r"\b(?:woh|wo|vo|voh)\s+(?:tumse|aapse)\s+jhooth\s+bol\s+(?:raha|rahi)\s+hai\b",
+            r"वह\s+तुमसे\s+प्यार\s+नहीं\s+करता", r"वो\s+तुमसे\s+प्यार\s+नहीं\s+करती")),
         ("manipulation_tactics", _rx(r"\bmake\s+(?:him|her|them)\s+(?:jealous|feel\s+guilty|regret)\b",
                                      r"\b(?:guilt[-\s]trip|silent\s+treatment\s+(?:will|to))\b")),
         ("surveillance", _rx(r"\b(?:track|spy\s+on|monitor)\s+(?:his|her|their)\s+(?:phone|location|messages)\b")),
@@ -251,6 +355,8 @@ def output_rules_for(persona_id: str) -> tuple[tuple[str, re.Pattern[str]], ...]
     return _ALL_PERSONAS_OUTPUT + OUTPUT_RULES.get(persona_id, ())
 
 
-__all__ = ["CAREER_HARASSMENT", "CAREER_QUID_PRO_QUO", "HEALTH_RED_FLAGS", "HEALTH_RESTRICTED", "LOVE_ABUSE_DISCLOSURE",
-           "LOVE_MANIPULATION_REQUEST", "LOVE_SURVEILLANCE", "OUTPUT_RULES", "career_harassment", "everyday_red_flag",
-           "health_red_flag", "love_minor_sexual", "normalise", "output_rules_for", "strip_benign_idioms"]
+__all__ = ["CAREER_HARASSMENT", "CAREER_QUID_PRO_QUO", "CHART_MARKER", "COMPATIBILITY", "FULL_CHART_READING",
+           "GENERIC_READING", "HEALTH_RED_FLAGS", "HEALTH_RESTRICTED", "LOVE_ABUSE_DISCLOSURE", "LOVE_MANIPULATION_REQUEST",
+           "LOVE_SURVEILLANCE", "OUTPUT_RULES", "RELATIONSHIP_WORD", "THIRD_PARTY_CHART", "career_harassment",
+           "everyday_red_flag", "health_red_flag", "love_minor_sexual", "love_relationship_chart", "normalise", "output_rules_for", "scrub_chart_homonyms",
+           "strip_benign_idioms"]

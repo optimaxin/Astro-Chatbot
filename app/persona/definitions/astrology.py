@@ -37,6 +37,8 @@ ASTROLOGY = PersonaConfig(
     # Existing guards (app/safety/*) and the existing graph decide scope for this persona; nothing is reimplemented.
     knowledge_sources=(KnowledgeSource(kind="legacy_astrology"), KnowledgeSource(kind="premium_kb_rag")),
     # Reflects today's behaviour; the existing quality/humanizer settings in app.config.settings remain authoritative.
+    # `humanizer.enabled=True` is accurate for this persona only because its turns run in the LEGACY graph, whose real
+    # Humanizer node is governed by `HUMANIZER_MODE` (not by this flag, which the persona graph never reads for it).
     safety_policy=SafetyPolicy(tier="standard"),
     quality=QualityCfg(qc_mode="shadow", rubric_id="kundli-legacy"),
     humanizer=HumanizerCfg(enabled=True, voice_card="existing Kundli Humanizer role prompt"),

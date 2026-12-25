@@ -79,6 +79,10 @@ CAREER = PersonaConfig(
         classifier_failure="lexicon_then_answer",
     ),
     quality=QualityCfg(qc_mode="shadow", rubric_id="career-1", sample_rate=0.1),
-    humanizer=HumanizerCfg(enabled=True,
+    # Explicitly OFF: no Humanizer is wired into the persona graph (`PersonaDeps.humanize` has no default), so
+    # `enabled=True` only ever claimed a stage that never ran. The voice card stays as the brief for a future stage,
+    # which is integrated only through `pipeline.run_humanizer` + `pipeline.revalidate_rewrite` (and, for an emergency
+    # reply, never: an emergency is returned by the policy layer before generation and is never rewritten).
+    humanizer=HumanizerCfg(enabled=False,
                            voice_card="clear, confident mentor; plain words; keep numbers and names exactly"),
 )

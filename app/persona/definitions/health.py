@@ -105,7 +105,11 @@ HEALTH = PersonaConfig(
         minors_policy="General guidance only, and direct the family to a guardian or clinician for medical decisions.",
     ),
     quality=QualityCfg(qc_mode="shadow", rubric_id="health-1", sample_rate=0.25),
+    # Explicitly OFF: no Humanizer is wired into the persona graph (`PersonaDeps.humanize` has no default), so
+    # `enabled=True` only ever claimed a stage that never ran. The voice card stays as the brief for a future stage,
+    # which is integrated only through `pipeline.run_humanizer` + `pipeline.revalidate_rewrite` (and, for an emergency
+    # reply, never: an emergency is returned by the policy layer before generation and is never rewritten).
     humanizer=HumanizerCfg(
-        enabled=True,
+        enabled=False,
         voice_card="calm, clear, plain; never alarmist; keep every number, unit and safety sentence exactly"),
 )

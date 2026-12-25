@@ -19,7 +19,6 @@ Two properties the handlers rely on:
 
 from __future__ import annotations
 
-import hashlib
 import json
 import time
 from contextlib import asynccontextmanager
@@ -61,7 +60,7 @@ from app.api.tester_auth import check_tester_secret
 from app.config.settings import settings
 from app.graph.chatbot_graph import get_graph, run_turn
 from app.kundli.chart_facts import build_chart_facts
-from app.kundli.kundli_service import KundliContext, get_kundli, kundli_from_birth
+from app.kundli.kundli_service import KundliContext, chart_cache_key, get_kundli, kundli_from_birth, resolve_chart
 from app.llm.llm_factory import active_provider, describe_rate_limits, describe_roles, provider_configured
 from app.llm.reliability import breaker
 from app.logging_setup import get_logger, setup_logging
@@ -195,61 +194,16 @@ def _notices(errors: list[str]) -> list[str]:
 
 
 def _chart_cache_key(birth: BirthDetails) -> str:
-    """A stable id for one set of birth details.
-
-    Derived rather than random so the same visitor asking a second question
-    reuses the chart already computed for them, and so two people with
-    identical birth details share one cached chart instead of two. Only the
-    five fields that actually determine the chart go into the hash — a
-    different spelling of the place name must not produce a second entry.
-    """
-    canonical = json.dumps(
-        {
-            "date": birth.date,
-            "time": birth.time,
-            "tz": birth.timezoneOffsetMinutes,
-            # Rounded to ~11m of precision: far finer than birth-time accuracy
-            # can justify, while stopping float noise from splitting the cache.
-            "lat": round(birth.latitude, 4),
-            "lon": round(birth.longitude, 4),
-        },
-        sort_keys=True,
-    )
-    return "birth-" + hashlib.sha256(canonical.encode()).hexdigest()[:16]
+    """A stable id for one set of birth details. See `kundli_service.chart_cache_key` (shared with any persona
+    that opted into chart context) for the actual hashing; this is a thin adapter from the request's pydantic
+    model to that function's plain-dict input."""
+    return chart_cache_key(birth.model_dump(exclude_none=True))
 
 
 def _resolve_chart(birth: BirthDetails) -> tuple[KundliContext, str]:
-    """Chart for a visitor who just filled in the birth form. Never raises.
-
-    Returns the chart and the cache key, which doubles as the `user_id` for
-    the turn so usage and history attribute to this chart rather than to a
-    shared anonymous bucket.
-    """
-    cache_key = _chart_cache_key(birth)
-
-    # `memory.get_chart_facts`/`save_chart_facts` already degrade internally
-    # (RedisMemory's own circuit breaker and per-method guards), but the
-    # cache is optional by design here too: a cache read/write must never be
-    # the reason a visitor's chart fails to load, so this call site never
-    # trusts that alone and never lets an unexpected exception reach the
-    # caller either.
-    try:
-        cached = memory.get_chart_facts(cache_key)
-    except Exception:  # noqa: BLE001 — the cache is an optimisation, not the source of truth
-        log.warning("chart cache read failed", extra={"cache_key": cache_key})
-        cached = None
-    if cached:
-        context = KundliContext.from_facts(cache_key, cached)
-        if context is not None:
-            return context, cache_key
-
-    context = kundli_from_birth(birth.model_dump(exclude_none=True), cache_key)
-    if context.available:
-        try:
-            memory.save_chart_facts(cache_key, context.to_facts())
-        except Exception:  # noqa: BLE001 — a failed cache write must not fail the request
-            log.warning("chart cache write failed", extra={"cache_key": cache_key})
-    return context, cache_key
+    """Chart for a visitor who just filled in the birth form. Never raises. See `kundli_service.resolve_chart`
+    (shared with any persona that opted into chart context) for the cache-then-compute logic."""
+    return resolve_chart(birth.model_dump(exclude_none=True))
 
 
 def _to_response(

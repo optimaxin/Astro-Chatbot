@@ -35,6 +35,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.auth import AuthRequired, Forbidden, resolve_identity
+from app.api.schemas import BirthDetails
 from app.api.tester_auth import resolve_tester_identity
 from app.config.settings import settings
 from app.logging_setup import get_logger
@@ -185,6 +186,10 @@ class PersonaChatRequest(BaseModel):
     message: str
     session_token: str | None = Field(default=None, max_length=80)  # issued by this endpoint; omit to start a new chat
     language: Literal["auto", "en", "hi", "hinglish"] = "auto"
+    # Optional: only read by a persona that declares `capabilities.uses_kundli_context` (e.g. Love). Recomputed and
+    # cache-checked server-side (`kundli_service.resolve_chart`) exactly like the legacy chatbot's own birth form —
+    # never a ready-made chart. Absent = that persona's turn simply carries no chart context; never required.
+    birth: BirthDetails | None = None
 
     @field_validator("message")
     @classmethod
@@ -265,7 +270,8 @@ def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header
         identity, payload.persona_id, payload.message, session_token=payload.session_token,
         language=payload.language, user_id=identity.user_id, request_id=new_request_id(),
         # A Playground tester never reaches Health generation, whatever the flags say: Health is not part of tester scope.
-        allow_health_generation=settings.persona.health_chat_enabled and identity.kind == "user")
+        allow_health_generation=settings.persona.health_chat_enabled and identity.kind == "user",
+        birth=payload.birth.model_dump(exclude_none=True) if payload.birth else None)
     if result.status == "error":
         code, detail = _CHAT_ERRORS.get(result.error or "", (503, "Persona chat is not available right now."))
         return JSONResponse(status_code=code, content={"error": result.error or "persona_unavailable",

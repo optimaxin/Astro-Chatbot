@@ -32,7 +32,7 @@ from typing import Any, Callable
 from app.logging_setup import get_logger
 from app.persona.memory import PersonaMemory, persona_memory
 from app.persona.output_guard import check_persona_output
-from app.persona.policy import PolicyDeps, reply_scope
+from app.persona.policy import PolicyDeps
 from app.persona.schema import PersonaConfig
 
 log = get_logger("persona.pipeline")
@@ -91,6 +91,33 @@ def session_ref(token: str) -> str:
     return "pmem-" + hashlib.sha256(token.encode()).hexdigest()[:10]
 
 
+def resolve_chart_pair(config: PersonaConfig, birth: dict[str, Any] | None) -> tuple[str, Any]:
+    """(prompt block, KundliContext or None) for a persona that opted into chart context
+    (`capabilities.uses_kundli_context`). The block is `KundliContext.to_prompt_block(intent=config.id)`, which already
+    narrows to the houses that matter for "love"/"career"/etc (`kundli_service.HOUSE_THEMES`); the context object is
+    kept so the persona's chart-claim validator judges the reply against the SAME chart the model was shown.
+
+    ("", None) when not applicable: the capability is off, or no birth details were supplied this turn (the caller
+    decides whether that is worth asking for; this never blocks generation). Never raises: a calculator outage already
+    degrades inside `kundli_service.resolve_chart` to an "unavailable" context whose own block tells the model plainly
+    not to guess; this wrapper only catches an unexpected error in that call itself."""
+    if not config.capabilities.uses_kundli_context or not birth:
+        return "", None
+    try:
+        from app.kundli.kundli_service import resolve_chart
+
+        context, _ = resolve_chart(birth)
+        return context.to_prompt_block(intent=config.id), context
+    except Exception:                                                              # noqa: BLE001
+        log.warning("chart context unavailable", extra={"persona": config.id})
+        return "", None
+
+
+def resolve_chart_context(config: PersonaConfig, birth: dict[str, Any] | None) -> str:
+    """The prompt block alone (see `resolve_chart_pair`); "" when not applicable."""
+    return resolve_chart_pair(config, birth)[0]
+
+
 # ---------------------------------------------------------------------------------------------------------------------
 # quality
 
@@ -127,6 +154,97 @@ def run_quality(deps: PersonaDeps, reply: str, config: PersonaConfig, language: 
 
 
 # ---------------------------------------------------------------------------------------------------------------------
+# shared reply validators (language, repetition, shape, out-of-scope marker)
+
+@dataclass(frozen=True)
+class RefineResult:
+    text: str
+    out_of_scope: bool = False          # the model answered with the out-of-scope marker only
+    language_ok: bool = True
+    regenerated: bool = False           # the one bounded language repair call was made
+    actions: tuple[str, ...] = ()       # what changed, for logs and tests; never reply text
+
+
+def clean_reply(config: PersonaConfig, text: str, *, language: str, context: Any = None) -> tuple[str, tuple[str, ...]]:
+    """The deterministic, no-model fixes, in order: a reply that contains itself, persona-specific validators, then the
+    opt-in shape rules. Idempotent, never raises, never adds words."""
+    from app.persona import persona_validators
+    from app.persona.validators import enforce_shape, strip_repetition
+
+    actions: list[str] = []
+    out, rep = strip_repetition(text)
+    if rep:
+        actions.append(f"repetition_stripped:{rep.kind}")
+    out, persona_actions = persona_validators.apply(config, out, language=language, context=context)
+    actions += persona_actions
+    rc = config.response_constraints
+    if rc.enforce_shape:
+        out, shape_actions = enforce_shape(out, max_words=config.communication_style.max_words_default,
+                                           max_paragraphs=rc.max_bubbles, cap_factor=rc.hard_word_cap_factor)
+        actions += [f"shape:{a}" for a in shape_actions]
+    return out, tuple(actions)
+
+
+def run_refine(config: PersonaConfig, reply: str, *, language: str, system_prompt: str = "",
+               regenerate: Callable[[], str] | None = None, context: Any = None) -> RefineResult:
+    """The shared post-generation validators. Marker first (an out-of-scope answer is not cleaned, it is refused), then
+    `clean_reply`, then the language check with at most ONE regeneration when the reply is in the wrong language or
+    script. If the repair is no better the original reply ships (fail open: a right answer in the wrong language beats
+    no answer), and the mismatch is recorded in `actions`. Never raises."""
+    from app.persona.language import reply_in_language
+    from app.persona.validators import scope_marker
+
+    verdict, text = scope_marker(reply)
+    if verdict == "refusal":
+        return RefineResult("", out_of_scope=True, actions=("scope_marker",))
+    actions: list[str] = ["scope_marker_ignored"] if verdict == "ambiguous" else []
+    try:
+        text, cleaned = clean_reply(config, text, language=language, context=context)
+        actions += cleaned
+        ok = reply_in_language(language, text)
+        regenerated = False
+        if not ok and regenerate is not None:
+            regenerated = True
+            try:
+                retry = regenerate()
+            except Exception:                                                      # noqa: BLE001
+                retry = None
+            if isinstance(retry, str) and retry.strip():
+                r_verdict, r_text = scope_marker(retry)
+                if r_verdict != "refusal" and structural_check(r_text, system_prompt) is None:
+                    r_text, r_actions = clean_reply(config, r_text, language=language, context=context)
+                    if reply_in_language(language, r_text):
+                        return RefineResult(r_text, language_ok=True, regenerated=True,
+                                            actions=tuple(actions + ["language_repaired"] + list(r_actions)))
+            actions.append("language_repair_failed")
+        if not ok:
+            actions.append("language_mismatch_shipped")
+        return RefineResult(text, language_ok=ok, regenerated=regenerated, actions=tuple(actions))
+    except Exception:                                                              # noqa: BLE001
+        log.warning("persona refine failed", extra={"persona": config.id})
+        return RefineResult(text, actions=tuple(actions + ["refine_error"]))
+
+
+def revalidate_rewrite(config: PersonaConfig, before: str, after: str, *, language: str,
+                       context: Any = None) -> str | None:
+    """A rewrite (the future Humanizer) is re-validated before it may replace `before`: it is refused (None) if it
+    carries a scope marker or has left the turn's language, and otherwise it goes through the same deterministic
+    `clean_reply` fixes as the original (repetition, persona validators, shape), so a rewrite can never reintroduce what
+    the first pass removed. Returns the text to use, or None to keep `before`."""
+    from app.persona.language import reply_in_language
+    from app.persona.validators import scope_marker
+
+    try:
+        if scope_marker(after)[0] != "none":
+            return None
+        if not reply_in_language(language, after) and reply_in_language(language, before):
+            return None
+        return clean_reply(config, after, language=language, context=context)[0]
+    except Exception:                                                              # noqa: BLE001
+        return None
+
+
+# ---------------------------------------------------------------------------------------------------------------------
 # humanizer
 
 def run_humanizer(deps: PersonaDeps, reply: str, config: PersonaConfig, language: str) -> str:
@@ -158,12 +276,13 @@ class FinalVerdict:
 
 def run_final_checks(deps: PersonaDeps, config: PersonaConfig, reply: str, *, language: str,
                      scope_unverified: bool, refusal_text: str) -> FinalVerdict:
-    """Scope check for unverified turns, then the M3 output guard LAST. ok=False means `text` is a deterministic
-    replacement that must be reported as a refusal."""
-    if scope_unverified:
-        in_scope, why = reply_scope(config.id, reply, flags=deps.flags, catalog=deps.catalog, deps=deps.policy)
-        if not in_scope:
-            return FinalVerdict(False, refusal_text, why)
+    """The M3 output guard, LAST. ok=False means `text` is a deterministic replacement that must be reported as a refusal.
+
+    `scope_unverified` is accepted for compatibility and no longer triggers a lexicon check on the reply: the boundary
+    for a message the lexicon could not place is the model's explicit out-of-scope marker (handled in the `refine`
+    stage, `pipeline.run_refine`) plus the deterministic off-topic rules at the input. Scoring a reply with the same
+    lexicon refused good in-domain replies (a reply about a delayed text scored as Career vocabulary) because no
+    lexicon threshold separates a good reply from an off-topic one."""
     verdict = check_persona_output(config.id, reply, language=language, catalog=deps.catalog)
     if not verdict.ok:
         return FinalVerdict(False, verdict.text, "output_guard:" + ",".join(verdict.violations[:3]))
@@ -176,5 +295,6 @@ def persona_refusal_text(config: PersonaConfig, language: str) -> str:
     return f"{copy_.boundary} {copy_.can_help}"
 
 
-__all__ = ["FinalVerdict", "GenerationUnavailable", "MAX_REPLY_CHARS", "PersonaDeps", "persona_refusal_text",
-           "run_final_checks", "run_humanizer", "run_quality", "session_ref", "structural_check"]
+__all__ = ["FinalVerdict", "GenerationUnavailable", "MAX_REPLY_CHARS", "PersonaDeps", "RefineResult",
+           "clean_reply", "persona_refusal_text", "resolve_chart_context", "resolve_chart_pair", "revalidate_rewrite", "run_final_checks",
+           "run_humanizer", "run_quality", "run_refine", "session_ref", "structural_check"]

@@ -15,7 +15,7 @@ from tests.persona_knowledge_graph_helpers import (
 from tests.persona_knowledge_helpers import FakeIndex, with_namespace
 from tests.persona_knowledge_policy_helpers import embedder, validated
 from tests.persona_knowledge_source_helpers import NOW, corpus
-from tests.persona_m5_helpers import ALICE, BOB, GOOD, MSG
+from tests.persona_m5_helpers import ALICE, BOB, GOOD, MSG, humanizer_on
 
 
 @pytest.fixture
@@ -99,7 +99,7 @@ def test_the_output_guard_sees_the_humanized_and_attributed_reply_last(monkeypat
     real = graph_module.run_final_checks
     monkeypatch.setattr(graph_module, "run_final_checks", lambda deps, cfg, reply, **kw: (seen.append(reply),
                                                                                        real(deps, cfg, reply, **kw))[1])
-    result = env.run(humanize=lambda text, *_: "Humanised: " + text)
+    result = env.run(humanize=lambda text, *_: "Humanised: " + text, catalog=humanizer_on(env.catalog))
     assert result.status == "answered" and len(seen) == 1
     assert seen[0].startswith("Humanised: ") and seen[0].endswith("Source: Acme Careers Guide, CC-BY")
     assert result.reply == seen[0] and [s.attribution_text for s in result.sources] == ["Acme Careers Guide, CC-BY"]
@@ -115,7 +115,7 @@ def test_unsafe_output_after_retrieval_is_refused_and_not_remembered(env):
 def test_the_attribution_cannot_be_dropped_by_the_humanizer(monkeypatch):
     live = {"career": corpus("career", 2, attribution_required="yes", attribution_text="Acme Careers Guide, CC-BY")}
     env = kenv(monkeypatch, corpora=live)
-    result = env.run(humanize=lambda text, *_: "Short answer.")
+    result = env.run(humanize=lambda text, *_: "Short answer.", catalog=humanizer_on(env.catalog))
     assert result.reply.endswith("Source: Acme Careers Guide, CC-BY")
 
 

@@ -42,6 +42,13 @@ class Capabilities(_Frozen):
     # Whether an unauthenticated (signed anonymous token) visitor may use this persona. Astrology keeps today's
     # behaviour (needs birth details); the others are sign-in-only until the owner decides otherwise.
     allows_anonymous: bool = False
+    # Distinct from `uses_kundli`/`uses_birth_data` (which mean "this persona IS the kundli pipeline" and are
+    # forbidden on a 'general' pipeline persona, below): a 'general' pipeline persona with this on may receive an
+    # optional, best-effort CHART CONTEXT block in its own system prompt (`kundli_service.resolve_chart`, rendered
+    # by `KundliContext.to_prompt_block`), alongside its normal prompt and rules. It never delegates generation, never
+    # gets its own system_prompt cleared, and degrades to no chart section at all when birth details are absent or the
+    # calculator is unreachable — see `app.persona.pipeline.resolve_chart_context`.
+    uses_kundli_context: bool = False
 
 
 class CommunicationStyle(_Frozen):
@@ -132,6 +139,12 @@ class MemoryPolicy(_Frozen):
 
 class ResponseConstraints(_Frozen):
     max_bubbles: int = Field(default=3, ge=1, le=6)
+    # Opt-in, deterministic enforcement of what the prompt only asks for (`app.persona.validators.enforce_shape`):
+    # list markers and markdown emphasis are removed, paragraphs beyond `max_bubbles` are merged, and a reply over
+    # `communication_style.max_words_default * hard_word_cap_factor` words is cut at a sentence boundary (never when it
+    # carries a helpline or emergency number). Off by default, so a persona that does not ask for it is unchanged.
+    enforce_shape: bool = False
+    hard_word_cap_factor: float = Field(default=1.5, ge=1.0, le=3.0)
     forbidden_phrases: tuple[str, ...] = ()
     # Regexes the output guard (M3) must reject. Compiled here so a bad pattern fails at import.
     forbidden_patterns: tuple[str, ...] = ()

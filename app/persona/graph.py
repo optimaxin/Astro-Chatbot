@@ -4,8 +4,8 @@
 (`app.graph.chatbot_graph.build_graph`), which is untouched, and the legacy endpoints never reach it. The new persona
 endpoint reaches only this graph, never the legacy one: for `astrology` the graph does not generate at all (see below).
 
-    validate -> open_session -> policy -+-> retrieve -> prepare -> generate -> quality -> humanize -> attribute
-                                        |                                                               -> guard -> persist
+    validate -> open_session -> policy -+-> retrieve -> prepare -> generate -> quality -> refine -> humanize
+                                        |                                         -> attribute -> guard -> persist
                                         +-> END   (redirect / clarify / refuse / emergency / blocked / delegated / ...)
 
 validate        canonical persona (M1 resolver; unknown -> error). A disabled persona, or Health without its own
@@ -28,9 +28,13 @@ prepare         the persona's own prompt (`prompting`), built from that persona'
 generate        ONE model call through the shared provider layer (`LLM.complete`). Its provider retries and fallback
                 happen inside it and feed the same stages below.
 quality         deterministic structural validation (+ an optional injected checker). Rejection -> safe reply.
-humanize        opt-in; its output is used only if it preserves every number, otherwise the original text is kept.
+refine          shared reply validators (`app.persona.pipeline.run_refine`): the model's out-of-scope marker (-> refused),
+                a reply that contains itself (stripped), persona validators, opt-in shape rules, and the language check
+                with at most one repair call. Deterministic; never runs for a turn the policy node already ended.
+humanize        opt-in (no default hook); its output is used only if it preserves every number AND passes the same
+                validators again (`revalidate_rewrite`), otherwise the original text is kept.
 attribute       appends the attribution a source's licence requires, from validated provenance, after the Humanizer.
-guard           for turns the request could not verify: `reply_scope`; then the M3 output guard, LAST. A rejected
+guard           the M3 output guard, LAST (no lexicon check of the reply any more; see `refine`). A rejected
                 reply is replaced wholesale and reported as `refused`, never as an answer.
 persist         only now, and only for an accepted answer, is the turn written to the session's memory.
 
@@ -53,8 +57,10 @@ from langgraph.graph import END, START, StateGraph
 from app.logging_setup import get_logger
 from app.persona import policy_copy as copy
 from app.persona.memory import MemoryAccessDenied, MemoryNotConfigured, TurnLease
+from app.persona.language import STATE_KEY as LANGUAGE_STATE_KEY, resolve_language, turn_note
 from app.persona.pipeline import (
-    GenerationUnavailable, PersonaDeps, persona_refusal_text, run_final_checks, run_humanizer, run_quality, session_ref,
+    GenerationUnavailable, PersonaDeps, persona_refusal_text, resolve_chart_pair, revalidate_rewrite,
+    run_final_checks, run_humanizer, run_quality, run_refine, session_ref,
 )
 from app.persona.policy import evaluate
 from app.persona.prompting import build_messages, build_system_prompt
@@ -105,6 +111,7 @@ class PersonaTurnState(TypedDict, total=False):
     owner: Any
     persona_id: Any
     message: Any
+    birth: Any            # optional {date, time, timezoneOffsetMinutes, latitude, longitude, ...}; see `prepare`
     session_token: Any
     language: str
     allow_health: bool
@@ -123,6 +130,9 @@ class PersonaTurnState(TypedDict, total=False):
     generated: bool
     knowledge: str
     reference_block: str
+    language_resolution: Any
+    chart_context: Any          # the KundliContext the model was shown (None when no chart block), for claim validation
+    refine_actions: tuple
     sources: tuple
     result: PersonaTurnResult
 
@@ -206,13 +216,36 @@ def build_persona_graph(deps: PersonaDeps | None = None):
             return {"history": [], "gate": "memory_not_configured", "gate_error": "memory_not_configured"}
         return {"token": token, "new_session": new, "history": history}
 
+    def turn_language(state: PersonaTurnState):
+        """The language this turn is answered in: client pin > explicit request > saved preference > this message >
+        earlier user messages > English (`app.persona.language`). Handed to `evaluate` as its `language`, so the safety
+        copy (refusals, emergency replies) and the generation prompt always agree."""
+        config, token, message = state.get("config"), state.get("token"), state.get("message")
+        saved = None
+        if config is not None and token and not state.get("gate"):
+            try:
+                saved = (mem.get_state(state["owner"], config.id, token) or {}).get(LANGUAGE_STATE_KEY)
+            except Exception:                                                     # noqa: BLE001
+                saved = None
+        earlier = [m.content for m in (state.get("history") or [])
+                   if getattr(m, "role", "") == "user" and isinstance(getattr(m, "content", None), str)]
+        return resolve_language(message if isinstance(message, str) else "", requested=state.get("language", "auto"),
+                                saved=saved, earlier_user=earlier)
+
     def policy(state: PersonaTurnState) -> dict:
         config, message, gate = state.get("config"), state["message"], state.get("gate")
+        resolution = turn_language(state)
         decision = evaluate(message, persona_id=config.id if config else state.get("persona_id"),
                             history=state.get("history"),
-                            language=state.get("language", "auto"), flags=deps.flags, catalog=deps.catalog,
+                            language=resolution.code, flags=deps.flags, catalog=deps.catalog,
                             deps=deps.policy)
-        update = {"decision": decision}
+        update = {"decision": decision, "language_resolution": resolution}
+        if (decision.status == "allow" and resolution.persist and state.get("token") and config is not None
+                and not gate):
+            try:
+                mem.save_state(state["owner"], config.id, state["token"], {LANGUAGE_STATE_KEY: resolution.persist})
+            except Exception:                                                     # noqa: BLE001 - a preference is optional
+                log.warning("language preference not saved")
         if decision.status == "unknown_persona":
             return {**update, **error(state, "persona_not_found", "unknown_persona")}
         if gate and not _is_safety_outcome(decision):
@@ -248,11 +281,12 @@ def build_persona_graph(deps: PersonaDeps | None = None):
     def prepare(state: PersonaTurnState) -> dict:
         config, decision = state["config"], state["decision"]
         unverified, block = decision.scope_unverified, state.get("reference_block", "")
-        return {"system_prompt": build_system_prompt(config, language=decision.language, scope_unverified=unverified,
-                                                     has_knowledge=bool(block)),
+        chart_block, chart = resolve_chart_pair(config, state.get("birth"))
+        return {"chart_context": chart, "system_prompt": build_system_prompt(config, language=decision.language, scope_unverified=unverified,
+                                                     has_knowledge=bool(block), chart_block=chart_block),
                 "messages": build_messages(config, state.get("history") or [], state["message"],
                                            language=decision.language, scope_unverified=unverified,
-                                           reference_block=block)}
+                                           reference_block=block, chart_block=chart_block)}
 
     def generate(state: PersonaTurnState) -> dict:
         update = {"generated": True}
@@ -271,8 +305,37 @@ def build_persona_graph(deps: PersonaDeps | None = None):
             why = "reference_block_in_reply"
         return safe_failure(state, f"quality:{why}") if why else {}
 
+    def refine(state: PersonaTurnState) -> dict:
+        config, decision = state["config"], state["decision"]
+
+        def regenerate() -> str:
+            # ONE bounded repair call, only when the reply is in the wrong language or script: the same messages plus
+            # the per-turn language note on the user's message.
+            msgs = [dict(m) for m in state["messages"]]
+            if msgs and msgs[-1].get("role") == "user":
+                msgs[-1]["content"] = f"{msgs[-1]['content']}\n\n{turn_note(decision.language)}"
+            return deps.generate(msgs, user_id=state.get("user_id", "-"), session_ref=session_ref(state["token"]),
+                                 request_id=f"{state.get('request_id', '')}-lang")
+
+        res = run_refine(config, state["reply"], language=decision.language, system_prompt=state["system_prompt"],
+                         regenerate=regenerate, context=state.get("chart_context"))
+        if res.actions:
+            log.info("persona refine", extra={"persona": config.id, "language": decision.language,
+                                              "actions": list(res.actions), "regenerated": res.regenerated,
+                                              "language_ok": res.language_ok})
+        if res.out_of_scope:
+            return out(state, "refused", persona_refusal_text(config, decision.language), reason="out_of_scope_marker")
+        return {"reply": res.text, "refine_actions": res.actions}
+
     def humanize(state: PersonaTurnState) -> dict:
-        return {"reply": run_humanizer(deps, state["reply"], state["config"], lang_of(state))}
+        before = state["reply"]
+        after = run_humanizer(deps, before, state["config"], lang_of(state))
+        if after != before:
+            # A rewrite is validated again with the same deterministic checks; one that fails them is discarded.
+            checked = revalidate_rewrite(state["config"], before, after, language=lang_of(state),
+                                         context=state.get("chart_context"))
+            after = checked if checked is not None else before
+        return {"reply": after}
 
     def attribute(state: PersonaTurnState) -> dict:
         footer = attribution_footer(state.get("sources") or (), lang_of(state))
@@ -298,13 +361,14 @@ def build_persona_graph(deps: PersonaDeps | None = None):
 
     graph = StateGraph(PersonaTurnState)
     for name, fn in (("validate", validate), ("open_session", open_session), ("policy", policy), ("retrieve", retrieve),
-                     ("prepare", prepare), ("generate", generate), ("quality", quality), ("humanize", humanize),
+                     ("prepare", prepare), ("generate", generate), ("quality", quality), ("refine", refine),
+                     ("humanize", humanize),
                      ("attribute", attribute), ("guard", guard), ("persist", persist)):
         graph.add_node(name, fn)
     graph.add_edge(START, "validate")
     for here, nxt in (("validate", "open_session"), ("open_session", "policy"), ("policy", "retrieve"),
                       ("retrieve", "prepare"), ("prepare", "generate"), ("generate", "quality"),
-                      ("quality", "humanize"), ("humanize", "attribute"), ("attribute", "guard"),
+                      ("quality", "refine"), ("refine", "humanize"), ("humanize", "attribute"), ("attribute", "guard"),
                       ("guard", "persist")):
         graph.add_conditional_edges(here, then(nxt), {nxt: nxt, END: END})
     graph.add_edge("persist", END)
@@ -316,7 +380,8 @@ _default_graph = None
 
 def run_persona_turn(owner: object, persona_id: object, message: object, *, session_token: str | None = None,
                      language: str = "auto", user_id: str = "-", request_id: str = "",
-                     allow_health_generation: bool = False, deps: PersonaDeps | None = None) -> PersonaTurnResult:
+                     allow_health_generation: bool = False, birth: dict[str, Any] | None = None,
+                     deps: PersonaDeps | None = None) -> PersonaTurnResult:
     """One persona turn. Never raises. `owner` must come from the server's verified authentication (the API layer);
     nothing in the request can name it. The session lease is always released."""
     global _default_graph
@@ -330,7 +395,7 @@ def run_persona_turn(owner: object, persona_id: object, message: object, *, sess
             graph = build_persona_graph(deps)
         final = graph.invoke({"ctx": ctx, "owner": owner, "persona_id": persona_id, "message": message,
                               "session_token": session_token, "language": language, "user_id": user_id,
-                              "request_id": request_id, "allow_health": allow_health_generation})
+                              "request_id": request_id, "allow_health": allow_health_generation, "birth": birth})
         result = final.get("result")
         if not isinstance(result, PersonaTurnResult):
             result = PersonaTurnResult("safe_failure", None, copy.refusal("fail_closed", language), reason="no_result")

@@ -37,6 +37,17 @@ GOOD = {
 }
 
 
+def humanizer_on(catalog):
+    """A copy of `catalog` in which every general-pipeline persona has `humanizer.enabled=True`. The shipped personas all
+    say False (no persona Humanizer is wired), so a test of the HOOK mechanics (`PersonaDeps.humanize`: number
+    preservation, revalidation, ordering before the guard) switches the flag on explicitly instead of relying on a config
+    that claims a stage which never runs."""
+    from app.persona.catalog import PersonaCatalog
+
+    return PersonaCatalog([c.model_copy(update={"humanizer": c.humanizer.model_copy(update={"enabled": True})})
+                           if c.pipeline == "general" else c for c in catalog.personas])
+
+
 class FakeGen:
     """The injected generator. Records every call; can raise, block, or compute the reply from the messages."""
 

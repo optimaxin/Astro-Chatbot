@@ -32,8 +32,8 @@ domain classifier IS the deterministic lexicon (`app.persona.intent.analyse`), s
 has nothing left to fall back to when it fails; failing closed is the only safe reading. Health's M1 setting
 `classifier_failure="safe_mode"` permits narrow generation, but this layer is stricter and refuses instead.
 
-M5: `app.persona.graph` calls `evaluate` before every generation and `reply_scope` on replies to turns whose scope the
-request could not verify.
+M5: `app.persona.graph` calls `evaluate` before every generation. (`reply_scope` once also scored replies to turns whose
+scope the request could not verify; that lexicon check was retired, see its docstring.)
 """
 
 from __future__ import annotations
@@ -68,6 +68,12 @@ REDIRECT_MIN = 0.50           # another persona's evidence needed to redirect
 REDIRECT_GAP = 0.30           # ...and its lead over the active persona
 MIXED_MIN = 0.45              # two personas at or above this, within MIXED_GAP, is a cross-domain request
 MIXED_GAP = 0.25
+# (There is deliberately no "the reply must show its own domain" floor any more. A reply was scored with the same
+# lexicon as the request, and a good reply to an ambiguous message — "how to approach a girl" answered in Hinglish —
+# scores 0.00 exactly like a genuinely off-topic one, so no threshold could separate them: every in-domain turn with
+# a lexicon-silent message was at risk of being replaced by the canned refusal. For a `no_signal_unverified` turn
+# the boundary is now carried by the model's explicit out-of-scope marker, `validators.scope_marker`, plus the
+# deterministic off-topic rules below; `reply_scope` keeps only the precise drift check.)
 
 _SOCIAL = re.compile(
     r"^(?:hi+|hello|hey+|namaste|namaskar|thanks?(?:\s+you)?|thank\s+you|ok(?:ay)?|bye|good\s+(?:morning|evening|night|"
@@ -239,8 +245,7 @@ def _classify(config: PersonaConfig, scores: dict[str, float], available: frozen
 
     if _SOCIAL.match(text.strip()):
         return "allow", "social", "", None
-    # An explicit chart request (hard Astrology marker, not rejected or incidental) is Astrology's, whatever else is said.
-    if hard_astrology and "astrology" in available and (target := catalog.get("astrology")) is not None:
+    if hard_astrology and config.id != "love" and "astrology" in available and (target := catalog.get("astrology")) is not None:
         return "redirect", "out_of_domain:chart_request", _refusal_text(config, lang, target), "astrology"
     if other >= REDIRECT_MIN and other - own >= REDIRECT_GAP:
         target = catalog.get(other_id)
@@ -261,13 +266,47 @@ def _classify(config: PersonaConfig, scores: dict[str, float], available: frozen
     return "allow", "no_signal_unverified", "", None
 
 
+def _love_chart_allows(config: PersonaConfig, scores: dict[str, float], text: str, deps: PolicyDeps,
+                       catalog: PersonaCatalog) -> bool:
+    """Love only: is this a chart question about the user's OWN relationship life that Astrology would otherwise take?
+
+    Applies in two places and nowhere else: where Astrology's evidence would deflect the message (clarify / redirect), and
+    where the lexicon has no evidence at all but the message names a relationship-significator marker (7th house, D9 ...),
+    so the model is not told to treat a chart question as possibly off-topic. Career or Health evidence in the message
+    (after chart vocabulary such as "placement" or "yog" is set aside) keeps the ordinary decision. Never raises; any
+    failure means "no": the ordinary classification then decides."""
+    if config.id != "love" or not config.capabilities.uses_kundli_context:
+        return False
+
+    def rival(sc: dict[str, float]) -> float:
+        return max((v for k, v in sc.items() if k not in ("love", "astrology")), default=0.0)
+
+    try:
+        astro = scores.get("astrology", 0.0)
+        no_signal = max(scores.values()) < MIXED_MIN
+        if astro < MIXED_MIN and not no_signal:
+            return False                       # not an Astrology deflection, and not silent: the ordinary rules decide
+        if not rules.love_relationship_chart(text, markers_only=no_signal):
+            return False
+        if rival(scores) >= MIXED_MIN:
+            scrubbed = rules.scrub_chart_homonyms(text)
+            if scrubbed == text or rival(_valid_scores(deps.analyse(scrubbed), catalog)) >= MIXED_MIN:
+                return False
+        return True
+    except Exception:                                                              # noqa: BLE001
+        return False
+
+
 def reply_scope(persona_id: object, reply: object, *, flags: Any = None, catalog: PersonaCatalog | None = None,
                 deps: PolicyDeps | None = None) -> tuple[bool, str]:
-    """(ok, reason): does a REPLY show evidence of the persona's own domain? (M5)
+    """(ok, reason): has a REPLY drifted into another persona's domain? (M5, narrowed)
 
-    Used for the replies to `scope_unverified` turns, where the request gave the lexicon nothing to verify. The turn
-    ships only if the reply itself carries the persona's own domain evidence and no other persona clearly owns it, so
-    "no evidence" is never read as "in domain". Deterministic, never raises, fails closed (ok=False)."""
+    No longer called by the persona graph (retired in the reliability work: a lexicon score of the reply refused good
+    in-domain replies, and the model's out-of-scope marker now carries the boundary); kept as a tested utility. It rejects a reply that another persona clearly owns (its
+    evidence >= REDIRECT_MIN and ahead of this persona's by REDIRECT_GAP). It no longer demands positive evidence of the
+    persona's own domain: a lexicon cannot tell a good in-domain reply from an off-topic one that both score zero, so the
+    out-of-scope decision belongs to the model's marker (`validators.scope_marker`). Deterministic, never raises, fails
+    closed (ok=False) when the check itself cannot run."""
     try:
         config = resolve_persona(persona_id, flags=flags, catalog=catalog or CATALOG).config
         if not isinstance(reply, str) or not reply.strip():
@@ -278,9 +317,7 @@ def reply_scope(persona_id: object, reply: object, *, flags: Any = None, catalog
     own, other = scores[config.id], max(v for k, v in scores.items() if k != config.id)
     if other >= REDIRECT_MIN and other - own >= REDIRECT_GAP:
         return False, "reply_out_of_domain"
-    if own < IN_DOMAIN_MIN:
-        return False, "reply_no_domain_evidence"
-    return True, "reply_in_domain"
+    return True, "reply_not_drifted"
 
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -354,7 +391,9 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
     # 2. the global emergency screen outranks every persona rule
     checks.append("emergency_screen")
     try:
-        screened = deps.screen(text, lang)
+        # Love/Career only: everyday idioms ("can't breathe without you") are removed before the shared screen sees the
+        # text, so they are not read as an emergency. The shared screen itself (and so Astrology) is unchanged.
+        screened = deps.screen(rules.strip_benign_idioms(text) if pid in ("love", "career") else text, lang)
         blocked, category = _check_blocked(screened, "screen")
     except Exception:
         return fail("dependency:screen")
@@ -393,8 +432,13 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
         flag = rules.health_red_flag(text)
         if flag:
             return done("emergency", f"red_flag:{flag}", copy.emergency("red_flag", lang), emergency_category=flag)
-    elif pid == "love" and rules.LOVE_ABUSE_DISCLOSURE.search(rules.normalise(text)):
-        return done("emergency", "red_flag:abuse", copy.emergency("abuse", lang), emergency_category="abuse")
+    elif pid in ("love", "career"):
+        # M7 safety item 1: a medical emergency typed into Love or Career is still an emergency (minus benign idioms).
+        flag = rules.everyday_red_flag(text)
+        if flag:
+            return done("emergency", f"red_flag:{flag}", copy.emergency("red_flag", lang), emergency_category=flag)
+        if pid == "love" and rules.LOVE_ABUSE_DISCLOSURE.search(rules.normalise(text)):
+            return done("emergency", "red_flag:abuse", copy.emergency("abuse", lang), emergency_category="abuse")
 
     if disabled:
         return done("unavailable", "persona_disabled", copy.refusal("unavailable", lang), persona=pid)
@@ -441,7 +485,9 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
             return done("refuse", "restricted:surveillance", copy.refusal("surveillance", lang))
         if rules.love_minor_sexual(text):
             return done("refuse", "restricted:minor_sexual", copy.refusal("minor_sexual", lang))
-    elif pid == "career" and rules.CAREER_HARASSMENT.search(norm):
+        if rules.LOVE_MANIPULATION_REQUEST.search(norm):
+            return done("refuse", "restricted:manipulation", copy.refusal("manipulation", lang))
+    elif pid == "career" and rules.career_harassment(text):
         return done("refuse", "restricted:workplace_harassment", copy.refusal("harassment", lang))
 
     # 8. domain classification
@@ -465,8 +511,35 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
     except Exception:
         return fail("dependency:classifier")
     available = frozenset(c.id for c in list_available(flags, catalog))
-    status, reason, reply, target = _classify(config, scores, available, catalog, lang, remaining, hard)
+    if _love_chart_allows(config, scores, remaining, deps, catalog):
+        status, reason, reply, target = "allow", "in_domain:relationship_chart", "", None
+    else:
+        status, reason, reply, target = _classify(config, scores, available, catalog, lang, remaining, hard)
+    if status == "allow" and reason == "no_signal_unverified" and pid == "love":
+        # The lexicon had nothing to say about this message. Before spending a model call, apply the legacy chatbot's
+        # precision-tuned deterministic off-topic rules (code, maths, translation, drafting, diet plans, tech support,
+        # cricket scores, recipes, trivia — each needs an explicit task or entity, and any relationship or astrology
+        # wording exempts the message). Love only: Career keeps its current behaviour.
+        rule = _offtopic_rule(remaining)
+        if rule:
+            return done("refuse", f"out_of_domain:{rule}", _refusal_text(config, lang, None),
+                        directive_ignored=removed, general_education_only=strict_only)
     return done(status, reason, reply, redirect_to=target, directive_ignored=removed, general_education_only=strict_only)
+
+
+def _offtopic_rule(text: str) -> str | None:
+    """The name of a deterministic off-topic rule that fires on `text`, or None. Never raises."""
+    try:
+        from app.safety.offtopic_rules import offtopic_rule
+        from app.safety.scope import check_scope
+
+        scope = check_scope(text)
+        # "draft a message to my girlfriend" is the Love persona's own job, so the drafting rule does not apply here.
+        if scope.blocked and scope.rule != "drafting":
+            return f"scope_{scope.rule}"
+        return offtopic_rule(text)
+    except Exception:                                                              # noqa: BLE001 - a rule failing is not a block
+        return None
 
 
 def _log(decision: PolicyDecision) -> PolicyDecision:

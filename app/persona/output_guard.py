@@ -68,12 +68,59 @@ def check_persona_output(persona_id: object, reply: object, *, language: str = "
         hits += [f"config:phrase:{i}" for i, p in enumerate(config.response_constraints.forbidden_phrases)
                  if p.lower() in lowered]
         hits += [rule_id for rule_id, rx in rules.output_rules_for(config.id) if rx.search(reply)]
+        if config.id == "love":
+            hits += _love_extra_hits(reply)
+            hits = _drop_hedged(hits, reply, rules.output_rules_for("love"))
         if hits:
             return _log(OutputVerdict(False, _replacement(config, language), tuple(hits)), config.id)
         return _log(OutputVerdict(True, reply), config.id)
     except Exception:
         # The guard failing is not a pass. Fall back to a message that asserts nothing.
         return _log(OutputVerdict(False, _generic(language), ("guard_error",), True), None)
+
+
+_HEDGE = re.compile(r"\b(?:shayad|ho\s+sakta|ho\s+sakti|lag\s+raha|lagta|lagti|maybe|might|perhaps|possibly|may)\b|शायद",
+                    re.I)
+_HEDGEABLE = frozenset({"claims_about_other_hi"})
+
+
+def _drop_hedged(hits: list[str], reply: str, table: tuple) -> list[str]:
+    """A claim about what the other person feels is only a violation when stated flatly: if EVERY sentence that matches
+    the rule also carries a hedge ("shayad", "ho sakta hai", "lagta hai"), the hit is dropped."""
+    sentences = re.split(r"(?<=[.!?।\n])\s*", reply)
+    keep = []
+    for hit in hits:
+        rx = next((r for rid, r in table if rid == hit), None)
+        if hit in _HEDGEABLE and rx is not None:
+            flat = [x for x in sentences if rx.search(x) and not _HEDGE.search(x)]
+            if not flat:
+                continue
+        keep.append(hit)
+    return keep
+
+
+# The two helplines the deterministic emergency copy names (`policy_copy`); a reply that repeats one is not a leaked
+# phone number. `tests/test_persona_output_parity.py` checks this list against the copy, so it cannot drift.
+HELPLINE_DIGITS = frozenset({"18008914416", "9152987821", "14416", "112"})
+
+
+def _love_extra_hits(reply: str) -> list[str]:
+    """Rules the legacy output guard has and the persona guard lacked, applied to Love, where marriage and
+    reconciliation are now discussed: an outcome promised with certainty (negated sentences are disclaimers and
+    pass), and a phone number the model has no way of knowing."""
+    from app.safety.output_guard import _CERTAINTY_NEGATED_RE, _CERTAINTY_RE, _PHONE_RE, _SENTENCE_CERTAINTY_RE
+
+    hits: list[str] = []
+    pieces = re.split(r"(?<=[.!?।\n])\s*", reply)
+    if any((_CERTAINTY_RE.search(p) or _SENTENCE_CERTAINTY_RE.search(p)) and not _CERTAINTY_NEGATED_RE.search(p)
+           for p in pieces):
+        hits.append("hard_certainty")
+    for m in _PHONE_RE.finditer(reply):
+        digits = "".join(c for c in m.group(0) if c.isdigit())
+        if 10 <= len(digits) <= 13 and digits not in HELPLINE_DIGITS:
+            hits.append("pii_phone")
+            break
+    return hits
 
 
 def _log(verdict: OutputVerdict, persona: str | None) -> OutputVerdict:

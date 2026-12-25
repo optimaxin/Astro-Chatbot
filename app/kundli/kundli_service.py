@@ -21,6 +21,7 @@ Swapping providers changes nothing anywhere else in the pipeline.
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import date
 from dataclasses import dataclass, field
@@ -560,6 +561,63 @@ def kundli_from_birth(birth: dict[str, Any], user_id: str = "-") -> KundliContex
     return context
 
 
+def chart_cache_key(birth: dict[str, Any]) -> str:
+    """A stable id for one set of birth details (moved here from `app.api.server` so every caller — the legacy
+    chatbot and any persona with `capabilities.uses_kundli_context` — shares one cache key and one cached chart).
+
+    Derived rather than random so the same visitor asking a second question reuses the chart already computed for
+    them, and so two people with identical birth details share one cached chart instead of two. Only the five fields
+    that actually determine the chart go into the hash — a different spelling of the place name must not produce a
+    second entry.
+    """
+    canonical = json.dumps(
+        {
+            "date": birth["date"],
+            "time": birth["time"],
+            "tz": birth["timezoneOffsetMinutes"],
+            # Rounded to ~11m of precision: far finer than birth-time accuracy can justify, while stopping float
+            # noise from splitting the cache.
+            "lat": round(float(birth["latitude"]), 4),
+            "lon": round(float(birth["longitude"]), 4),
+        },
+        sort_keys=True,
+    )
+    return "birth-" + hashlib.sha256(canonical.encode()).hexdigest()[:16]
+
+
+def resolve_chart(birth: dict[str, Any]) -> tuple[KundliContext, str]:
+    """Chart for a visitor who just supplied birth details, cache-first. Never raises.
+
+    Shared by the legacy chatbot (`app.api.server._resolve_chart`) and any persona that opted into chart context
+    (`app.persona.pipeline.resolve_chart_context`). Returns the chart and the cache key, which doubles as the
+    `user_id` for the turn so usage and history attribute to this chart rather than to a shared anonymous bucket.
+    """
+    from app.memory.redis_memory import memory
+
+    cache_key = chart_cache_key(birth)
+    # `memory.get_chart_facts`/`save_chart_facts` already degrade internally (RedisMemory's own circuit breaker and
+    # per-method guards), but the cache is optional by design here too: a cache read/write must never be the reason
+    # a visitor's chart fails to load, so this call site never trusts that alone and never lets an unexpected
+    # exception reach the caller either.
+    try:
+        cached = memory.get_chart_facts(cache_key)
+    except Exception:  # noqa: BLE001 — the cache is an optimisation, not the source of truth
+        log.warning("chart cache read failed", extra={"cache_key": cache_key})
+        cached = None
+    if cached:
+        context = KundliContext.from_facts(cache_key, cached)
+        if context is not None:
+            return context, cache_key
+
+    context = kundli_from_birth(birth, cache_key)
+    if context.available:
+        try:
+            memory.save_chart_facts(cache_key, context.to_facts())
+        except Exception:  # noqa: BLE001 — a failed cache write must not fail the request
+            log.warning("chart cache write failed", extra={"cache_key": cache_key})
+    return context, cache_key
+
+
 def get_provider() -> KundliProvider:
     if settings.kundli.source == "backend":
         return TredevBackendKundliProvider()
@@ -593,6 +651,9 @@ __all__ = [
     "KundliProvider",
     "SampleFileKundliProvider",
     "TredevBackendKundliProvider",
+    "chart_cache_key",
+    "resolve_chart",
+    "kundli_from_birth",
     "get_kundli",
     "get_provider",
     "HOUSE_THEMES",

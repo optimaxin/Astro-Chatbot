@@ -200,6 +200,17 @@ REFUSAL: dict[str, dict[str, str]] = {
                      "sakta - isse bharosa tootta hai aur yeh illegal bhi ho sakta hai. Agar problem bharose ki hai, to "
                      "unse is baare mein kaise baat karein, isme main zaroor madad karunga."),
     },
+    "manipulation": {
+        "en": ("I can't help with ways to make someone jealous, guilty or dependent - pressure like that tends to hurt "
+               "both of you and the relationship. If you're worried they'll leave or pull away, I'm glad to help you "
+               "say honestly what you feel and what you need."),
+        "hi": ("मैं किसी को जलाने, गिल्टी महसूस कराने या अपने ऊपर निर्भर बनाने के तरीकों में मदद नहीं कर सकता - ऐसा दबाव आप दोनों "
+               "को और रिश्ते को चोट पहुँचाता है। अगर आपको डर है कि वे दूर हो रहे हैं, तो अपनी बात और ज़रूरत ईमानदारी से कैसे कहें, "
+               "इसमें मैं ज़रूर मदद करूँगा।"),
+        "hinglish": ("Main kisi ko jealous, guilty ya apne upar dependent banane ke tareekon mein madad nahi kar sakta - "
+                     "aisa pressure aap dono ko aur rishte ko hurt karta hai. Agar aapko darr hai ki woh door ja rahe "
+                     "hain, to apni feelings aur zaroorat honestly kaise kahein, isme main zaroor madad karunga."),
+    },
     "minor_sexual": {
         "en": ("I can't help with that. If you're under 18, a parent, a trusted adult or a school counsellor is the right "
                "person to talk to about this. Childline (1098) is free and confidential."),

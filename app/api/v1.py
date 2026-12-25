@@ -35,6 +35,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.auth import AuthRequired, Forbidden, resolve_identity
+from app.api.schemas import BirthDetails
+from app.api.tester_auth import resolve_tester_identity
 from app.config.settings import settings
 from app.logging_setup import get_logger
 from app.llm.usage_tracker import new_request_id
@@ -184,6 +186,10 @@ class PersonaChatRequest(BaseModel):
     message: str
     session_token: str | None = Field(default=None, max_length=80)  # issued by this endpoint; omit to start a new chat
     language: Literal["auto", "en", "hi", "hinglish"] = "auto"
+    # Optional: only read by a persona that declares `capabilities.uses_kundli_context` (e.g. Love). Recomputed and
+    # cache-checked server-side (`kundli_service.resolve_chart`) exactly like the legacy chatbot's own birth form —
+    # never a ready-made chart. Absent = that persona's turn simply carries no chart context; never required.
+    birth: BirthDetails | None = None
 
     @field_validator("message")
     @classmethod
@@ -230,14 +236,28 @@ _CHAT_ERRORS = {
 
 
 @router.post("/personas/chat", response_model=PersonaChatResponse, dependencies=[Depends(require_persona_chat)])
-def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header(default=None)):
-    """One turn with the persona the user chose. Signed-in users only."""
+def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header(default=None),
+                 x_playground_tester_token: str | None = Header(default=None)):
+    """One turn with the persona the user chose. Signed-in users only — except for a server-signed
+    Playground tester identity (M7.1), accepted ONLY here and ONLY when PLAYGROUND_TESTER_AUTH_ENABLED
+    is on: see app.api.tester_auth. A presented Authorization header always decides on its own (a real user
+    wins; a bad bearer is 401 and never falls back), so the tester token is consulted only when no real
+    credential was sent at all, and a signed-in Tredev user is unaffected either way."""
     if settings.auth.mode == "off":
         # The new surface never runs without real identities (a legacy identity is a body-supplied user id).
         raise Forbidden("Persona chat is not available when authentication is switched off.")
-    identity = resolve_identity(authorization=authorization, session_token=None, body_user_id="", has_birth=False)
-    if not identity.authenticated:
-        raise AuthRequired("Please sign in to use a persona.")
+    if authorization is not None and authorization.strip():
+        # A real credential was presented: it alone decides (precedence). A failed or expired bearer never falls back
+        # to a tester token. Non-ASCII cannot be a valid bearer token and would otherwise crash the backend call.
+        if not authorization.isascii():
+            raise AuthRequired("Please sign in to use a persona.")
+        identity = resolve_identity(authorization=authorization, session_token=None, body_user_id="", has_birth=False)
+        if not identity.authenticated:
+            raise AuthRequired("Please sign in to use a persona.")
+    else:
+        identity = resolve_tester_identity(x_playground_tester_token)
+        if identity is None:
+            raise AuthRequired("Please sign in to use a persona.")
 
     limit = max(1, min(20, settings.api.rate_limit_per_minute))
     allowed, _ = memory.check_rate_limit(f"persona-chat:{identity.key}", limit, 60)
@@ -249,7 +269,9 @@ def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header
     result = run_persona_turn(
         identity, payload.persona_id, payload.message, session_token=payload.session_token,
         language=payload.language, user_id=identity.user_id, request_id=new_request_id(),
-        allow_health_generation=settings.persona.health_chat_enabled)
+        # A Playground tester never reaches Health generation, whatever the flags say: Health is not part of tester scope.
+        allow_health_generation=settings.persona.health_chat_enabled and identity.kind == "user",
+        birth=payload.birth.model_dump(exclude_none=True) if payload.birth else None)
     if result.status == "error":
         code, detail = _CHAT_ERRORS.get(result.error or "", (503, "Persona chat is not available right now."))
         return JSONResponse(status_code=code, content={"error": result.error or "persona_unavailable",

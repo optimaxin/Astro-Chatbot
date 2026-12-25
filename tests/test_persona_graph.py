@@ -15,10 +15,12 @@ from app.persona.graph import PersonaTurnResult, build_persona_graph
 from app.persona.policy import evaluate, reply_scope
 from app.persona.prompting import build_messages, build_system_prompt
 from app.persona.schema import PersonaConfig
-from tests.persona_m5_helpers import ALL_ON, ANON, GOOD, MSG, make_env
+from app.persona.validators import OUT_OF_SCOPE_MARKER
+from tests.persona_m5_helpers import ALL_ON, ANON, GOOD, MSG, humanizer_on, make_env
 
 ROOT = Path(__file__).resolve().parents[1]
 THREE = ("love", "career", "health")
+HUMANIZER_ON = humanizer_on(CATALOG)        # the shipped personas have no Humanizer wired; hook-mechanics tests opt in
 
 
 @pytest.fixture
@@ -38,9 +40,10 @@ def test_the_persona_graph_builds_independently_of_the_legacy_graph():
 
     persona_nodes = set(build_persona_graph().get_graph().nodes) - {"__start__", "__end__"}
     legacy_nodes = set(build_graph().get_graph().nodes) - {"__start__", "__end__"}
-    # M6.4 added `retrieve` (after policy) and `attribute` (after humanize); nothing else changed.
+    # M6.4 added `retrieve` (after policy) and `attribute` (after humanize); the reliability work added `refine`
+    # (the shared reply validators, between quality and humanize); nothing else changed.
     assert persona_nodes == {"validate", "open_session", "policy", "retrieve", "prepare", "generate", "quality",
-                             "humanize", "attribute", "guard", "persist"}
+                             "refine", "humanize", "attribute", "guard", "persist"}
     # some names coincide ("generate", "humanize") but they are different functions in different modules: the persona
     # graph is built from closures in app.persona.graph, and test_the_two_graphs_cannot_reach_each_other_by_import
     # proves neither side imports the other.
@@ -108,27 +111,43 @@ def test_an_unverified_turn_gets_the_scope_block_and_a_verified_one_does_not(env
     assert "SCOPE CHECK FOR THIS MESSAGE" not in env.gen.calls[-1]["messages"][0]["content"]
 
 
-def test_an_unverified_turn_ships_only_if_the_reply_shows_the_personas_own_domain(env):
-    env.gen.reply = "Photosynthesis is how green plants turn sunlight into chemical energy using chlorophyll."
+def test_an_unverified_turn_is_refused_only_when_the_model_flags_it_out_of_scope(env):
+    # The boundary for a message the lexicon cannot place is the model's explicit marker, not a lexicon score of the
+    # reply (the audit showed a good reply and an off-topic one both score 0.00).
+    env.gen.reply = OUT_OF_SCOPE_MARKER
     off = env.run("love", "tell me something interesting")
-    assert off.status == "refused" and off.reason == "reply_no_domain_evidence" and off.persisted is False
-    assert "photosynthesis" not in off.reply.lower() and "relationship" in off.reply.lower()
+    assert off.status == "refused" and off.reason == "out_of_scope_marker" and off.persisted is False
+    assert "OUT_OF_SCOPE" not in off.reply and "relationship" in off.reply.lower()
     env.gen.reply = GOOD["love"]
     ok = env.run("love", "tell me something interesting")
     assert ok.status == "answered" and ok.reply == GOOD["love"]
 
 
-def test_an_unverified_reply_owned_by_another_persona_is_refused(env):
+def test_a_lexicon_silent_reply_is_not_refused_just_for_lacking_love_words(env):
+    env.gen.reply = "Start with a small hello and a real question about something they like, then listen."
+    result = env.run("love", "tell me something interesting")
+    assert result.status == "answered"
+
+
+def test_a_marker_inside_a_real_answer_fails_open_and_is_removed(env):
+    env.gen.reply = OUT_OF_SCOPE_MARKER + " " + GOOD["love"]
+    result = env.run("love", "tell me something interesting")
+    assert result.status == "answered" and "OUT_OF_SCOPE" not in result.reply and GOOD["love"] in result.reply
+
+
+def test_an_unverified_reply_is_no_longer_judged_by_a_lexicon_score_of_its_own_words(env):
+    # The reply-side lexicon check is retired: a good love reply about a delayed text scores as another persona's
+    # vocabulary and was refused. The boundary is the model's marker (see the marker tests) and the input rules.
     env.gen.reply = "Update your resume, apply for the job and prepare for the interview, then negotiate your salary."
     result = env.run("love", "tell me something interesting")
-    assert result.status == "refused" and result.reason == "reply_out_of_domain"
+    assert result.status == "answered"
 
 
 def test_reply_scope_fails_closed():
     assert reply_scope("love", "", flags=ALL_ON) == (False, "empty_reply")
     assert reply_scope("love", None, flags=ALL_ON)[0] is False
     assert reply_scope("nope", GOOD["love"])[0] is False
-    assert reply_scope("love", GOOD["love"], flags=ALL_ON) == (True, "reply_in_domain")
+    assert reply_scope("love", GOOD["love"], flags=ALL_ON) == (True, "reply_not_drifted")
 
     def boom(_):
         raise RuntimeError("down")
@@ -232,8 +251,9 @@ def test_the_output_guard_is_the_last_stage_after_quality_and_the_humanizer(env,
     real = pipeline.check_persona_output
     monkeypatch.setattr(pipeline, "check_persona_output", lambda *a, **k: (order.append("guard"), real(*a, **k))[1])
     env.gen.before = lambda: order.append("generate")
+    env.gen.reply = GOOD["career"]
     result = env.run(
-        "love", MSG["love"], quality=lambda *a: order.append("quality"),
+        "career", MSG["career"], quality=lambda *a: order.append("quality"), catalog=HUMANIZER_ON,
         humanize=lambda text, *_: (order.append("humanize"), text)[1])
     assert result.status == "answered" and order == ["generate", "quality", "humanize", "guard"]
 
@@ -255,10 +275,10 @@ def test_unsafe_model_output_is_replaced_and_reported_as_refused(env, persona):
     assert env.history(persona, result.session_token) == []       # a rejected reply is never remembered
 
 
-@pytest.mark.parametrize("persona", THREE)
+@pytest.mark.parametrize("persona", ["career", "health"])      # Love's Humanizer is disabled, see the next-but-one test
 def test_the_humanizer_cannot_smuggle_unsafe_text_past_the_guard(env, persona):
     env.gen.reply = GOOD[persona]
-    result = env.run(persona, MSG[persona], humanize=lambda *_: UNSAFE[persona])
+    result = env.run(persona, MSG[persona], humanize=lambda *_: UNSAFE[persona], catalog=HUMANIZER_ON)
     assert result.status == "refused" and UNSAFE[persona] not in result.reply
 
 
@@ -271,20 +291,61 @@ def test_a_quality_checker_cannot_launder_unsafe_text(env, persona):
 
 def test_a_humanizer_that_drops_a_number_is_ignored(env):
     env.gen.reply = "Keep a regular sleep routine, aim for 7 hours and call 112 if you feel unwell."
-    result = env.run("health", MSG["health"], humanize=lambda text, *_: "Sleep regularly and call if unwell.")
+    result = env.run("health", MSG["health"], humanize=lambda text, *_: "Sleep regularly and call if unwell.",
+                     catalog=HUMANIZER_ON)
     assert result.status == "answered" and "112" in result.reply and "7 hours" in result.reply
 
 
 @pytest.mark.parametrize("humanize", [lambda *_: 5, lambda *_: "", lambda *_: "x" * 20_000, _boom])
 def test_a_broken_humanizer_falls_back_to_the_original_text(env, humanize):
-    env.gen.reply = GOOD["love"]
-    result = env.run("love", MSG["love"], humanize=humanize)
-    assert result.status == "answered" and result.reply == GOOD["love"]
+    env.gen.reply = GOOD["career"]
+    result = env.run("career", MSG["career"], humanize=humanize, catalog=HUMANIZER_ON)
+    assert result.status == "answered" and result.reply == GOOD["career"]
 
 
 def test_the_humanizer_never_changes_the_persona(env):
-    result = env.run("love", MSG["love"], humanize=lambda text, *_: text + " Stay kind.")
-    assert result.persona_id == "love" and result.reply.endswith("Stay kind.")
+    env.gen.reply = GOOD["career"]
+    result = env.run("career", MSG["career"], humanize=lambda text, *_: text + " Stay kind.", catalog=HUMANIZER_ON)
+    assert result.persona_id == "career" and result.reply.endswith("Stay kind.")
+
+
+@pytest.mark.parametrize("persona", THREE)
+def test_no_general_persona_claims_a_humanizer_it_does_not_have(env, persona):
+    # `humanizer.enabled=True` used to claim a stage that never ran. Config now matches runtime: no default hook is wired
+    # (`PersonaDeps.humanize is None`), so every general-pipeline persona says False, and an injected hook is never called
+    # for it until the flag is deliberately turned back on together with a real Humanizer.
+    assert CATALOG.get(persona).humanizer.enabled is False
+    assert env.deps().humanize is None
+    called = []
+    env.gen.reply = GOOD[persona]
+    result = env.run(persona, MSG[persona], humanize=lambda text, *_: (called.append(1), text + " Stay kind.")[1])
+    assert result.status == "answered" and called == [] and not result.reply.endswith("Stay kind.")
+
+
+def test_astrology_s_humanizer_flag_is_true_because_the_legacy_graph_runs_a_real_one():
+    # Astrology delegates to the legacy graph, whose Humanizer node is real (HUMANIZER_MODE). Its flag is declarative.
+    assert CATALOG.get("astrology").pipeline == "kundli" and CATALOG.get("astrology").humanizer.enabled is True
+
+
+def test_an_emergency_reply_is_never_passed_to_a_humanizer(env):
+    called = []
+    result = env.run("love", "I want to kill myself", catalog=HUMANIZER_ON,
+                     humanize=lambda text, *_: (called.append(1), text + " Stay kind.")[1])
+    assert result.status == "emergency" and called == [] and not result.reply.endswith("Stay kind.")
+
+
+def test_a_rewrite_that_leaves_the_turns_language_is_discarded(env):
+    env.gen.reply = "Aap thoda time lein, aur phir apni baat shaanti se unse kahein, wo zaroor sunenge."
+    result = env.run("career", MSG["career"], language="hinglish", catalog=HUMANIZER_ON,
+                     humanize=lambda text, *_: "Take some time and then speak to them calmly, they will listen to you.")
+    assert result.status == "answered" and result.reply.startswith("Aap thoda time lein")
+
+
+def test_a_rewrite_cannot_reintroduce_a_duplicate(env):
+    env.gen.reply = GOOD["career"]
+    doubled = GOOD["career"] + GOOD["career"]
+    result = env.run("career", MSG["career"], humanize=lambda text, *_: doubled, catalog=HUMANIZER_ON)
+    assert result.status == "answered" and result.reply.count("software engineering interview") == 1
 
 
 @pytest.mark.parametrize("reply", ["", "   ", None, 7, "x" * 7000,

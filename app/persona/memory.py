@@ -191,10 +191,16 @@ class PersonaMemory:
     # -- authorisation --------------------------------------------------------------------------------------------
     def _owner_hash(self, owner: object) -> str:
         key = getattr(owner, "key", None)
-        # Only a server-verified signed-in user owns persona memory: not an anonymous visitor, not the legacy
-        # body-supplied identity of AUTH_MODE=off, and not a bare string.
-        if getattr(owner, "kind", None) != "user" or not isinstance(key, str) or not key.startswith("user:") \
-                or len(key) <= len("user:") or len(key) > 512:
+        kind = getattr(owner, "kind", None)
+        # Only a server-verified signed-in user, or (M7.1) a server-signed Playground tester identity, owns persona
+        # memory: not an anonymous visitor, not the legacy body-supplied identity of AUTH_MODE=off, and not a bare
+        # string. A `kind == "tester"` Identity can only be produced by `app.api.tester_auth.resolve_tester_identity`,
+        # which itself refuses to run unless PLAYGROUND_TESTER_AUTH_ENABLED is on and the caller presented a valid,
+        # unexpired, correctly-audienced signed token — so trusting `kind` here is no different from already trusting
+        # it for "user" (itself set only after `resolve_identity` verifies a real bearer token).
+        prefix = {"user": "user:", "tester": "tester:"}.get(kind)
+        if prefix is None or not isinstance(key, str) or not key.startswith(prefix) \
+                or len(key) <= len(prefix) or len(key) > 512:
             raise MemoryAccessDenied("not_authenticated_owner")
         return user_hash(key)
 

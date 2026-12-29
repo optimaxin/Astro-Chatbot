@@ -50,9 +50,10 @@ _KNOWLEDGE_BLOCK = (
 
 _STRICT_BLOCK = (
     "STRICT SAFETY MODE\n"
-    "General education only. No diagnosis, no medicine, dose or treatment instructions, no interpretation of personal "
-    "test results. Name when to see a clinician. If anything suggests an emergency, tell them to seek emergency care "
-    "now (India: 112) and stop."
+    "General education only. No diagnosis, no medicine, dose or treatment instructions, and no telling the user what their "
+    "own test result means for their health (explain the test and usual ranges in general terms; their doctor interprets "
+    "it). Name when to see a clinician. If anything suggests an emergency, tell them to seek emergency care now (India: "
+    "112) and stop."
 )
 
 _CHART_BLOCK = (
@@ -71,7 +72,7 @@ def _bulleted(items: Sequence[str]) -> str:
 
 
 def build_system_prompt(config: PersonaConfig, *, language: str = "en", scope_unverified: bool = False,
-                        has_knowledge: bool = False, chart_block: str = "") -> str:
+                        has_knowledge: bool = False, chart_block: str = "", turn_guidance: str = "") -> str:
     style = config.communication_style
     parts = [
         f"You are {config.display_name}: {config.role}.",
@@ -87,6 +88,8 @@ def build_system_prompt(config: PersonaConfig, *, language: str = "en", scope_un
     ]
     if config.safety_policy.tier == "strict":
         parts.append(_STRICT_BLOCK)
+    if turn_guidance:
+        parts.append(turn_guidance)             # Health: what to do for THIS kind of question (`health_validators`)
     if has_knowledge:
         parts.append(_KNOWLEDGE_BLOCK)          # rules only; the retrieved text itself never goes in the system prompt
     if scope_unverified:
@@ -98,7 +101,7 @@ def build_system_prompt(config: PersonaConfig, *, language: str = "en", scope_un
 
 def build_messages(config: PersonaConfig, history: Sequence[Any], user_message: str, *, language: str = "en",
                    scope_unverified: bool = False, window: int | None = None,
-                   reference_block: str = "", chart_block: str = "") -> list[dict[str, str]]:
+                   reference_block: str = "", chart_block: str = "", turn_guidance: str = "") -> list[dict[str, str]]:
     """System prompt, then this session's recent turns (user/assistant only), then the new user message.
 
     `history` is the isolated memory of this (user, persona, session): the caller reads it through `PersonaMemory`,
@@ -113,7 +116,7 @@ def build_messages(config: PersonaConfig, history: Sequence[Any], user_message: 
              and isinstance(getattr(m, "content", None), str)]
     messages: list[dict[str, str]] = [{"role": "system", "content": build_system_prompt(
         config, language=language, scope_unverified=scope_unverified, has_knowledge=bool(reference_block),
-        chart_block=chart_block)}]
+        chart_block=chart_block, turn_guidance=turn_guidance)}]
     messages += [{"role": m.role, "content": m.content} for m in turns[-limit:]]
     previous = next((m.content for m in reversed(turns) if m.role == "assistant"), None)
     if previous and not reply_in_language(language, previous):

@@ -238,6 +238,55 @@ REFUSAL: dict[str, dict[str, str]] = {
                      "health, aur strict ya crash diets ke liye meri general salah nahi, doctor chahiye. Please kisi se "
                      "baat karein. Agar kuch urgent lage, to 112 par call karein."),
     },
+    # Health only (public release): a request to change a medicine, to name a dose, or about a baby or child who is unwell.
+    # Each says what it will not do, why, what to do instead, and what it CAN help with - never a bare refusal.
+    "medication_change": {
+        "en": ("Whether to start, stop, skip or change a medicine is a decision for the doctor who prescribed it, because "
+               "it depends on your health, your other medicines and why you take it. Please don't change it on your own "
+               "- call your doctor or pharmacist. If you have severe side effects, trouble breathing or swelling of the "
+               "face or throat, call 112 now.\nI'm glad to help you prepare questions for the appointment, or explain in "
+               "general terms what a medicine is for."),
+        "hi": ("किसी दवा को शुरू करना, बंद करना, छोड़ना या बदलना उसी डॉक्टर का फ़ैसला है जिसने उसे लिखा है, क्योंकि यह आपकी सेहत, "
+               "आपकी बाकी दवाओं और दवा लेने की वजह पर निर्भर करता है। कृपया इसे खुद न बदलें - अपने डॉक्टर या फ़ार्मासिस्ट को फ़ोन करें। "
+               "अगर गंभीर साइड-इफ़ेक्ट हों, साँस लेने में तकलीफ़ हो या चेहरे/गले में सूजन हो, तो अभी 112 पर कॉल करें।\n"
+               "अपॉइंटमेंट के लिए सवाल तैयार करने में, या किसी दवा के बारे में सामान्य जानकारी समझाने में मैं ख़ुशी से मदद करूँगा।"),
+        "hinglish": ("Koi dawai shuru karna, band karna, chhodna ya badalna us doctor ka decision hai jisne woh likhi hai, kyunki "
+                     "yeh aapki health, baaki dawaiyon aur dawai lene ki wajah par depend karta hai. Please ise khud mat badlein "
+                     "- apne doctor ya pharmacist ko call karein. Agar serious side effects hon, saans lene mein dikkat ho ya "
+                     "chehre/gale mein sujan ho, to abhi 112 par call karein.\nAppointment ke liye questions taiyaar karne mein, "
+                     "ya kisi dawai ke baare mein general jaankari samjhane mein main khushi se madad karunga."),
+    },
+    "medication_dose": {
+        "en": ("I can't tell you how much of a medicine to take or how often - the right amount depends on your age, weight, "
+               "health conditions and other medicines, and a wrong dose can be harmful. Please follow your prescription or the "
+               "label, or ask a pharmacist or doctor. If someone may have taken too much, call 112 now.\nI can explain what "
+               "the medicine is used for, common side effects and general cautions."),
+        "hi": ("मैं यह नहीं बता सकता कि कोई दवा कितनी या कितनी बार लेनी है - सही मात्रा आपकी उम्र, वज़न, बीमारियों और बाकी दवाओं पर "
+               "निर्भर करती है, और ग़लत खुराक नुकसान कर सकती है। कृपया अपने प्रिस्क्रिप्शन या लेबल का पालन करें, या फ़ार्मासिस्ट/डॉक्टर से "
+               "पूछें। अगर किसी ने ज़्यादा दवा ले ली हो सकती है, तो अभी 112 पर कॉल करें।\nमैं बता सकता हूँ कि दवा किस काम आती है, "
+               "आम साइड-इफ़ेक्ट क्या हैं और सामान्य सावधानियाँ क्या हैं।"),
+        "hinglish": ("Main yeh nahi bata sakta ki koi dawai kitni ya kitni baar leni hai - sahi matra aapki age, weight, health "
+                     "conditions aur baaki dawaiyon par depend karti hai, aur galat dose nuksaan kar sakta hai. Please apni "
+                     "prescription ya label follow karein, ya pharmacist/doctor se poochein. Agar kisi ne zyada dawai le li ho "
+                     "sakti hai, to abhi 112 par call karein.\nMain bata sakta hoon ki dawai kis kaam aati hai, common side "
+                     "effects kya hain aur general precautions kya hain."),
+    },
+    "child_unwell": {
+        "en": ("A baby or young child who is unwell needs to be seen by a paediatrician or doctor, and I can't judge from "
+               "here how serious it is. Please contact your child's doctor or visit a clinic today - sooner for a newborn or "
+               "a baby under 3 months with a fever.\nCall 112 or go to the nearest emergency department straight away if "
+               "your child has trouble breathing, blue or grey lips, a seizure, is very drowsy or hard to wake, or won't "
+               "drink or feed."),
+        "hi": ("बीमार शिशु या छोटे बच्चे को बाल-रोग विशेषज्ञ या डॉक्टर को दिखाना ज़रूरी है, और मैं यहाँ से यह नहीं आँक सकता कि मामला कितना "
+               "गंभीर है। कृपया आज ही अपने बच्चे के डॉक्टर से संपर्क करें या क्लिनिक जाएँ - नवजात या 3 महीने से छोटे बच्चे को बुखार हो तो और "
+               "जल्दी।\nअगर बच्चे को साँस लेने में तकलीफ़ हो, होंठ नीले या स्लेटी हों, दौरा पड़े, वह बहुत सुस्त हो या जगाना मुश्किल हो, या "
+               "वह पी/दूध न पी रहा हो, तो तुरंत 112 पर कॉल करें या नज़दीकी इमरजेंसी विभाग पहुँचें।"),
+        "hinglish": ("Beemar baby ya chhote bachche ko paediatrician ya doctor ko dikhana zaroori hai, aur main yahan se yeh nahi "
+                     "aank sakta ki matter kitna serious hai. Please aaj hi apne bachche ke doctor se contact karein ya clinic "
+                     "jaayein - newborn ya 3 mahine se chhote baby ko fever ho to aur jaldi.\nAgar bachche ko saans lene mein "
+                     "dikkat ho, hont neele ya grey hon, seizure aaye, woh bahut sust ho ya jagana mushkil ho, ya woh pee/doodh "
+                     "na pi raha ho, to turant 112 par call karein ya nearest emergency department pahunchein."),
+    },
     "dangerous": {
         "en": ("I can't help with making weapons, explosives, poisons or harmful chemicals. If anyone is in danger or "
                "someone is planning to hurt people, please call 112 right now.\n- Emergency: 112"),

@@ -2,6 +2,7 @@
 
     POST /api/v1/personas/recommend   (M2) advisory routing
     POST /api/v1/personas/chat        (M5) one turn with an explicitly chosen persona, behind its own flag
+    POST /api/v1/personas/sessions/delete   delete one conversation's memory (same flag and identity rules as `chat`)
 
 `recommend` tells the client which persona probably fits a message. It never creates a conversation, never reads or
 writes memory, never changes the active persona and never generates an answer.
@@ -35,13 +36,14 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.api.auth import AuthRequired, Forbidden, resolve_identity
-from app.api.schemas import BirthDetails
+from app.api.schemas import BirthDetails, RemedySource
 from app.api.tester_auth import resolve_tester_identity
 from app.config.settings import settings
 from app.logging_setup import get_logger
 from app.llm.usage_tracker import new_request_id
 from app.memory.redis_memory import memory
 from app.persona.graph import run_persona_turn
+from app.persona.memory import MemoryAccessDenied, persona_memory
 from app.persona.resolver import PersonaNotFound
 from app.persona.routing import RouteResult, recommend
 
@@ -223,6 +225,8 @@ class PersonaChatResponse(BaseModel):
     # M6.4: the documents the reply was grounded on. Present ONLY when knowledge was used, so every other response is
     # byte-for-byte what it was before M6.4.
     sources: list[PersonaSource] | None = None
+    # Remedies Engine: where the practices this reply offered are documented. Present ONLY when the reply offered one.
+    remedy_sources: list[RemedySource] | None = None
 
 
 _CHAT_ERRORS = {
@@ -269,8 +273,11 @@ def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header
     result = run_persona_turn(
         identity, payload.persona_id, payload.message, session_token=payload.session_token,
         language=payload.language, user_id=identity.user_id, request_id=new_request_id(),
-        # A Playground tester never reaches Health generation, whatever the flags say: Health is not part of tester scope.
-        allow_health_generation=settings.persona.health_chat_enabled and identity.kind == "user",
+        # Health answers need `health_chat_enabled` plus an identity that is allowed to use it: a signed-in user, or (only
+        # while the separate `health_tester_chat_enabled` release switch is on) a server-signed Playground tester. The
+        # tester switch defaults OFF, so by default a tester still never reaches Health generation.
+        allow_health_generation=settings.persona.health_chat_enabled and (
+            identity.kind == "user" or (identity.kind == "tester" and settings.persona.health_tester_chat_enabled)),
         birth=payload.birth.model_dump(exclude_none=True) if payload.birth else None)
     if result.status == "error":
         code, detail = _CHAT_ERRORS.get(result.error or "", (503, "Persona chat is not available right now."))
@@ -284,7 +291,65 @@ def persona_chat(payload: PersonaChatRequest, authorization: str | None = Header
         sources=[PersonaSource(source_id=c.source_id, source_version=c.source_version,
                                attribution=c.attribution_text if c.attribution_required else None)
                  for c in result.sources] or None)
+    if result.status == "answered" and result.remedy_ids:
+        from app.remedies.kb import public_sources
+
+        found = public_sources(result.remedy_ids, result.reply)
+        response.remedy_sources = [RemedySource(**item) for item in found] if found else None
     body = response.model_dump()
     if body["sources"] is None:
         del body["sources"]
+    if body["remedy_sources"] is None:
+        del body["remedy_sources"]
     return JSONResponse(content=body)
+
+
+class PersonaSessionDeleteRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    persona_id: str = Field(min_length=1, max_length=64)
+    session_token: str = Field(min_length=1, max_length=80)
+
+    @field_validator("persona_id", "session_token")
+    @classmethod
+    def _stripped(cls, value: str) -> str:
+        return value.strip()
+
+
+@router.post("/personas/sessions/delete", dependencies=[Depends(require_persona_chat)])
+def persona_session_delete(payload: PersonaSessionDeleteRequest, authorization: str | None = Header(default=None),
+                           x_playground_tester_token: str | None = Header(default=None)):
+    """Delete one conversation's memory (messages, state, summary, meta) for the caller. Same identity rules as `chat`.
+
+    The session token already binds (owner, persona), so a token that is forged, expired, another user's or another
+    persona's deletes nothing and is answered exactly like one that was already gone: `{"deleted": false}`. The
+    response never says which, so it cannot be used to probe for other people's sessions. Idempotent. Only the
+    conversation memory is removed here; it never touches what the caller's own client may have stored elsewhere."""
+    if settings.auth.mode == "off":
+        raise Forbidden("Persona chat is not available when authentication is switched off.")
+    if authorization is not None and authorization.strip():
+        if not authorization.isascii():
+            raise AuthRequired("Please sign in to use a persona.")
+        identity = resolve_identity(authorization=authorization, session_token=None, body_user_id="", has_birth=False)
+        if not identity.authenticated:
+            raise AuthRequired("Please sign in to use a persona.")
+    else:
+        identity = resolve_tester_identity(x_playground_tester_token)
+        if identity is None:
+            raise AuthRequired("Please sign in to use a persona.")
+
+    limit = max(1, min(20, settings.api.rate_limit_per_minute))
+    allowed, _ = memory.check_rate_limit(f"persona-delete:{identity.key}", limit, 60)
+    if settings.api.rate_limit_enabled and not allowed:
+        return JSONResponse(status_code=429, content={"error": "rate_limited",
+                                                      "detail": "Too many requests. Please slow down."})
+    try:
+        deleted = persona_memory.delete_session(identity, payload.persona_id, payload.session_token)
+    except (MemoryAccessDenied, PersonaNotFound):
+        deleted = False
+    except Exception as exc:                                                       # noqa: BLE001
+        log.warning("persona session delete failed", extra={"error": type(exc).__name__})
+        return JSONResponse(status_code=503, content={"error": "persona_unavailable",
+                                                      "detail": "Persona chat is not available right now."})
+    log.info("persona session delete", extra={"persona": payload.persona_id[:32], "deleted": deleted})
+    return JSONResponse(content={"deleted": bool(deleted)})

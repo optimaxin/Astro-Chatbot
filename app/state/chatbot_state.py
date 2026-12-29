@@ -86,6 +86,12 @@ class ChatbotState(TypedDict, total=False):
     # Knowledge-base passages the reply cited, validated against what was
     # retrieved: [{"id": "document::topic", "title": "..."}].
     citations: list[dict[str, Any]]
+    # Remedies Engine: ids of the practices this turn was allowed to offer (set by guardrail_out only when the engine is on).
+    remedy_ids: list[str]
+    # Remedies Engine: the person's refusal of remedies after this turn, when it changed (persisted to session state).
+    remedy_decline: bool
+    # Universal output verification (app/verification): the final gate's audit record (reason codes only, never text).
+    verification: dict[str, Any]
 
     # ── quality_check (independent checker, BEFORE the humanizer: off | shadow | live) ──
     # {"status": PASS|STYLE_ISSUE|POSSIBLE_ISSUE|UNSUPPORTED_CLAIM|CONFIRMED_ERROR|UNAVAILABLE|SKIPPED|PENDING,

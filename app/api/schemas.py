@@ -12,9 +12,9 @@ so a frontend and a developer at a terminal are looking at the same facts.
 from __future__ import annotations
 
 import re
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_serializer
 
 from app.config.settings import settings
 
@@ -154,6 +154,30 @@ class Source(BaseModel):
     score: float
 
 
+class RemedySourceDoc(BaseModel):
+    title: str
+    file: str
+    pages: str | None = None        # null when the source has no page; never filled in
+    chunk_id: str
+
+
+class RemedyVariant(BaseModel):
+    aspect: str
+    wording: str
+    where: str
+
+
+class RemedySource(BaseModel):
+    """Where a practice the reply offered is documented. Attribution only: it never shows that a practice works."""
+    remedy_id: str
+    name: str
+    kb_status: Literal["exact", "partial", "conflict", "not_found"]
+    source_label: str | None = None
+    documented_in: list[RemedySourceDoc] = []
+    variants: list[RemedyVariant] = []
+    note: str
+
+
 class ChatResponse(BaseModel):
     # The whole reply as one string, kept for any client that wants it
     # (and for logs). `messages` is the same text split for the bubble UI.
@@ -180,6 +204,16 @@ class ChatResponse(BaseModel):
     # Knowledge-base passages this answer cited, validated server-side against
     # what was actually retrieved. Titles come from real document metadata.
     citations: list[Citation] = []
+    # Remedies Engine: sources of the practices this reply offered. Absent from the JSON (not null) when the reply offered
+    # none or the engine is off, so every other response is byte-for-byte what it was.
+    remedy_sources: list[RemedySource] | None = None
+
+    @model_serializer(mode="wrap")
+    def _omit_absent_remedy_sources(self, handler):
+        data = handler(self)
+        if isinstance(data, dict) and data.get("remedy_sources") is None:
+            data.pop("remedy_sources", None)
+        return data
 
 
 

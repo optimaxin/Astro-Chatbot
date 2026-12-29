@@ -252,7 +252,7 @@ class PersonaMemory:
         if client is not None:
             try:
                 client.hset(scope.key("meta"), values={"o": owner_hash, "p": persona, "t": str(int(time.time()))})
-                client.expire(scope.key("meta"), settings.redis.ttl_seconds)
+                client.expire(scope.key("meta"), self._ttl(persona))
                 persisted = True
             except Exception:
                 log.warning("persona memory: could not persist session", extra={"scope": _fingerprint(scope.ns)})
@@ -353,7 +353,7 @@ class PersonaMemory:
         if client is None or not isinstance(summary, str) or len(summary) > MAX_SUMMARY_CHARS:
             return False
         try:
-            client.set(scope.key("summary"), summary, ex=settings.redis.ttl_seconds)
+            client.set(scope.key("summary"), summary, ex=self._ttl(scope.persona_id))
             self._refresh(client, scope)
             return True
         except Exception:
@@ -408,11 +408,24 @@ class PersonaMemory:
             log.warning("persona memory: turn lease release failed")
 
     # -- internals ------------------------------------------------------------------------------------------------
-    @staticmethod
-    def _refresh(client: Any, scope: _Scope) -> None:
+    def _ttl(self, persona_id: str) -> int:
+        """Seconds a session of this persona lives after its last write. The process-wide `SESSION_TTL_SECONDS` for every
+        persona, except that a strict-tier persona (Health: sensitive conversations) is also capped by its own
+        `memory_policy.ttl_seconds`. A persona's declared TTL used to be ignored; capping only the strict tier keeps
+        Love and Career exactly as they were."""
+        base = settings.redis.ttl_seconds
+        config = self._catalog.get(persona_id)
+        if config is not None and config.safety_policy.tier == "strict":
+            declared = settings.redis.health_memory_ttl_seconds if persona_id == "health" \
+                else config.memory_policy.ttl_seconds
+            return min(base, declared)
+        return base
+
+    def _refresh(self, client: Any, scope: _Scope) -> None:
         """Every artifact shares one TTL, refreshed together, so no artifact outlives or expires before another."""
+        ttl = self._ttl(scope.persona_id)
         for key in scope.keys:
-            client.expire(key, settings.redis.ttl_seconds)
+            client.expire(key, ttl)
 
 
 #: Process-wide instance (uses the shared Redis client and its circuit breaker).

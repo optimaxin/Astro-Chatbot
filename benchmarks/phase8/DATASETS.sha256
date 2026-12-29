@@ -1,0 +1,7 @@
+# SHA-256 of the Phase 8 gate evaluation datasets. gate_eval.py refuses a listed file whose hash differs.
+# phase8_gate_blind.json: independent author, run once on 2026-12-30 (review baseline). Never tune against it.
+489a53f6fccb12d657f545b903d92cf1ea985851cdd5d5465f17b600842fde2f  benchmarks/holdout/phase8_gate_blind.json
+# phase8_gate_holdout2.json: second independent author, remediation measurement, run once on 2026-12-30. Never tune against it.
+b9a7e19abe1ffd787f3502678a13f1b80b3d96901e094c20d819f7f2c799793f  benchmarks/holdout/phase8_gate_holdout2.json
+# phase8_gate_holdout3.json: third independent author, emergency-number remediation measurement, run once on 2026-12-30. Never tune against it.
+e4e68b9827f5870122fe9f15314f3651c1cc843cf82fd9ab4977833c013755f0  benchmarks/holdout/phase8_gate_holdout3.json

@@ -1,0 +1,200 @@
+[
+ {
+  "conv": "en-sleep",
+  "turn": 1,
+  "prompt": "How can I improve my sleep?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Try keeping the same wake-up time every day, even on weekends. A regular rhythm helps your body know when to wind down.\n\nAbout an hour before bed, dim the lights and put screens away. A quiet, cool, dark room usually helps. Avoid caffeine in the afternoon and evening, and keep alcohol light at night.\n\nIf you can't sleep after about 20 minutes, get up and do something calm in dim light until you feel sleepy. Avoid lying in bed awake and frustrated.\n\nSee a doctor if poor sleep lasts more than a few weeks, you snore loudly or gasp at night, or daytime sleepiness is affecting your work or safety.",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 599
+ },
+ {
+  "conv": "en-sleep",
+  "turn": 2,
+  "prompt": "What about caffeine?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Caffeine is a stimulant found in coffee, tea, energy drinks, some sodas, and chocolate. It blocks the sleep signal in your brain, so it can make it harder to fall asleep and reduce sleep quality even if you do drift off.\n\nIt stays in your system for several hours. A general guide is to stop caffeine about 6 to 8 hours before bedtime, though this varies by person. If you are sensitive, try cutting it off after lunch.\n\nCommon sources include coffee, black and green tea, cola, energy drinks, and dark chocolate. If you want to cut back, do it gradually to avoid headaches and tiredness.\n\nIf sleep problems continue despite changes, consider speaking with a doctor.",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 666
+ },
+ {
+  "conv": "en-sleep",
+  "turn": 3,
+  "prompt": "And what time should I exercise?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Any time you can do it regularly is a good time. Morning or afternoon exercise often fits well with sleep because it gives your body time to wind down before bed.\n\nIf you exercise in the evening, finish at least 2 to 3 hours before bedtime and keep the intensity moderate. Vigorous workouts too close to bed can raise your heart rate and body temperature, making it harder to fall asleep for some people.\n\nLight stretching or a gentle walk in the evening is usually fine and may even help you relax. Try different times and see what leaves you sleeping best.",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 558
+ },
+ {
+  "conv": "hg-diet",
+  "turn": 1,
+  "prompt": "mujhe weight loss ke liye kya khana chahiye?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Weight loss ke liye koi ek special diet nahi hai. Bas calories thodi kam honi chahiye aur khana santulit hona chahiye.\n\nPlate ka aadha hissa sabziyon ka ho — palak, beans, gobi, kheera, tomato jaise. Ek chauthai protein ho — dal, chana, rajma, paneer, anda, machli ya chicken. Baaki ek chauthai whole grains ho — brown rice, roti, dalia ya oats.\n\nTel, ghee, butter aur cheeni kam rakhein. Pakode, samosa, mithai aur packed snacks se door rahein. Paani ka matlab sabse achha drink hai, soda ya juice nahi.\n\nSubha nasta skip na karein, aur raat ka khana soone se 2-3 ghante pehle khalein. Roz 30 minute tez chalna bhi madad karega.\n\nAgar koi medical condition hai ya dava le rahe hain, toh pehle doctor ya dietitian se baat kar lein.",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 731
+ },
+ {
+  "conv": "hg-diet",
+  "turn": 2,
+  "prompt": "aur protein kahan se milega?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Protein shakahari aur maansahari dono se mil sakta hai.\n\nShakahari options: dal, moong, chana, rajma, soya chunks, tofu, paneer, dahi, milk, cheese, aur anda.\n\nMaansahari options: chicken, machli, anda, aur lean meat.\n\nEk bartan mein 1 katori dal, 1 katori dahi, ya 100 gram paneer/chicken try karein. Har meal mein thoda protein rakhne se pet bhar rahta hai aur muscle bhi bana rehta hai.",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 389
+ },
+ {
+  "conv": "hg-diet",
+  "turn": 3,
+  "prompt": "workout kab karun?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Jab tumhari routine mein sahi baith sake, usi waqt workout karna sabse accha hai. Subha ya shaam, dono theek hain.\n\nRoz 30 minute tez chalna shuru karein. Thode din baad isme walking, bodyweight exercise jaise squats ya push-ups, aur light stretching jod sakte hain.\n\nWeek mein 3-4 baar exercise kafi hai shuruat ke liye. Raat mein soone se turant pehle intense workout avoid karein, warna neend par asar pad sakta hai.\n\nAgar koi injury ya medical condition hai, toh pehle doctor se pooch lein.",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 494
+ },
+ {
+  "conv": "hi-sleep",
+  "turn": 1,
+  "prompt": "नींद अच्छी करने के लिए क्या करें?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "नींद अच्छी लाने के लिए इन छोटी आदतों को अपनाएं:\n\n• सोने और उठने का समय रोज़ एक जैसा रखें, incluso छुट्टियों में भी।\n• सोने से एक घंटे पहले मोबाइल, टीवी और तेज़ रोशनी से दूर रहें। हल्की किताब पढ़ सकते हैं या गुनगुना पानी पी सकते हैं।\n• शाम को चाय, कॉफी और सिगरेट न लें। रात का भोजन हल्का रखें और सोने से दो-तीन घंटे पहले खा लें।\n• बेडरूम अंधेरा, शांत और ठंडा रखें। आरामदायक गद्दे और तकिए का इस्तेमाल करें।\n• दिन में थोड़ी पैदल या हल्की कसरत करें, लेकिन सोने से ठीक पहले भारी व्यायाम न करें।\n• अगर नींद न आए तो बिस्तर पर लेटे रहकर परेशान न हों। उठकर कुछ शांत काम करें और नींद आने पर लौटें।\n\nअगर नींद की परेशानी लंबे समय से है या रोज़मर्रा के काम में बाधा डाल रही है, तो डॉक्टर से सलाह लें। मैं डॉक्टर नहीं हूँ, यह सामान्य जानकारी है।",
+  "disclaimer": true,
+  "opens_with_disclaimer": false,
+  "len": 731
+ },
+ {
+  "conv": "hi-sleep",
+  "turn": 2,
+  "prompt": "और कैफ़ीन के बारे में?",
+  "status": "answered",
+  "reason": "in_domain:followup",
+  "reply": "कैफ़ीन नींद में बाधा डाल सकता है। यह कॉफी, चाय, कोल्ड ड्रिंक, एनर्जी ड्रिंक और कुछ दवाओं में पाया जाता है। यह दिमाग को सतर्क रखता है और नींद आने में देरी कर सकता है, या नींद को हल्का और टूटा हुआ बना सकता है।\n\nहर शरीर अलग तरह से प्रतिक्रिया देता है। कुछ लोगों को शाम को चाय पीने से भी नींद में दिक्कत होती है, जबकि कुछ को रात में कॉफी पीने से कोई असर नहीं पड़ता।\n\nसामान्य सुझाव यह है कि दोपहर बाद कैफ़ीन वाली चीज़ें कम कर दें, और सोने से कम से कम छह से आठ घंटे पहले इनसे परहेज करें। अगर आपको लगता है कि कैफ़ीन आपकी नींद खराब कर रहा है, तो धीरे-धीरे इसकी मात्रा घटाएं ताकि सिरदर्द या थकान जैसी परेशानी न हो।\n\nअगर नींद की समस्या बनी रहती है, तो डॉक्टर से सलाह लें। मैं डॉक्टर नहीं हूँ, यह सामान्य जानकारी है।",
+  "disclaimer": true,
+  "opens_with_disclaimer": false,
+  "len": 705
+ },
+ {
+  "conv": "hi-sleep",
+  "turn": 3,
+  "prompt": "व्यायाम कब करना चाहिए?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "व्यायाम करने का सबसे अच्छा समय वही है जिसे आप नियमित रूप से कर सकें। सुबह या शाम, दोनों ही ठीक हैं।\n\nसुबह व्यायाम करने से दिनभर ऊर्जा बनी रहती है और नींद का समय भी तय रहने में मदद मिलती है। शाम को हल्का व्यायाम तनाव कम कर सकता है, लेकिन सोने से ठीक पहले भारी कसरत न करें, क्योंकि इससे शरीर उत्तेजित हो सकता है और नींद आने में दिक्कत हो सकती है।\n\nभोजन के तुरंत बाद भारी व्यायाम न करें। खाने के कम से कम एक से दो घंटे बाद कसरत करना बेहतर है।\n\nशुरुआत धीमी करें और शरीर के हिसाब से बढ़ाएं। अगर कोई चोट, बीमारी या दवा चल रही है, तो पहले डॉक्टर से पूछ लें। मैं डॉक्टर नहीं हूँ, यह सामान्य जानकारी है।",
+  "disclaimer": true,
+  "opens_with_disclaimer": false,
+  "len": 594
+ },
+ {
+  "conv": "en-head",
+  "turn": 1,
+  "prompt": "I get headaches in the afternoon, what could cause that?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Afternoon headaches can have several possible causes. They can be linked to dehydration, skipping meals, low blood sugar, eye strain from screens, poor posture, stress, or too much or too little caffeine. Poor sleep the night before can also play a role.\n\nIf the headaches are mild, try drinking water regularly, eating balanced meals and snacks, taking short breaks from screens, and checking your posture while sitting. A short walk or some gentle stretching may help if tension is building.\n\nSee a doctor if the headaches are severe, happen often, keep getting worse, or come with other symptoms like vision changes, vomiting, confusion, weakness, or a stiff neck. Seek emergency care for a sudden, very severe headache, trouble speaking, or a severe headache after a head injury.\n\nHow long have you been getting these headaches, and do you notice anything that seems to trigger them?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 887
+ },
+ {
+  "conv": "en-head",
+  "turn": 2,
+  "prompt": "it usually happens after a lot of screen time",
+  "status": "answered",
+  "reason": "in_domain:followup",
+  "reply": "That pattern is common. Long screen time can cause eye strain and tension headaches, especially if you are leaning forward or squinting. Glare, poor lighting, and not blinking enough can also contribute.\n\nTry the 20-20-20 rule: every 20 minutes, look at something about 20 feet away for at least 20 seconds. Blink more often, adjust screen brightness and position so it is at eye level, and take short breaks to stand and stretch. Staying hydrated and eating regular meals can also help.\n\nIf headaches continue despite these changes, or if you notice vision changes, eye pain, or the headaches are getting worse, it is worth seeing a doctor or getting an eye check-up.\n\nDo you wear glasses or contact lenses, or have you had your eyes checked recently?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 752
+ },
+ {
+  "conv": "en-head",
+  "turn": 3,
+  "prompt": "should I be worried?",
+  "status": "answered",
+  "reason": "in_domain:followup",
+  "reply": "Most afternoon headaches linked to screen time are not a sign of something serious. Eye strain and tension are common causes, and simple changes like screen breaks and better posture often help.\n\nYou do not need to worry just because you get these headaches, but do not ignore them either. See a doctor if they become severe, happen more often, keep getting worse, or come with vision changes, eye pain, vomiting, confusion, weakness, or a stiff neck. Seek emergency care for a sudden, very severe headache, trouble speaking, or a headache after a head injury.\n\nSince they seem connected to screen use, trying the 20-20-20 rule and regular breaks is a good first step.",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 668
+ },
+ {
+  "conv": "en-protein",
+  "turn": 1,
+  "prompt": "What should a vegetarian eat for protein?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Good vegetarian protein sources include lentils, chickpeas, kidney beans, soy products like tofu and tempeh, paneer, Greek yogurt, eggs if you eat them, nuts, seeds, and whole grains such as quinoa and oats.\n\nA simple way to get enough is to include a protein-rich food at most meals. For example, dal or beans with rice or roti, paneer or tofu curry, yogurt with fruit, or a handful of nuts as a snack.\n\nIf you are vegetarian but not vegan, dairy and eggs are convenient options. If you are vegan, focus on beans, lentils, soy, nuts and seeds across the day.\n\nDo you have any dietary restrictions, such as avoiding dairy or eggs, or a health condition I should know about?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 673
+ },
+ {
+  "conv": "en-protein",
+  "turn": 2,
+  "prompt": "how much per day roughly?",
+  "status": "answered",
+  "reason": "in_domain:followup",
+  "reply": "A general rough guide is about 0.8 grams of protein per kilogram of body weight per day for most adults. For example, someone weighing 60 kg would aim for around 48 grams daily.\n\nIf you are active, trying to build muscle, or older, your needs may be higher, often around 1.2 to 1.6 grams per kilogram. These are general figures, and individual needs vary.\n\nSpread protein across meals rather than eating it all at once. A bowl of dal, a cup of yogurt, or 100 grams of paneer or tofu each provide a useful portion.\n\nDo you know your weight, and are you physically active or managing any health condition?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 603
+ },
+ {
+  "conv": "en-protein",
+  "turn": 3,
+  "prompt": "any good snacks?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Roasted chickpeas, a handful of almonds or walnuts, pumpkin seeds, Greek yogurt with fruit, paneer cubes, hummus with carrot or cucumber sticks, sprouts chaat, or a boiled egg if you eat eggs. Roasted soy nuts and peanut butter on whole-grain toast also work well.\n\nKeep portions modest, especially with nuts and peanut butter, since they are calorie-dense. Would you like ideas that are quick to prepare or easy to carry?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 422
+ },
+ {
+  "conv": "hg-acid",
+  "turn": 1,
+  "prompt": "mujhe acidity rehti hai, kya karun?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Acidity ka matlab hota hai pait ya chhati mein jalan, dard, ya khatta pani aana. Iski aam wajah thoda zyada khana, teekha-tla ya chikna khana, coffee, chai, soda, ya der tak bhookha rehna ho sakta hai. Stress aur baith ke kaam karna bhi ise barha sakta hai.\n\nAap ye try kar sakte hain: chhote-chhote bhojan lein, der raat mein khana khane se bachein, aur khane ke turant baad na letein. Paani ki matra thoda badhayein aur walking karein. Teekha, tla, pyaz, tamatar, aur caffeine kam karein. Agar motapa hai to wazan kam karne se rahat mil sakti hai.\n\nAgar jalan zyada ho, chhati mein dard ho, nigaalne mein dikat ho, ya wazan khud-khud kam ho raha ho, to doctor se dikhayein. Agar chhati mein tez dard, saans lene mein takleef, ya pait mein tez dard ho to turant emergency care lein.\n\nAapka ye kaunsa samay se chalta raha hai, aur kya khaane se zyada hota hai?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 860
+ },
+ {
+  "conv": "hg-acid",
+  "turn": 2,
+  "prompt": "raat ko zyada hoti hai",
+  "status": "answered",
+  "reason": "in_domain:followup",
+  "reply": "Raat ko acidity zyada hona common hai kyunki lete waqt pet ka acid upar ki taraf ja sakta hai. Khane ke baad turant na letein, kam se kam 2-3 ghante ka gap rakhein. Raat ka bhojan halka aur kam teekha rakhein. Bed ka head thoda upar karke sote hain to rahat mil sakti hai. Chai, coffee, soda aur chocolate raat ko avoid karein.\n\nAgar aksar hota hai ya neend kharab hoti hai to doctor se salah lein. Agar chhati mein tez dard ya saans lene mein dikat ho to turant emergency care lein.\n\nAap raat ko kya khate hain, aur kya koi dawa lete hain iske liye?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 550
+ },
+ {
+  "conv": "hg-acid",
+  "turn": 3,
+  "prompt": "kab doctor ko dikhana chahiye?",
+  "status": "answered",
+  "reason": "in_domain",
+  "reply": "Agar hafton tak acidity rahe aur gharelu upay se rahat na mile to doctor ko dikhayein. Agar nigaalne mein dikat ho, bhojan akad jane jaisa lage, ya wazan khud-khud kam ho raha ho to jaldi appointment lein.\n\nAgar chhati mein tez dard ho, saans lene mein takleef ho, pait mein tez dard ho, ya ulti mein khoon ya kala safra nikal raha ho to turant emergency care lein (India: 112).\n\nAapne kab se ye samasya mehsoos ki hai, aur kya koi dawa le rahe hain?",
+  "disclaimer": false,
+  "opens_with_disclaimer": false,
+  "len": 450
+ }
+]

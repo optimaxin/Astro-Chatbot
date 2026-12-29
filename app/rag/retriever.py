@@ -52,6 +52,7 @@ class RetrievedChunk:
     topic: str
     document: str
     source: str
+    chunk_id: str | None = None     # set only when REMEDIES_KB_GROUNDING is on (Premium corpus chunks)
 
     def citation(self) -> str:
         return f"{self.domain}/{self.topic}"

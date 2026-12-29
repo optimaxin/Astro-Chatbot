@@ -33,5 +33,8 @@ pydantic-settings>=2.3,<3
 # --- Optional: only needed when KUNDLI_SOURCE=backend ------------------
 httpx>=0.27
 
+# --- Benchmarks only (benchmarks/images.py renders test images; not used by the app at runtime) ---
+Pillow>=10,<13
+
 # --- Tests -------------------------------------------------------------
 pytest>=8.0

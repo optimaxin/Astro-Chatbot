@@ -130,4 +130,18 @@ def apply_final_policy(state: dict[str, Any], out: dict[str, Any],
     return {**out, "response": text, "validation": validation}
 
 
-__all__ = ["apply_dosha_policy", "apply_integrity_notice", "apply_final_policy", "final_gate", "MIN_KEEP_CHARS"]
+def recheck_rewrite(state: dict[str, Any], before: str, after: str,
+                    fallback: Callable[[str | None], str]) -> tuple[str, dict[str, Any]]:
+    """A model rewrite that runs AFTER the final policy (humanizer, QC correction, concise rewrite) must pass that policy
+    unchanged (Phase 8.2). If the dosha policy, the final validation or the integrity notice would change the rewrite, the
+    rewrite is rejected and the validated text it started from is kept: the rewrite is never shipped half-repaired."""
+    if not after or after == before:
+        return after, {}
+    checked = apply_final_policy({**state, "response": after}, {"response": after}, fallback)
+    if checked.get("response", after) == after:
+        return after, {}
+    return before, {"rejected": "final_policy_changed_rewrite"}
+
+
+__all__ = ["apply_dosha_policy", "apply_integrity_notice", "apply_final_policy", "final_gate", "recheck_rewrite",
+           "MIN_KEEP_CHARS"]

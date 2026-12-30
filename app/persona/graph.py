@@ -96,6 +96,8 @@ class PersonaTurnResult:
     generated: bool = False     # a model call was attempted
     knowledge: str = ""         # M6.4: not_applicable|skipped|used|empty|degraded|unavailable ("" = never reached)
     sources: tuple = ()         # M6.4: `Citation`s of the passages the model was given (validated provenance only)
+    remedy_ids: tuple = ()      # Remedies Engine: practices this turn was allowed to offer (the API re-checks the reply)
+    verification: dict | None = None   # universal output gate audit (reason codes only); never part of the API response
     reason: str = ""
     error: str | None = None
 
@@ -132,6 +134,10 @@ class PersonaTurnState(TypedDict, total=False):
     reference_block: str
     language_resolution: Any
     chart_context: Any          # the KundliContext the model was shown (None when no chart block), for claim validation
+    health_turn: Any            # Health only: `HealthTurn` (the kind of question), for the medical reply validator
+    remedy_ids: list            # Remedies Engine: ids of the practices this turn was allowed to offer
+    verification: dict          # universal output gate audit (reason codes only, never text)
+    regeneration_used: bool     # the turn's single regeneration (language retry OR gate retry) is spent
     refine_actions: tuple
     sources: tuple
     result: PersonaTurnResult
@@ -282,11 +288,34 @@ def build_persona_graph(deps: PersonaDeps | None = None):
         config, decision = state["config"], state["decision"]
         unverified, block = decision.scope_unverified, state.get("reference_block", "")
         chart_block, chart = resolve_chart_pair(config, state.get("birth"))
-        return {"chart_context": chart, "system_prompt": build_system_prompt(config, language=decision.language, scope_unverified=unverified,
-                                                     has_knowledge=bool(block), chart_block=chart_block),
+        guidance, health_turn = "", None
+        if config.id == "health":
+            # Per-turn medical guidance for this KIND of question, chosen by the deterministic policy, not by the model.
+            from app.persona.health_rules import HealthTurn
+            from app.persona.health_validators import EVIDENCE_RULE, has_disclaimer, turn_guidance
+
+            said = any(getattr(m, "role", "") == "assistant" and isinstance(getattr(m, "content", None), str)
+                       and has_disclaimer(m.content) for m in (state.get("history") or []))
+            health_turn = HealthTurn(decision.health_category or "general", disclaimed_before=said)
+            guidance = "\n\n".join(p for p in (turn_guidance(health_turn.category), EVIDENCE_RULE) if p)
+        if config.id != "health":
+            from app.remedies import remedy_prompt_block
+
+            remedy_block, _ = remedy_prompt_block(
+                config.id, state["message"], kundli=chart,
+                recent_user_messages=[m.content for m in (state.get("history") or [])
+                                      if getattr(m, "role", "") == "user"][-3:],
+                previous_assistant=next((m.content for m in reversed(state.get("history") or [])
+                                         if getattr(m, "role", "") == "assistant"), ""),
+                conversation=[(getattr(m, "role", ""), getattr(m, "content", "")) for m in (state.get("history") or [])])
+            guidance = "\n\n".join(p for p in (guidance, remedy_block) if p)
+        return {"chart_context": chart, "health_turn": health_turn,
+                "system_prompt": build_system_prompt(config, language=decision.language, scope_unverified=unverified,
+                                                     has_knowledge=bool(block), chart_block=chart_block,
+                                                     turn_guidance=guidance),
                 "messages": build_messages(config, state.get("history") or [], state["message"],
                                            language=decision.language, scope_unverified=unverified,
-                                           reference_block=block, chart_block=chart_block)}
+                                           reference_block=block, chart_block=chart_block, turn_guidance=guidance)}
 
     def generate(state: PersonaTurnState) -> dict:
         update = {"generated": True}
@@ -317,15 +346,17 @@ def build_persona_graph(deps: PersonaDeps | None = None):
             return deps.generate(msgs, user_id=state.get("user_id", "-"), session_ref=session_ref(state["token"]),
                                  request_id=f"{state.get('request_id', '')}-lang")
 
+        spent = bool(state.get("regeneration_used"))
         res = run_refine(config, state["reply"], language=decision.language, system_prompt=state["system_prompt"],
-                         regenerate=regenerate, context=state.get("chart_context"))
+                         regenerate=None if spent else regenerate,
+                         context=state.get("chart_context") or state.get("health_turn"))
         if res.actions:
             log.info("persona refine", extra={"persona": config.id, "language": decision.language,
                                               "actions": list(res.actions), "regenerated": res.regenerated,
                                               "language_ok": res.language_ok})
         if res.out_of_scope:
             return out(state, "refused", persona_refusal_text(config, decision.language), reason="out_of_scope_marker")
-        return {"reply": res.text, "refine_actions": res.actions}
+        return {"reply": res.text, "refine_actions": res.actions, "regeneration_used": spent or bool(res.regenerated)}
 
     def humanize(state: PersonaTurnState) -> dict:
         before = state["reply"]
@@ -333,7 +364,7 @@ def build_persona_graph(deps: PersonaDeps | None = None):
         if after != before:
             # A rewrite is validated again with the same deterministic checks; one that fails them is discarded.
             checked = revalidate_rewrite(state["config"], before, after, language=lang_of(state),
-                                         context=state.get("chart_context"))
+                                         context=state.get("chart_context") or state.get("health_turn"))
             after = checked if checked is not None else before
         return {"reply": after}
 
@@ -342,18 +373,65 @@ def build_persona_graph(deps: PersonaDeps | None = None):
         return {"reply": f"{state['reply']}\n\n{footer}"} if footer else {}
 
     def guard(state: PersonaTurnState) -> dict:
+        checked = _checks(state)
+        if "result" in checked:
+            return checked
+        return _final_gate(state, checked["final"], checked["ids"])
+
+    def _checks(state: PersonaTurnState) -> dict:
+        """Remedy contract, the persona output guard and the purchase notice: a terminal update (`result`) or the checked
+        reply and its remedy ids. Shared by the first answer and the gate's regeneration."""
         config, decision = state["config"], state["decision"]
-        verdict = run_final_checks(deps, config, state["reply"], language=decision.language,
+        reply = state["reply"]
+        selection = None
+        previous_assistant = ""
+        if config.id != "health":
+            from app.remedies import enabled_for, enforce_reply, remedy_selection_for
+
+            if enabled_for(config.id):
+                history = state.get("history") or []
+                previous_assistant = next((m.content for m in reversed(history)
+                                           if getattr(m, "role", "") == "assistant"), "")
+                selection = remedy_selection_for(
+                    config.id, state["message"], kundli=state.get("chart_context"),
+                    recent_user_messages=[m.content for m in history if getattr(m, "role", "") == "user"][-3:],
+                    previous_assistant=previous_assistant,
+                    conversation=[(getattr(m, "role", ""), getattr(m, "content", "")) for m in history])
+                reply, remedy_actions = enforce_reply(reply, selection, config.id)
+                if "unfixable" in remedy_actions:
+                    return safe_failure(state, "remedy_contract_unfixable")
+        from app.verification.safety_rules import keep_emergency_drop_contacts
+
+        reply = keep_emergency_drop_contacts(reply)     # a private contact never costs the user the emergency instructions
+        verdict = run_final_checks(deps, config, reply, language=decision.language,
                                    scope_unverified=decision.scope_unverified,
                                    refusal_text=persona_refusal_text(config, decision.language))
         if not verdict.ok:
             return out(state, "refused", verdict.text, reason=verdict.reason)
-        return {"reply": verdict.text}
+        final, ids = verdict.text, []
+        if config.id != "health":
+            from app.remedies import finalize_reply
+
+            # Purchase transparency, on the checked reply and BEFORE the final gate (inert unless the engine is on).
+            final, _added = finalize_reply(config.id, verdict.text, previous_assistant=previous_assistant,
+                                           language=decision.language, selection=selection)
+            ids = [r.id for r in selection.remedies] if selection is not None and selection.active else []
+        return {"final": final, "ids": ids}
+
+    def _final_gate(state: PersonaTurnState, reply: str, ids: list) -> dict:
+        """The universal output gate, last, on exactly the text that will be stored and sent (verification_gate)."""
+        from app.persona.verification_gate import gate_model_reply, regenerate_through_pipeline
+
+        # One regeneration per turn in total: none here when refine already spent it on a language retry.
+        regenerate = None if state.get("regeneration_used") else (lambda holder: regenerate_through_pipeline(
+            state, holder, generate=deps.generate, stages=(quality, refine, humanize, attribute), checks=_checks))
+        return gate_model_reply(state, reply, ids, out=out, regenerate=regenerate)
 
     def persist(state: PersonaTurnState) -> dict:
         saved = remember(state, state["message"], state["reply"])
         return out(state, "answered", state["reply"], reason=state["decision"].reason_code, persisted=saved,
-                   sources=tuple(state.get("sources") or ()))
+                   sources=tuple(state.get("sources") or ()), remedy_ids=tuple(state.get("remedy_ids") or ()),
+                   verification=state.get("verification"))
 
     # -- wiring ---------------------------------------------------------------------------------------------------
     def then(next_node: str):
@@ -405,6 +483,10 @@ def run_persona_turn(owner: object, persona_id: object, message: object, *, sess
                                    reason=f"graph_error:{type(exc).__name__}")
     finally:
         deps.memory.end_turn(ctx.lease)
+    if result.status != "answered":
+        from app.persona.verification_gate import verify_template_result
+
+        result = verify_template_result(result, language)
     log.info("persona turn", extra={"persona": result.persona_id, "status": result.status, "reason": result.reason,
                                     "generated": result.generated, "persisted": result.persisted,
                                     "knowledge": result.knowledge,

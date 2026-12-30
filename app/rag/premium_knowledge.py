@@ -152,11 +152,32 @@ def plan_queries(question: str, intent: str, facts: Any) -> list[SubQuery]:
     return specific + semantic[:1]
 
 
+def _kb_grounding() -> bool:
+    return bool(getattr(getattr(settings, "remedies", None), "kb_grounding", False))
+
+
+def _kb_blocked(result: dict[str, Any], question: str) -> bool:
+    """REMEDIES_KB_GROUNDING only. A chunk that reads as a remedy list is gated on an explicit remedy request whatever its
+    facet (the gap the category/facet check leaves), and a remedy chunk carrying any HARD exclusion is never used."""
+    from app.remedies.kb_safety import hard_reasons, looks_like_remedy
+
+    text = str(result.get("text") or "")
+    if not looks_like_remedy(text, facet=result.get("facet"), category=result.get("category_slug")):
+        return False
+    if not _ASKS_REMEDY.search(question):
+        return True
+    return bool(hard_reasons(text, source_file=str(result.get("source_file") or ""),
+                             section_title=f"{result.get('section_title') or ''} {result.get('subsection_title') or ''}",
+                             document_title=str(result.get("document_title") or "")))
+
+
 def _allowed(result: dict[str, Any], question: str) -> bool:
     category = str(result.get("category_slug") or "")
     facet = str(result.get("facet") or "")
     head = f"{result.get('section_title') or ''} {result.get('subsection_title') or ''} {category}"
     if result.get("needs_review"):
+        return False
+    if _kb_grounding() and _kb_blocked(result, question):
         return False
     if category == "case_studies" or _FOREIGN_CHART.search(head) or _FOREIGN_CHART.search(
             str(result.get("text") or "")[:400]):
@@ -290,7 +311,8 @@ def _to_chunk(result: dict[str, Any]) -> RetrievedChunk:
     return RetrievedChunk(text=text, score=float(result.get("score") or 0.0),
                           domain=str(result.get("category_slug") or "unknown"),
                           topic=topic or "general", document=document.title() if document.isupper() else document,
-                          source="tradeva-premium")
+                          source="tradeva-premium",
+                          chunk_id=(str(result.get("chunk_id")) if _kb_grounding() and result.get("chunk_id") else None))
 
 
 def gather(question: str, intent: str, kundli: Any) -> tuple[list[SubQuery], list[dict[str, Any]], int]:

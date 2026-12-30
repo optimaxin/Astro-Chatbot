@@ -158,9 +158,60 @@ def guardrail_out_node(state: ChatbotState) -> dict[str, Any]:
         return {}
 
     response = state.get("response", "") or ""
+    scrub: dict[str, Any] = {}
+    from app.remedies import enabled_for, enforce_reply, finalize_reply, remedy_selection_for
+
+    selection = None
+    previous_assistant = ""
+    remedies_on = enabled_for("astrology") and not (state.get("safety") or {}).get("blocked")
+    # A reply the safety gate itself wrote (emergency, refusal) is never touched.
+    if remedies_on:
+        history = state.get("history") or []
+        # The same selection the prompt was built from; a pure language switch re-presents the earlier answer, so the
+        # practice checks are skipped for it (the prompt carried no remedy block either).
+        switch_only = bool((state.get("language") or {}).get("switch_only"))
+        previous_assistant = next((m.content for m in reversed(history) if m.role == "assistant"), "")
+        declined_before = bool((state.get("session_state") or {}).get("remedies_declined"))
+        conversation = [(m.role, m.content) for m in history]
+        selection = remedy_selection_for(
+            "astrology", state.get("question") or "", kundli=state.get("kundli"),
+            recent_user_messages=[m.content for m in history if m.role == "user"][-3:],
+            previous_assistant=previous_assistant, conversation=conversation, declined_before=declined_before)
+        from app.remedies import decline_after_turn
+
+        # The refusal is remembered in session state, so it outlasts the history window; only a clear request clears it.
+        declined_now = decline_after_turn(conversation, state.get("question") or "", declined_before)
+        if declined_now != declined_before:
+            scrub = {**scrub, "remedy_decline": declined_now}
+        cleaned, actions = enforce_reply(response, selection, "astrology", lenient=switch_only)
+        if "unfixable" in actions:
+            from app.nodes.validate import safe_fallback
+
+            log.warning("remedy reply could not be cleaned; replaced", extra={"session_id": state.get("session_id")})
+            return {"response": safe_fallback(state.get("response_style")),
+                    "errors": [*state.get("errors", []), "remedy guard: reply unfixable"]}
+        if cleaned != response:
+            response, scrub = cleaned, {"response": cleaned}
+            log.info("remedy reply sanitised", extra={"actions": list(actions)})
+    if remedies_on:
+        # Purchase transparency BEFORE the output guard (Phase 8.2), so the guard and the final gate both see the exact text
+        # that ships. The notice wording passes the output guard (tests/test_verification_phase82.py).
+        noticed, added = finalize_reply("astrology", response, previous_assistant=previous_assistant,
+                                        language=(state.get("language") or {}).get("language"), selection=selection)
+        if added:
+            response, scrub = noticed, {**scrub, "response": noticed}
+        if selection is not None and selection.active:
+            # For the API's remedy_sources; it re-checks each id against the reply it finally sends.
+            scrub = {**scrub, "remedy_ids": [r.id for r in selection.remedies]}
+
+    from app.verification.safety_rules import keep_emergency_drop_contacts
+
+    kept = keep_emergency_drop_contacts(response)       # a private contact never costs the emergency instructions
+    if kept != response:
+        response, scrub = kept, {**scrub, "response": kept}
     result = check_output(response)
     if not result.flagged:
-        return {}
+        return scrub
 
     log.warning(
         "output guardrail fired",
@@ -172,7 +223,7 @@ def guardrail_out_node(state: ChatbotState) -> dict[str, Any]:
     safety["output_rule"] = result.rule
     safety["output_repaired"] = result.repaired
 
-    update: dict[str, Any] = {"safety": safety}
+    update: dict[str, Any] = {**scrub, "safety": safety}
     # A repaired reply is safe to send. An unrepaired one is not, so the whole
     # answer is withheld rather than shipped with a known defect in it.
     if result.repaired:
@@ -182,6 +233,7 @@ def guardrail_out_node(state: ChatbotState) -> dict[str, Any]:
         # (the English FAILURE_MESSAGE reached Hindi/Hinglish users here).
         from app.nodes.validate import safe_fallback
 
+        update.pop("remedy_ids", None)  # the fallback carries no practice, as before
         update["response"] = safe_fallback(state.get("response_style"))
         update["errors"] = [
             *state.get("errors", []),
@@ -238,13 +290,45 @@ def save_metrics_guarded_node(state: ChatbotState) -> dict[str, Any]:
     fix = enforce_emergency_reply(state)
     if fix:
         state = {**state, **fix}
+    verified = final_verification(state)
+    if verified:
+        fix = {**fix, **verified}
+        state = {**state, **verified}
     return {**fix, **save_metrics_node(state)}
+
+
+_TEMPLATE_MODELS = ("safety-gate", "none")
+
+
+def final_verification(state: ChatbotState) -> dict[str, Any]:
+    """The universal output gate (app/verification) on the reply that is about to be saved and sent. Every path of the legacy
+    graph ends here, so templates, model answers and every rewrite are covered, and streaming starts only after it. In the
+    default shadow mode the decision is recorded (reason codes only) and the reply is unchanged."""
+    from app.verification import VerificationRequest, verify
+
+    response = state.get("response", "") or ""
+    model_used = str(state.get("model_used") or "")
+    template = (bool((state.get("safety") or {}).get("blocked")) or bool(state.get("generation_failed"))
+                or model_used in _TEMPLATE_MODELS or model_used.startswith("rule:"))
+    style = state.get("response_style")
+    from app.nodes.validate import safe_fallback
+    from app.safety.block_messages import resolve_lang
+
+    result = verify(VerificationRequest(
+        surface="kundli_chat", text=response, persona="astrology", language=resolve_lang(style),
+        origin="template" if template else "model", template_hint=model_used, user_message=state.get("question") or "",
+        style_id=str(style or ""), context={"kundli": state.get("kundli")}), fallback_text=safe_fallback(style))
+    update: dict[str, Any] = {"verification": result.audit()}
+    if result.text != response:
+        update["response"] = result.text
+    return update
 
 
 __all__ = [
     "enforce_emergency_reply",
     "guardrail_out_node",
     "save_metrics_guarded_node",
+    "final_verification",
     "input_guardrail_node",
     "route_after_input_guardrail",
 ]

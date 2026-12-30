@@ -367,6 +367,14 @@ def humanize_node(state: ChatbotState) -> dict[str, Any]:
     # A separate state key: it is never copied into the metrics or the logs.
     artifacts = {"humanizer_artifacts": {"input": text, "output": rewritten, "hints": list(hints)}}
     if report["status"] == "applied":
+        from app.nodes.factual_gate import recheck_rewrite
+        from app.nodes.validate import safe_fallback
+
+        # Phase 8.2: the rewrite runs after the final policy, so it must pass that policy unchanged.
+        kept, note = recheck_rewrite(state, text, rewritten, safe_fallback)
+        if note:
+            validation["humanizer"] = {**report, "status": "rejected", "reason": note["rejected"]}
+            return {"validation": validation, **artifacts}
         # The validated pre-humanization text is kept: it is what a rejected rewrite restores to,
         # and what the benchmark compares the rewrite with.
         return {"response": rewritten, "pre_humanized_response": text, "validation": validation, **artifacts}

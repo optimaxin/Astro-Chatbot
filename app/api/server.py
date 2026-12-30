@@ -89,6 +89,10 @@ async def lifespan(_: FastAPI):
     # Compile the graph at startup rather than inside the first request, so
     # the first user does not pay for it and a broken graph fails loudly here.
     get_graph()
+    # Same for the universal output gate: its first pass loads every layer (measured 1.3-2.8 s cold).
+    from app.verification.orchestrator import warm_up
+
+    log.info("output verification warmed up", extra={"ms": round(warm_up(), 1)})
     # The five responsibilities must really be in effect; a typo or a stale .env must not disable one quietly.
     from app.config.verify import verify_configuration
 
@@ -206,12 +210,32 @@ def _resolve_chart(birth: BirthDetails) -> tuple[KundliContext, str]:
     return resolve_chart(birth.model_dump(exclude_none=True))
 
 
+def _verified_footer(footer: str, style_id: str) -> str:
+    """The citation footer (CITATION_DISPLAY=footer, off by default) is built from knowledge-base titles after the
+    universal output gate ran on the reply, so it passes the gate's hard safety rules itself. In enforce mode a footer
+    that fails is dropped; in shadow mode the decision is only recorded."""
+    if not footer:
+        return ""
+    from app.safety.block_messages import resolve_lang
+    from app.verification import Decision, VerificationRequest, verify
+
+    result = verify(VerificationRequest(surface="kundli_chat", text=footer, persona="astrology",
+                                        language=resolve_lang(style_id), origin="template",
+                                        template_hint="citation_footer"), fallback_text="")
+    return footer if (result.decision is Decision.PASS and result.text == footer) or result.mode != "enforce" else ""
+
+
 def _to_response(
     state: dict[str, Any], session_id: str, persona_id: str, style_id: str
 ) -> ChatResponse:
     metrics: dict[str, Any] = state.get("metrics") or {}
     answer = state.get("response", "")
     citations = metrics.get("citations") or []
+    remedy_sources = None
+    if state.get("remedy_ids") and not metrics.get("generation_failed") and not (state.get("safety") or {}).get("blocked"):
+        from app.remedies.kb import public_sources
+
+        remedy_sources = public_sources(state["remedy_ids"], answer)
     # The reply's bubbles (REPLY_SHAPE), checked against the chart so the
     # formatting can never change a fact the validator already approved.
     kundli = state.get("kundli")
@@ -219,10 +243,13 @@ def _to_response(
     # Visible attribution of knowledge-base material goes at the end of the
     # LAST bubble, never as a bubble of its own. Added here rather than in the
     # graph so it never enters chat history.
+    footer = ""
     if citations and settings.flags.citation_display == "footer" and not metrics.get("generation_failed"):
         from app.rag.grounding import citation_footer
 
-        footer = citation_footer(citations, style_id)
+        # Added after the graph's final gate, so it is verified on its own (Phase 8.2).
+        footer = _verified_footer(citation_footer(citations, style_id), style_id)
+    if footer:
         answer = f"{answer}\n\n{footer}"
         # On the last CONTENT bubble: a closing follow-up question stays a question.
         at = len(messages) - 2 if len(messages) > 1 and messages[-1].rstrip().endswith("?") else len(messages) - 1
@@ -257,6 +284,7 @@ def _to_response(
         citations=[Citation(**c) for c in metrics.get("citations") or []],
         degraded=bool(metrics.get("generation_failed")),
         notices=_notices(metrics.get("errors") or []),
+        remedy_sources=remedy_sources,
     )
 
 

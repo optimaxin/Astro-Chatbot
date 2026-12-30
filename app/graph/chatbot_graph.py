@@ -13,7 +13,10 @@ independent Quality Checker on the ORIGINAL answer (it corrects, trims or replac
 reply that is verifiably wrong), and only then the Humanizer, which polishes the
 language of a reply that has already been cleared and whose rewrite is validated again
 before it is used. A safety reply (the `input_guardrail` branch, a closing, a scope reply,
-a clarification) never enters this tail; both roles are off by default.
+a clarification) never enters this tail. Defaults: HUMANIZER_MODE=live, QUALITY_CHECKER_MODE=shadow at a
+10% sample (app/config/settings.py). Every rewrite is re-checked by the final factual policy
+(`recheck_rewrite`), and the whole reply then passes the universal output gate
+(`app/verification`, in `save_metrics_guarded_node`) before it is saved or streamed.
 
 Near-linear on purpose. `input_guardrail` sits ahead of `load_context` rather
 than after it so a gated turn costs nothing at all — no history fetch, no

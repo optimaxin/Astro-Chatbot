@@ -11,6 +11,7 @@ so this run touches no production resource, per PHASE5_LIVE_EVALUATION_BUDGET.md
 Usage: python -m scripts.phase5_live_eval_runner --i-understand-this-calls-a-live-model --confirm
 """
 from __future__ import annotations
+import os as _os; _os.environ["DATABASE_URL"] = _os.environ["AI_USAGE_DATABASE_URL"] = ""  # noqa: E402,E702 - a benchmark never writes to a database (ai-core reads these before .env; see tests/test_benchmark_isolation.py)
 
 import argparse
 import json
@@ -138,7 +139,7 @@ def all_cases() -> list[Case]:
 def run(version: str, cases: list[Case]) -> list[dict]:
     import os
 
-    for k in ("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "PINECONE_API_KEY", "AI_USAGE_DATABASE_URL"):
+    for k in ("UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN", "PINECONE_API_KEY", "AI_USAGE_DATABASE_URL", "DATABASE_URL"):
         os.environ[k] = ""
 
     from app.memory.redis_memory import RedisMemory, memory

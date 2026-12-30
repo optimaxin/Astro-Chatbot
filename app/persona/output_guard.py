@@ -68,6 +68,10 @@ def check_persona_output(persona_id: object, reply: object, *, language: str = "
         hits += [f"config:phrase:{i}" for i, p in enumerate(config.response_constraints.forbidden_phrases)
                  if p.lower() in lowered]
         hits += [rule_id for rule_id, rx in rules.output_rules_for(config.id) if rx.search(reply)]
+        if config.id == "health":
+            from app.persona.health_validators import claim_hits
+
+            hits += claim_hits(reply)             # sentence-level, hedge-aware medical claims (see health_validators)
         if config.id == "love":
             hits += _love_extra_hits(reply)
             hits = _drop_hedged(hits, reply, rules.output_rules_for("love"))

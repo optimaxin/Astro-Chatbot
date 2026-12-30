@@ -99,3 +99,23 @@ def test_the_guard_really_switches_the_sinks_off_even_with_a_hostile_environment
 def test_the_pipeline_benchmark_blanks_both_variables_at_import() -> None:
     text = (ROOT / "benchmarks" / "five_stage_bench.py").read_text(encoding="utf-8")
     assert 'os.environ["DATABASE_URL"] = ""' in text and 'os.environ["AI_USAGE_DATABASE_URL"] = ""' in text
+
+
+FORMERLY_UNGUARDED = ("benchmarks.phase2_conversation_cases", "benchmarks.phase3_consolidated_eval",
+                      "scripts.phase5_live_eval_runner", "scripts.health_clinician_eval")
+
+
+def test_importing_a_formerly_unguarded_script_leaves_both_database_variables_blank() -> None:
+    """Importing must be enough: the variables are blank after import, with a hostile environment, and the usage sink
+    reports disabled. Mocked / local only (a subprocess with unreachable TEST-NET addresses; nothing connects)."""
+    env = {"PATH": "", "SystemRoot": "C:\\Windows", "DATABASE_URL": "postgresql://u:p@203.0.113.1:5432/x",
+           "AI_USAGE_DATABASE_URL": "postgresql://u:p@203.0.113.1:5432/y"}
+    for module in FORMERLY_UNGUARDED:
+        code = (f"import sys; sys.path.insert(0, {str(ROOT)!r})\n"
+                f"import importlib, os; importlib.import_module({module!r})\n"
+                "from app.config.settings import settings\n"
+                "print('db=' + repr(os.environ.get('DATABASE_URL')) + ' usage=' + repr(os.environ.get('AI_USAGE_DATABASE_URL'))"
+                " + ' enabled=' + str(settings.usage_store.enabled))\n")
+        out = subprocess.run([sys.executable, "-I", "-c", code], cwd=ROOT, env=env, capture_output=True, text=True,
+                             timeout=120, check=False)
+        assert "db='' usage='' enabled=False" in out.stdout, (module, out.stdout[-200:], out.stderr[-400:])

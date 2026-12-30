@@ -10,8 +10,8 @@ reported by `/health` and used by the role audit tests.
     intent_classifier   Bolt        structured intent, scope and follow-up detection
     primary_response    Lightning   the user-facing astrology answer
     fallback_response   Bolt        independent second model when the primary fails
-    quality_checker     Ultra       independent evaluator of the ORIGINAL reply, before the humanizer (OFF unless opted in)
-    humanizer           Lightning   language polish, runs last on the validated reply, OFF unless opted in (shadow records, never applies)
+    quality_checker     Ultra       independent evaluator of the ORIGINAL reply, before the humanizer (shadow at 10% by default)
+    humanizer           Lightning   language polish, runs last on the validated reply, live by default (shadow records, never applies)
 
 Each stage's model is its own variable (generic name first, legacy NVIDIA_* name second):
 INTENT_MODEL (+ INTENT_FALLBACK_MODEL), PRIMARY_MODEL, FALLBACK_MODEL, QUALITY_MODEL,
@@ -84,7 +84,7 @@ def describe_five_roles() -> list[dict[str, Any]]:
             affects_reply=flags.quality_checker_mode == "live",
             enabled=flags.quality_checker_mode != "off" and bool(settings.nvidia.quality_checker),
             purposes=("quality_check", "qc_correction"),
-            notes=("OFF by default (QUALITY_CHECKER_MODE=shadow|live opts in); no fallback by design (independence); "
+            notes=("shadow by default at a 10% sample (QUALITY_CHECKER_MODE=off|shadow|live); no fallback by design (independence); "
                    "NOT configured" if not settings.nvidia.quality_checker else
                    "OFF (needs an explicit QUALITY_CHECKER_MODE=shadow|live); no fallback by design (independence)"
                    if flags.quality_checker_mode == "off" else

@@ -141,6 +141,9 @@ def save_metrics_node(state: ChatbotState) -> dict[str, Any]:
             from app.prompts.language_policy import PREFERENCE_KEY
 
             session_update[PREFERENCE_KEY] = language["persisted"]
+        if state.get("remedy_decline") is not None:
+            # Remedies Engine: a refusal holds across turns until the person clearly asks again.
+            session_update["remedies_declined"] = bool(state["remedy_decline"])
         # One pipelined round trip when available; same writes either way.
         memory.save_turn(session_id, state["question"], state["response"], session_update)
 

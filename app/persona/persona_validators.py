@@ -86,5 +86,11 @@ def validate_chart_claims(config: PersonaConfig, text: str, language: str, conte
 
 register("love", drop_certain_promises, validate_chart_claims)
 
+# Health: append the one fixed clinician pointer an urgent-symptom, lab-report or medicine reply is missing. The REJECT rules
+# (diagnosis, dose, dismissal ...) are in the output guard, which replaces the whole reply; see `health_validators`.
+from app.persona.health_validators import drop_repeat_disclaimer, ensure_pointer  # noqa: E402
+
+register("health", drop_repeat_disclaimer, ensure_pointer)       # drop first: a disclaimer must not count as a pointer
+
 
 __all__ = ["apply", "drop_certain_promises", "register", "validate_chart_claims"]

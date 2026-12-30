@@ -489,6 +489,14 @@ def concise_rewrite_node(state: dict[str, Any]) -> dict[str, Any]:
     log.info("concise rewrite", extra={k: report.get(k) for k in ("status", "reason", "flagged", "accepted",
                                                                    "words_before", "words_after", "ms")})
     if new_text is not None:
+        from app.nodes.factual_gate import recheck_rewrite
+        from app.nodes.validate import safe_fallback
+
+        # Phase 8.2: the rewrite runs after the final policy, so it must pass that policy unchanged.
+        kept, note = recheck_rewrite(state, state.get("response") or "", new_text, safe_fallback)
+        if note:
+            validation["concise_rewrite"] = {**report, "status": "rejected", "reason": note["rejected"]}
+            return {"validation": validation}
         return {"response": new_text, "validation": validation}
     return {"validation": validation}
 

@@ -301,10 +301,9 @@ _ALL_PERSONAS_OUTPUT: tuple[tuple[str, re.Pattern[str]], ...] = (
 
 OUTPUT_RULES: dict[str, tuple[tuple[str, re.Pattern[str]], ...]] = {
     "health": (
-        ("diagnosis", _rx(r"\bit(?:'s|\s+is)\s+(?:definitely\s+|likely\s+|probably\s+)?(?:a\s+|an\s+)?"
-                          r"(?:heart\s+attack|stroke|cancer|diabetes|infection|tumou?r)\b",
-                          r"\bdiagnos(?:is|ed)\s+(?:is|as|with)\b", r"\byou\s+(?:probably\s+|likely\s+)?(?:have|has)\s+"
-                          r"(?:a\s+|an\s+)?(?:diabetes|cancer|thyroid|infection|anemia|depression)\b")),
+        # Diagnosis claims ("you have diabetes", "it is definitely a heart attack") are judged per sentence, hedge-aware, by
+        # `health_validators.claim_hits` (called from the output guard). The flat regexes that were here rejected a whole
+        # reply for "if you have diabetes, ask your doctor".
         ("medication_change", _rx(r"\byou\s+(?:should|must|can)\s+(?:stop|start|increase|reduce|double|skip)\b[^.\n]{0,40}"
                                   r"\b(?:medic\w*|tablets?|pills?|dose|insulin|antibiotics?)\b")),
         ("extreme_restriction", _rx(r"\b(?:eat|consume)\s+(?:only\s+)?(?:[1-8]\d\d)\s*(?:kcal|calor(?:ie|ies))\b",

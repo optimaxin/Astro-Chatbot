@@ -323,14 +323,14 @@ def test_no_message_or_reply_text_reaches_the_logs(api, caplog):
 
 # --- legacy and recommend are untouched --------------------------------------------------------------------------------------
 
-def test_the_legacy_routes_are_still_mounted_and_v1_has_exactly_two_routes(api):
+def test_the_legacy_routes_are_still_mounted_and_v1_has_exactly_three_routes(api):
     from app.api import server, v1
 
     legacy = {(m, r.path) for r in server.app.routes if hasattr(r, "methods") for m in r.methods}
     for route in (("POST", "/chat"), ("POST", "/chat/stream"), ("GET", "/chat/history"), ("GET", "/personas"),
                   ("POST", "/feedback"), ("GET", "/health")):
         assert route in legacy, route
-    assert {r.path for r in v1.router.routes} == {"/api/v1/personas/recommend", "/api/v1/personas/chat"}
+    assert {r.path for r in v1.router.routes} == {"/api/v1/personas/recommend", "/api/v1/personas/chat", "/api/v1/personas/sessions/delete"}
 
 
 def test_a_chat_creates_nothing_in_the_legacy_key_space(api):
@@ -417,4 +417,4 @@ def test_a_tester_identity_cannot_reach_a_real_users_persona_session(api):
 def test_the_tester_route_adds_no_new_path_to_the_v1_router(api):
     from app.api import v1
 
-    assert {r.path for r in v1.router.routes} == {"/api/v1/personas/recommend", "/api/v1/personas/chat"}
+    assert {r.path for r in v1.router.routes} == {"/api/v1/personas/recommend", "/api/v1/personas/chat", "/api/v1/personas/sessions/delete"}

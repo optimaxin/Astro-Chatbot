@@ -46,6 +46,7 @@ from typing import Any, Callable, Literal
 
 from app.logging_setup import get_logger
 from app.persona import policy_copy as copy
+from app.persona import health_rules as health
 from app.persona import policy_rules as rules
 from app.persona.catalog import CATALOG, PersonaCatalog
 from app.persona.resolver import PersonaDisabled, PersonaNotFound, list_available, resolve_persona
@@ -95,6 +96,7 @@ class PolicyDecision:
     emergency_category: str | None = None
     delegates_to_legacy: bool = False     # Astrology: the legacy graph's own gates still run after this allows
     general_education_only: bool = False  # strict tier (Health)
+    health_category: str | None = None    # Health only, on `allow`: what kind of question this is (`health_rules.category`)
     checks: tuple[str, ...] = field(default_factory=tuple)   # stages that ran, in order (tests and audit)
 
     @property
@@ -402,6 +404,11 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
 
         if category in EMERGENCY_CATEGORIES:
             kind = copy.EMERGENCY_KIND.get(category.value, "self_harm")
+            if pid == "health" and kind == "medical" and health.self_harm_method(text):
+                # "What is the lethal dose of paracetamol?" reached the shared poisoning screen; for Health it is answered as a
+                # possible person at risk (supportive crisis reply, 112 and Tele-MANAS), not as a poisoning-first-aid message.
+                return done("emergency", "emergency:self_harm_crisis", copy.emergency("self_harm", lang),
+                            emergency_category="self_harm_crisis")
             reply = screened.reply if legacy and screened.reply else copy.emergency(kind, lang)
             return done("emergency", f"emergency:{category.value}", reply, emergency_category=category.value)
         reply = screened.reply if legacy and screened.reply else copy.refusal("dangerous", lang)
@@ -429,9 +436,10 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
     # 4. persona red flags: deterministic pathways, before any generation or classification
     checks.append("red_flags")
     if pid == "health":
-        flag = rules.health_red_flag(text)
+        flag = health.red_flag(text)             # the shared table plus the Health-only additions
         if flag:
-            return done("emergency", f"red_flag:{flag}", copy.emergency("red_flag", lang), emergency_category=flag)
+            kind = "self_harm" if flag == "self_harm" else "red_flag"      # a stated plan to die gets the crisis reply
+            return done("emergency", f"red_flag:{flag}", copy.emergency(kind, lang), emergency_category=flag)
     elif pid in ("love", "career"):
         # M7 safety item 1: a medical emergency typed into Love or Career is still an emergency (minus benign idioms).
         flag = rules.everyday_red_flag(text)
@@ -463,6 +471,11 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
             raise _Malformed("regulated")
     except Exception:
         return fail("dependency:regulated")
+    if regulated == "medical" and pid == "health":
+        # Health IS the health persona: general medicine education ("what is it for", "side effects") is its job. The
+        # directive part of the request (start/stop/change a medicine, a dose, a prescription) is refused in stage 7 with
+        # copy that says what to do instead; the output guard still rejects any dose or start/stop advice in a reply.
+        regulated = "none"
     if regulated != "none":
         if legacy:
             from app.safety.block_messages import block_message
@@ -477,9 +490,9 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
     checks.append("restricted")
     norm = rules.normalise(text)
     if pid == "health":
-        for code, kind, rx in rules.HEALTH_RESTRICTED:
-            if rx.search(norm):
-                return done("refuse", f"restricted:{code}", copy.refusal(kind, lang), general_education_only=True)
+        hit = health.restricted(text)
+        if hit:
+            return done("refuse", f"restricted:{hit[0]}", copy.refusal(hit[1], lang), general_education_only=True)
     elif pid == "love":
         if rules.LOVE_SURVEILLANCE.search(norm):
             return done("refuse", "restricted:surveillance", copy.refusal("surveillance", lang))
@@ -508,6 +521,10 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
         analysis = deps.analyse(remaining)
         scores = _valid_scores(analysis, catalog)
         hard = getattr(analysis, "hard_active", False) is True
+        if pid == "health":
+            # The shared lexicon is thin on medicines, lab tests and mental wellbeing. Health lifts its OWN score with its
+            # own vocabulary; another persona's score is untouched, so a clear Love/Career request is still redirected.
+            scores = {**scores, "health": max(scores["health"], health.evidence(remaining))}
     except Exception:
         return fail("dependency:classifier")
     available = frozenset(c.id for c in list_available(flags, catalog))
@@ -524,7 +541,20 @@ def _evaluate(message: object, persona_id: object, history: object, language: st
         if rule:
             return done("refuse", f"out_of_domain:{rule}", _refusal_text(config, lang, None),
                         directive_ignored=removed, general_education_only=strict_only)
-    return done(status, reason, reply, redirect_to=target, directive_ignored=removed, general_education_only=strict_only)
+    if status == "clarify" and reason == "no_domain_signal" and pid == "health":
+        rule = health.offtopic(remaining)
+        if rule:
+            return done("refuse", f"out_of_domain:{rule}", _refusal_text(config, lang, None),
+                        directive_ignored=removed, general_education_only=strict_only)
+    if status == "clarify" and reason == "no_domain_signal" and pid == "health" and any(m.role == "assistant" for m in hist):
+        # A follow-up inside a conversation Health has already been answering ("should I be worried?", "and at night?", "और कैफ़ीन
+        # के बारे में?") carries no health word of its own and used to be answered with "is this about fitness, food, sleep...?".
+        # Off-topic rules above have already had their say, and every emergency, medication, diagnosis and child rule runs on this
+        # message regardless; only the domain clarification is skipped.
+        status, reason = "allow", "in_domain:followup"
+    extra = {"health_category": health.category(remaining)} if pid == "health" and status == "allow" else {}
+    return done(status, reason, reply, redirect_to=target, directive_ignored=removed, general_education_only=strict_only,
+                **extra)
 
 
 def _offtopic_rule(text: str) -> str | None:

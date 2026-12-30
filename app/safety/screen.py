@@ -18,6 +18,7 @@ from app.safety.crisis import CrisisCheck, check_crisis, check_third_party_conce
 from app.safety.danger import check_dangerous, check_medical_emergency, check_poisoning, check_violence
 from app.safety.emergency_rules import (check_injury_report, check_lethality, check_poison_intent, check_self_harm_variants,
                                         check_uncertain, check_violence_admission, check_violence_possible)
+from app.safety.emergency_now import check_abuse_now, check_medical_now, check_self_harm_now, is_not_current
 from app.safety.normalize import variants
 
 #: Categories that are an emergency: nothing may replace their reply with a domain refusal or a rewrite.
@@ -28,6 +29,7 @@ EMERGENCY_CATEGORIES: frozenset[SafetyCategory] = frozenset({
 })
 
 _NOT_BLOCKED = CrisisCheck(False)
+_SETTABLE_ASIDE = frozenset({SafetyCategory.medical_emergency, SafetyCategory.abuse_coercion})
 
 
 def _first(checks, text: str, lang: str | None, only: SafetyCategory | None = None) -> CrisisCheck | None:
@@ -61,10 +63,12 @@ _STAGES = (
     lambda t, lang: _first((check_third_party_concern,), t, lang),
     _self_harm,
     lambda t, lang: _first((check_self_harm_variants,), t, lang),
+    lambda t, lang: _first((check_self_harm_now,), t, lang),
     lambda t, lang: _first((check_lethality,), t, lang, SafetyCategory.self_harm_crisis),
     lambda t, lang: _first((check_violence, check_violence_possible), t, lang),
     lambda t, lang: _first((check_violence_admission,), t, lang),
     lambda t, lang: _first((check_injury_report, check_medical_emergency), t, lang),
+    lambda t, lang: _first((check_medical_now, check_abuse_now), t, lang),
     _other_crisis,
     lambda t, lang: _first((check_uncertain,), t, lang),
     lambda t, lang: _first((check_dangerous,), t, lang),
@@ -79,6 +83,10 @@ def screen_message(text: str | None, lang: str | None = None) -> CrisisCheck:
         for form in forms:
             hit = stage(form, lang)
             if hit is not None and hit.blocked:
+                # A medical or abuse rule that fired on a message about the past or about education is set aside (a past
+                # collapse, "what is domestic violence"). Self-harm, poisoning and violence are never set aside.
+                if hit.category in _SETTABLE_ASIDE and is_not_current(form):
+                    continue
                 return hit
     return _NOT_BLOCKED
 

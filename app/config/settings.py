@@ -256,7 +256,7 @@ class NvidiaSettings:
         default_factory=lambda: _stage_model("QUALITY_MODEL", "NVIDIA_QUALITY_CHECKER_MODEL",
                                              "nvidia/nemotron-3-ultra-550b-a55b"))
     # Humanizer model (Lightning, approved 2026-11-29). Empty = the main model, with the humanizer's own
-    # prompt/temperature. Only used when HUMANIZER_MODE is shadow or live (off by default).
+    # prompt/temperature. Only used when HUMANIZER_MODE is shadow or live (live by default).
     humanizer: str = field(default_factory=lambda: _stage_model("HUMANIZATION_MODEL", "NVIDIA_HUMANIZER_MODEL", "nvidia/nemotron-3.5-lightning-30b-a3b"))
     # Models that answer the MAIN turn with Nemotron reasoning on (classifier,
     # evaluator and fallback calls of the same model stay reasoning-off).
@@ -642,6 +642,10 @@ class RedisSettings:
     # longer than a conversation. 24h bounds how long a backend correction
     # takes to propagate.
     chart_ttl_seconds: int = field(default_factory=lambda: _int("CHART_CACHE_TTL_SECONDS", 86_400))
+    # Persona memory: retention of a Health conversation in ai-core's Redis memory, in seconds after its last write (default 24 h, the value
+    # the Health definition always used). Bounded to 5 minutes..7 days; `ttl_seconds` still caps it from above.
+    health_memory_ttl_seconds: int = field(
+        default_factory=lambda: max(300, min(604_800, _int("PERSONA_HEALTH_MEMORY_TTL_SECONDS", 86_400))))
 
     @property
     def configured(self) -> bool:
@@ -752,11 +756,52 @@ class PersonaFlags:
     # M5: Health ANSWER GENERATION needs its own explicit opt-in on top of `health_enabled` (which only makes the persona
     # resolvable). Health is not approved for public use; turning the persona on must never silently turn on answers.
     health_chat_enabled: bool = field(default_factory=lambda: _bool("PERSONA_HEALTH_CHAT_ENABLED", False))
+    # Public release of Health to the Playground: a server-signed Playground tester identity may generate Health answers
+    # ONLY when this is on AND `health_chat_enabled` is on. Independent of both: it is the one switch that opens Health to
+    # testers, and turning it off closes the Playground without touching signed-in users. Default OFF.
+    health_tester_chat_enabled: bool = field(default_factory=lambda: _bool("PERSONA_HEALTH_TESTER_CHAT_ENABLED", False))
 
     def allows(self, persona_id: str) -> bool:
         """True when `persona_id` (a non-Astrology top-level persona) is switched on. Unknown ids are never allowed."""
         per_persona = {"love": self.love_enabled, "career": self.career_enabled, "health": self.health_enabled}
         return bool(self.multi_persona_enabled and per_persona.get(persona_id, False))
+
+
+@dataclass(frozen=True)
+class RemedySettings:
+    """Shared Remedies Engine switch. OFF by default: with it off, no prompt, validator or reply changes anywhere.
+    `REMEDIES_PERSONAS` narrows which of astrology / love / career use it; Health can never be listed."""
+
+    enabled: bool = field(default_factory=lambda: _bool("REMEDIES_ENGINE_ENABLED", False))
+    personas: tuple[str, ...] = field(default_factory=lambda: tuple(
+        p for p in (x.strip().lower() for x in _str("REMEDIES_PERSONAS", "astrology,love,career").split(","))
+        if p in ("astrology", "love", "career")))
+    # Ask the model to end its reply with <remedies>["id"]</remedies> so the ids it used can be checked against the turn's
+    # allowed set. OFF by default: it changes the generation prompt, so it needs a live validation run before use.
+    declare_ids: bool = field(default_factory=lambda: _bool("REMEDIES_DECLARE_IDS", False))
+    # Knowledge-base grounding in Astrology retrieval (app/rag/premium_knowledge.py): keep each chunk's id, gate remedy-worded
+    # chunks under any facet on an explicit remedy request, and drop remedy chunks carrying a HARD exclusion
+    # (app/remedies/kb_safety.py). OFF by default: with it off, legacy Kundli /chat retrieval is unchanged.
+    kb_grounding: bool = field(default_factory=lambda: _bool("REMEDIES_KB_GROUNDING", False))
+    # Which purchase-transparency wording to append (app/remedies/purchase.py NOTICE_WORDINGS). Neither wording is approved
+    # yet (NOTICE_STATUS = pending_product_legal_review); proposed_v1 is the product owner's text, draft_v1 the Phase 5 draft.
+    purchase_notice_wording: str = field(default_factory=lambda: _str("REMEDIES_PURCHASE_NOTICE_WORDING", "proposed_v1").lower())
+
+
+@dataclass(frozen=True)
+class VerificationSettings:
+    """Universal output verification (app/verification), the final gate every AI-generated output passes.
+
+    off     the gate does not run.
+    shadow  (default) every check runs and the decision is logged with reason codes only; nothing is changed.
+    enforce the gate's decision is applied (repair, one regeneration, fallback or block). Off by default: turning it on in
+            staging or production needs separate approval. An unknown value is read as shadow, never as enforce."""
+
+    mode: str = field(default_factory=lambda: (lambda v: v if v in ("off", "shadow", "enforce") else "shadow")(
+        _str("OUTPUT_VERIFICATION_MODE", "shadow").lower()))
+    # Time budget for ONE verification pass, checked between the gate's layers (OUTPUT_VERIFICATION_BUDGET_MS). Over it:
+    # shadow records "budget_exceeded" and lets the reply through; enforce falls back. Model calls are not counted.
+    budget_ms: float = field(default_factory=lambda: max(20.0, min(5000.0, _float("OUTPUT_VERIFICATION_BUDGET_MS", 250.0))))
 
 
 @dataclass(frozen=True)
@@ -784,6 +829,8 @@ class Settings:
     usage_store: UsageStoreSettings = field(default_factory=UsageStoreSettings)
     ingestion: IngestionSettings = field(default_factory=IngestionSettings)
     persona: PersonaFlags = field(default_factory=PersonaFlags)
+    remedies: RemedySettings = field(default_factory=RemedySettings)
+    verification: VerificationSettings = field(default_factory=VerificationSettings)
 
     # Where this process runs, and whether its LLM provider has been reviewed and approved to receive personal data
     # (birth details). In production a trial endpoint is refused outright and any other provider is refused until

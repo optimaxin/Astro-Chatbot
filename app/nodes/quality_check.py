@@ -294,6 +294,15 @@ def _live(state: ChatbotState, kwargs: dict[str, Any], det_status: str, source: 
                                  else ("safe_fallback", safe_fallback(state.get("response_style"))))
                 correction["recheck_failed"] = True
             # An unavailable re-check does not undo a correction that passed deterministic validation.
+        if action in ("corrected", "stripped"):
+            from app.nodes.factual_gate import recheck_rewrite
+            from app.nodes.validate import safe_fallback
+
+            # Phase 8.2: the correction runs after the final policy, so it must pass that policy unchanged.
+            final, note = recheck_rewrite(state, reply, final, safe_fallback)
+            if note:
+                action = "rejected_by_final_policy"
+                correction["recheck_final_policy"] = note["rejected"]
         correction["action"] = action
         outcome["correction"] = correction
         outcome["final_action"] = action

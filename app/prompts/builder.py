@@ -295,6 +295,17 @@ def build_system_prompt(
 
     parts += identity_notes(question or "", kundli, history)
     parts.append(retrieval.to_prompt_block().strip())
+    from app.remedies import remedy_prompt_block
+
+    # A pure language switch re-presents the previous answer; it must not be told to drop or add remedies.
+    remedy_block, _ = ("", None) if switch_only else remedy_prompt_block(
+        "astrology", question or "", kundli=kundli,
+        recent_user_messages=[m.content for m in (history or []) if m.role == "user"][-3:],
+        previous_assistant=next((m.content for m in reversed(history or []) if m.role == "assistant"), ""),
+        conversation=[(m.role, m.content) for m in (history or [])],
+        declined_before=bool((session_state or {}).get("remedies_declined")))
+    if remedy_block:
+        parts.append(remedy_block)
     parts.append(ANTI_HALLUCINATION_RULES.strip())
     style = response_style if isinstance(response_style, ResponseStyle) else get_style(response_style)
     # Formatting goes after the rules, never before: it shapes how the reply

@@ -1,3 +1,5 @@
 # The routing benchmark datasets are hash-pinned by tests; never let a checkout rewrite their line endings.
 tests/data/persona_routing*.jsonl -text
 tests/data/persona_knowledge_eval/*.jsonl -text
+benchmarks/holdout/*.json -text
+benchmarks/phase8/DATASETS.sha256 -text

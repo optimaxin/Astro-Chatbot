@@ -87,7 +87,10 @@ const isStaleConnection = (err: unknown) => STALE.has(dbCode(err));
 export const RETRY_HEADER = 'X-Internal-Retry';
 
 app.onError((err, c) => {
-  if (err instanceof HTTPException) return c.json({ detail: err.message }, err.status);
+  if (err instanceof HTTPException) {
+    const cause = err.cause as { code?: unknown } | undefined;
+    return c.json(typeof cause?.code === 'string' ? { detail: err.message, ...cause } : { detail: err.message }, err.status);
+  }
   if (isDbUnavailable(err)) {
     console.error('database unavailable:', (err as unknown as { code: string }).code);
     c.header('Retry-After', '5');

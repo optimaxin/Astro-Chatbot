@@ -95,8 +95,8 @@ Later changes: push to the `playground` branch and Render redeploys. Rollback is
 
 Testers pick a persona after onboarding (name, then birth details). Astrology is the existing Kundli chatbot
 (`POST /chat`, unchanged). Love and Career call ai-core's persona API from this server only — the browser never talks to
-ai-core and never sees the tester secret, the tester token or the persona session token. Health is shown as unavailable
-and refused by the server. Each persona keeps its own conversation; switching never carries anything across.
+ai-core and never sees the tester secret, the tester token or the persona session token. Health is a controlled
+release, off unless `HEALTH_PERSONA_ENABLED=true` (see "Health data handling"). Each persona keeps its own conversation; switching never carries anything across.
 
 Love and Career need, in this order:
 1. ai-core deployed from the branch with tester auth (`app/api/tester_auth.py`), with `MULTI_PERSONA_ENABLED=true`,
@@ -108,6 +108,48 @@ Love and Career need, in this order:
 
 Until then Love/Career show as offline, or a turn fails with a message naming the missing piece; nothing is bypassed.
 
+### Health data handling
+
+Health (behind `HEALTH_PERSONA_ENABLED`, default off) is the one persona where testers might type sensitive text, so it has
+extra controls. They apply to Health only; Love, Career, Astrology and Direct Model behave exactly as before.
+
+**Enabling order.** Apply `0004_health_persona.sql`, then `0005_health_privacy.sql` (`npm run migrate` applies every pending
+file, in order), then set `HEALTH_PERSONA_ENABLED=true`. Until `0005` is applied keep the flag off: Health turns read and
+write its columns, the other personas never do. Neither file has been applied by this change; apply them with approval.
+
+- **Consent (versioned, blocking).** `GET/POST /api/playground/health/consent`. The version (`HEALTH_CONSENT_VERSION` in
+  `worker/src/healthConsent.ts`) and the plain-English text come from the server. A tester must accept the current version
+  before the first Health message; changing the version asks everyone again. Without it the server answers
+  `403 {"code":"health_consent_required"}` before any ai-core call or database write. Stored on `playground.sessions`
+  (`health_consent_version`, `health_consent_at`, `health_judge_opt_in`).
+- **What is stored, and where.** Each Health turn is one `playground.experiments` row (prompt, reply, system prompt,
+  context, request, evaluation, feedback) plus the ai-core session token in `playground.persona_sessions`. ai-core keeps its
+  own copy of the conversation under its own retention.
+- **Redaction before storage (best effort, not a guarantee).** `worker/src/redact.ts` masks emails, phone numbers, Aadhaar /
+  ABHA / PAN style ids, runs of 9+ digits, ids after cues like "MRN" or "report no", dates of birth after cues (DOB, born on,
+  janam, जन्म), URLs carrying a query string or token, and PIN codes after "pin". Lab values, blood pressure, doses and ages
+  are deliberately left alone. Only the **stored copy** is redacted: ai-core receives the original message and the tester
+  sees the real reply. Names, addresses and free-text identifiers cannot be reliably detected, which is why testers are told
+  to use made-up details only.
+- **Retention (default 7 days).** `HEALTH_RETENTION_DAYS` (integer 1-365; anything else falls back to 7). After that, an admin
+  clean-up blanks the text of older Health rows and keeps ids, tokens, latency, cost, status, ratings and timestamps
+  (`content_purged_at` marks them); Health `persona_sessions` idle for more than 24 h are deleted. **Nothing runs it
+  automatically**: call `POST /api/admin/health/purge` (admin session + CSRF token) with `{}` for a dry run that returns
+  counts, then `{"dry_run": false, "confirm": true}` to execute. Both are audited (`admin.health_purge_dry_run` /
+  `admin.health_purge`, counts only). Run it on whatever schedule you choose; until you do, text is kept.
+- **Tester deletion.** `DELETE /api/playground/health/conversations/:conversation_id` (the "Delete this Health conversation"
+  button) blanks that conversation's rows (metrics and ratings stay; `deleted_by_user_at` is set), asks ai-core to delete the
+  session (`POST /api/v1/personas/sessions/delete`) and removes the stored session token. The reply reports each place:
+  `{experiments, persona_sessions, aicore}`. If ai-core fails the rows are still erased, the failure is reported, and the
+  token is kept so the tester can retry. A tester can only ever delete their own session's conversation.
+- **Exports and admin views.** The Excel export leaves Health rows out unless `?include_health=true` is passed, and then
+  writes an `admin.health_export` audit entry. Admin listings or detail views that return Health rows write
+  `admin.health_view` (ids and counts, never content). Dashboard totals still count Health rows as numbers.
+- **AI judge opt-in.** The judge runs on a Health reply only if the tester ticked the optional box in the consent (default
+  off), and then receives redacted text. Otherwise the evaluation shows "Skipped: Health judge not opted in".
+- **Not covered.** Redaction is best effort; Supabase backups and any copy an admin already downloaded are outside these
+  controls; ai-core's own retention is configured in ai-core. `worker/migrations` make no row-level-security or grant changes.
+
 ### Environment variables
 
 | Variable | Required | Value |
@@ -117,6 +159,8 @@ Until then Love/Career show as offline, or a turn fails with a message naming th
 | `ADMIN_PASSWORD_HASH` | for `/admin` | Output of `npm run hash-password` (`$argon2id$…`). Unset = admin login disabled. |
 | `AI_CORE_URL` | for Kundli mode | Public ai-core URL, no trailing slash. Unset = that mode is shown as unavailable. |
 | `PLAYGROUND_TESTER_SECRET` | for Love / Career | The same 32+ character value as ai-core's `PLAYGROUND_TESTER_SECRET`. Server-side only; it mints short-lived tester tokens at ai-core's `POST /api/v1/testers/token`. Unset = Love and Career are shown as offline (Astrology is unaffected). Needs migration `0003_persona_chat.sql` and an ai-core deployment with tester auth (see below). |
+| `HEALTH_PERSONA_ENABLED` | optional | Exactly `"true"` opens the Health persona (and needs the tester secret and AI_CORE_URL). Unset or anything else keeps it closed. Apply migrations `0004` and `0005` first. See "Health data handling". |
+| `HEALTH_RETENTION_DAYS` | optional | Days Health conversation text is kept before the admin clean-up may erase it. Integer 1-365, default `7`; invalid values fall back to 7. Nothing runs the clean-up automatically. |
 | `TREDEV_BACKEND_URL` | for Reference Kundli & location | Public Tredev backend URL, no trailing slash. Used for Reference Kundli (`POST /api/calculators/kundli-full` — the same calculator ai-core itself uses, never a second engine) **and** birthplace search (`GET /place-suggest`, `/place-resolve` — the backend's own existing Amazon Location Service integration; the playground holds no AWS key of its own). Unset = Reference Kundli generation returns 503 and location search is hidden. |
 | `NVIDIA_API_KEY` | recommended | NVIDIA models, the AI evaluator, **and** the claim-extraction step of response verification. |
 | `GEMINI_API_KEY`, `OPENROUTER_API_KEY` | optional | Unset = that provider's models are hidden. |

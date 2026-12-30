@@ -1,6 +1,7 @@
 import type { Experiment } from '../types';
 import { fmtCost, fmtInt, fmtLatency } from '../format';
 import { computeTurnBreakdown } from '../lib/tokenBreakdown';
+import RemedySources from './RemedySources';
 
 interface Props {
   experiment: Experiment | null;
@@ -112,6 +113,8 @@ export default function TokenMeter({ experiment: e, loading }: Props) {
           {core.notices?.map(n => <p key={n} className="hint warn">{n}</p>)}
         </div>
       )}
+
+      <RemedySources sources={core?.remedy_sources ?? meta.persona?.remedy_sources} />
 
       {breakdownTotal > 0 && (
         <div className="breakdown">

@@ -15,7 +15,11 @@ import { locationEnabled, resolvePlace, suggestPlaces } from '../location';
 import {
   chatbotStyles, generateChatbot, generateDirect, ProviderError, type Generation, type Message,
 } from '../providers';
-import { generatePersona, isPersonaApiId, personaChatConfigured } from '../persona';
+import { generatePersona, healthEnabled, isPersonaApiId, personaAvailable, personaChatConfigured } from '../persona';
+import { judgeOptedIn } from '../healthConsent';
+import { eraseIfDeleted, getConsent, isHealthRow, redactFinalPatch, redactPendingForStorage } from '../healthStore';
+import { redactDeep, redactSensitive } from '../redact';
+import { health, requireHealthConsent } from './health';
 import * as store from '../store';
 import { startOfToday } from '../time';
 import { verifyReply } from '../verification';
@@ -92,13 +96,17 @@ playground.get('/models', async (c) => {
     modes: [
       { id: 'kundli_chatbot', label: catalog.chatbot.label, available: Boolean(env.AI_CORE_URL?.trim()) },
     ],
-    // What a tester can pick. Astrology is the Kundli chatbot above; Love/Career go through ai-core's persona API;
-    // Health is listed only so the UI can show it as unavailable — the server refuses it whatever the browser sends.
+    // What a tester can pick. Astrology is the Kundli chatbot above; Love/Career go through ai-core's persona API.
+    // Health goes through the same API but is a controlled release: closed unless HEALTH_PERSONA_ENABLED=true, and the
+    // chat route below enforces that whatever the browser sends.
     personas: [
-      { id: 'astrology', label: 'Astrology', available: Boolean(env.AI_CORE_URL?.trim()) },
-      { id: 'love', label: 'Love', available: personaChatConfigured(env) },
-      { id: 'career', label: 'Career', available: personaChatConfigured(env) },
-      { id: 'health', label: 'Health', available: false, note: 'Not available for testing yet.' },
+      { id: 'astrology', label: 'Astrology', tagline: 'Kundli & Upay', available: Boolean(env.AI_CORE_URL?.trim()) },
+      { id: 'love', label: 'Love', tagline: 'Relationships', available: personaChatConfigured(env) },
+      { id: 'career', label: 'Career', tagline: 'Professional Growth', available: personaChatConfigured(env) },
+      healthEnabled(env)
+        ? { id: 'health', label: 'Health', tagline: 'Wellness & Education', available: true }
+        : { id: 'health', label: 'Health', tagline: 'Wellness & Education', available: false,
+            note: 'Not available for testing yet.' },
     ],
     chatbot: { styles: await chatbotStyles(env, catalog.chatbot.fallback_styles), sample_birth: catalog.chatbot.sample_birth },
     providers: catalog.providers.map((p) => ({
@@ -175,6 +183,13 @@ playground.post('/chat', async (c) => {
   const body = parse(chatSchema(s.maxPromptChars), await readJson(c));
   const hash = await ipHash(c);
 
+  // Health needs the switch AND the tester's consent to the CURRENT consent version. Checked first, so a refusal
+  // happens before any ai-core call, limit bookkeeping or experiment insert.
+  if (body.mode === 'persona_chat' && body.persona === 'health') {
+    if (!healthEnabled(c.env)) throw fail(403, 'The Health persona is not available in this playground.');
+    await requireHealthConsent(sql, sess.id);
+  }
+
   // A retry of a request already recorded never generates again.
   const prior = await store.findByRequestId(sql, body.request_id);
   if (prior) return c.json(await resolvePrior(sql, prior, sess.id));
@@ -190,21 +205,27 @@ playground.post('/chat', async (c) => {
 
   if (body.mode === 'persona_chat') {
     const persona = body.persona;
-    if (persona === 'health') throw fail(403, 'The Health persona is not available in this playground.');
-    if (!isPersonaApiId(persona)) throw fail(422, 'persona must be one of: love, career.');
-    if (!personaChatConfigured(c.env)) throw fail(503, 'Love and Career persona chat is not configured on this playground.');
+    if (persona === 'health' && !healthEnabled(c.env)) throw fail(403, 'The Health persona is not available in this playground.');
+    if (!isPersonaApiId(persona)) throw fail(422, 'persona must be one of: love, career, health.');
+    if (!personaAvailable(c.env, persona)) throw fail(503, 'Persona chat is not configured on this playground.');
+    // Only Love reads birth details (ai-core `capabilities.uses_kundli_context`); Career and Health ignore them, so
+    // they are not sent for those (Health never receives a birth chart or any profile data). Same fallback as kundli_chatbot mode: the sample chart when the tester has not entered one.
+    const birth: Birth | undefined = persona === 'love' ? (body.birth ?? catalog.chatbot.sample_birth) : undefined;
+    const language = body.language ?? 'auto';
     pending = {
       ...base, provider: 'ai-core-persona', model: 'unknown', model_requested: persona, system_prompt: null,
-      context: null, params: { persona }, pricing_snapshot: null,
+      context: birth ? JSON.stringify(birth) : null, params: { persona }, pricing_snapshot: null,
       effective_request: {
-        mode: 'persona_chat', endpoint: 'POST /api/v1/personas/chat', persona, language: 'auto',
+        mode: 'persona_chat', endpoint: 'POST /api/v1/personas/chat', persona, language, birth,
         conversation: body.conversation_id, messages: [{ role: 'user', content: body.message }],
       },
     };
+    // Health stores only a redacted copy; `run` below still sends the tester's original message.
+    if (persona === 'health') pending = redactPendingForStorage(pending, body.conversation_id);
     run = async (db) => {
       const stored = await store.getPersonaSessionToken(db, sess.id, persona, body.conversation_id);
       const g = await generatePersona(c.env, {
-        persona, message: body.message, sessionId: sess.id, personaSessionToken: stored,
+        persona, message: body.message, sessionId: sess.id, personaSessionToken: stored, birth, language,
       }, s.llmTimeoutMs);
       if (g.sessionLost) {
         // Forget the dead token so the next message starts a fresh ai-core session; never retry silently with
@@ -223,7 +244,7 @@ playground.post('/chat', async (c) => {
         provider: 'ai-core-persona', model: g.model,
         input_cost: null, output_cost: null, total_cost: null, currency: null, first_token_latency_ms: null,
         metadata: {
-          provider_name: `${persona === 'love' ? 'Love' : 'Career'} persona`, model_reported: null,
+          provider_name: `${persona === 'love' ? 'Love' : persona === 'career' ? 'Career' : 'Health'} persona`, model_reported: null,
           cost_source: null, ttft_note: 'Not available: the persona API returns the whole reply at once.',
           overhead_ms: Date.now() - started - g.providerLatencyMs,
           persona: g.extra,
@@ -333,6 +354,7 @@ async function finish(
   pending: store.PendingExperiment, sessionId: string, llmTimeoutMs: number,
 ) {
   const db = env.SQL_POOL ?? connect(env);
+  const healthRow = isHealthRow(pending);
   try {
     let patch: Record<string, unknown>;
     try {
@@ -347,7 +369,16 @@ async function finish(
           ...(pending.mode === 'kundli_chatbot' ? { ai_core: { requested_style: pending.model_requested } } : {}) },
       };
     }
-    const row = await store.finalizeExperiment(db, id, patch);
+    const row = await store.finalizeExperiment(db, id, healthRow ? redactFinalPatch(patch) : patch);
+    if (healthRow) {
+      // Stored redacted; the tester still reads the real reply. If they deleted this conversation while it was being
+      // generated, nothing is left behind and nothing is shown.
+      await eraseIfDeleted(db, id);
+      if (!row.deleted_by_user_at) {
+        if (typeof patch.response === 'string') row.response = patch.response;
+        if (typeof patch.original_response === 'string') row.original_response = patch.original_response;
+      }
+    }
     if (pending.mode === 'kundli_chatbot' && row.status === 'success' && row.response) {
       const verification = await attachVerification(env, db, sessionId, row, llmTimeoutMs);
       if (verification) row.verification = verification;
@@ -403,8 +434,11 @@ playground.post('/evaluate', async (c) => {
   if (exp.status !== 'success' || !exp.response) throw fail(400, 'Only a successful response can be evaluated.');
   await spendGuard(sql, s);
   try {
-    const verdict = await evaluate(c.env, exp, s.llmTimeoutMs);
-    return c.json(await store.setEvaluation(sql, exp.id, verdict, verdict.overall));
+    // The AI judge sends text to a second model: for Health only after an explicit opt-in, and then only redacted text.
+    const healthRow = isHealthRow(exp);
+    const optIn = healthRow ? judgeOptedIn(await getConsent(sql, c.get('session').id)) : undefined;
+    const verdict = await evaluate(c.env, exp, s.llmTimeoutMs, undefined, { healthJudgeOptIn: optIn });
+    return c.json(await store.setEvaluation(sql, exp.id, healthRow ? redactDeep(verdict) : verdict, verdict.overall));
   } catch (err) {
     if (err instanceof ProviderError) throw fail(502, `Evaluation failed (${err.provider}): ${err.reason}`);
     throw err;
@@ -415,9 +449,13 @@ playground.post('/feedback', async (c) => {
   const s = c.get('settings');
   const body = parse(feedbackSchema(s.maxPromptChars), await readJson(c));
   const sql = c.get('sql');
-  if (!(await store.getOwnedExperiment(sql, body.experiment_id, c.get('session').id))) throw fail(404, 'Experiment not found.');
+  const owned = await store.getOwnedExperiment(sql, body.experiment_id, c.get('session').id);
+  if (!owned) throw fail(404, 'Experiment not found.');
+  const clean = isHealthRow(owned) ? redactSensitive : (t: string) => t;
   return c.json(await store.setFeedback(sql, body.experiment_id, {
-    rating: body.rating ?? null, feedback: body.feedback?.trim() || null, edited: body.edited_response?.trim() || null,
+    rating: body.rating ?? null,
+    feedback: clean(body.feedback?.trim() || '') || null,
+    edited: clean(body.edited_response?.trim() || '') || null,
   }));
 });
 
@@ -433,3 +471,6 @@ playground.get('/experiments/:id', async (c) => {
   if (!exp) throw fail(404, 'Experiment not found.');
   return c.json(exp);
 });
+
+// ── Health privacy controls: consent, delete-this-conversation ────────────────────────────────────
+playground.route('/health', health);

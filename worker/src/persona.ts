@@ -1,5 +1,5 @@
 /**
- * Love and Career persona chat through ai-core's persona API, on behalf of a Playground tester.
+ * Love, Career and (behind HEALTH_PERSONA_ENABLED) Health persona chat through ai-core's persona API, on behalf of a Playground tester.
  *
  *   POST {AI_CORE_URL}/api/v1/testers/token   X-Tester-Secret: PLAYGROUND_TESTER_SECRET
  *        { subject, label }  ->  { tester_id, token, audience, expires_at, ttl_seconds }
@@ -12,15 +12,18 @@
  * tester's name and never anything the browser sends — so a tester keeps one ai-core identity for the whole playground
  * session, and two sessions never share one.
  *
- * Astrology does NOT go through here: it stays on the existing Kundli chatbot (`POST /chat`, providers.ts). Health is
- * not a playground persona at all.
+ * Astrology does NOT go through here: it stays on the existing Kundli chatbot (`POST /chat`, providers.ts).
+ * Health goes through here only while HEALTH_PERSONA_ENABLED=true (default off); ai-core separately decides whether a
+ * tester may receive a Health answer (PERSONA_HEALTH_TESTER_CHAT_ENABLED), and screens emergencies before any model call.
  */
 import { z } from 'zod';
+import type { Birth } from './catalog';
 import { hmacHex } from './crypto';
 import type { Env } from './env';
 import { ProviderError, type Generation } from './providers';
+import { parseRemedySources } from './remedySources';
 
-export const PERSONA_API_IDS = ['love', 'career'] as const;
+export const PERSONA_API_IDS = ['love', 'career', 'health'] as const;
 export type PersonaApiId = (typeof PERSONA_API_IDS)[number];
 export const isPersonaApiId = (v: unknown): v is PersonaApiId => (PERSONA_API_IDS as readonly unknown[]).includes(v);
 
@@ -35,6 +38,19 @@ const secret = (env: Env) => (env.PLAYGROUND_TESTER_SECRET ?? '').trim();
 /** Love/Career are offered only when ai-core is reachable AND a tester secret is configured. */
 export function personaChatConfigured(env: Env): boolean {
   return Boolean(base(env)) && secret(env).length >= MIN_SECRET;
+}
+
+/**
+ * Health is a controlled release: it is offered only when this switch is exactly "true" AND persona chat is configured.
+ * Unset, empty or anything else keeps Health closed, so a missing variable can never open it by accident.
+ */
+export function healthEnabled(env: Env): boolean {
+  return (env.HEALTH_PERSONA_ENABLED ?? '').trim().toLowerCase() === 'true' && personaChatConfigured(env);
+}
+
+/** Whether a given persona may be used right now on this playground. */
+export function personaAvailable(env: Env, persona: PersonaApiId): boolean {
+  return persona === 'health' ? healthEnabled(env) : personaChatConfigured(env);
 }
 
 /** Opaque, stable per playground session, unguessable without SESSION_SECRET, matches ai-core's subject pattern. */
@@ -127,6 +143,9 @@ const chatSchema = z.object({
   persisted: z.boolean().default(false),
   sources: z.array(z.object({ source_id: z.string(), source_version: z.string(), attribution: z.string().nullable().optional() }))
     .optional(),
+  // ai-core Remedies Engine: where the practices the reply offered are documented. Present only when it offered one.
+  // Loose here so a metadata shape change can never make the reply itself unreadable; entries are checked one by one below.
+  remedy_sources: z.unknown().optional(),
 });
 export type PersonaChatResponse = z.infer<typeof chatSchema>;
 
@@ -135,7 +154,15 @@ export interface PersonaTurn {
   message: string;
   sessionId: string;            // the playground session (identity binding), never sent to ai-core as-is
   personaSessionToken: string | null;
+  // Optional: only Love reads this (ai-core `capabilities.uses_kundli_context`). Same shape already sent for
+  // kundli_chatbot mode. Absent = that turn simply carries no chart context; never required.
+  birth?: Birth;
+  // Explicit reply-language preference from the tester; 'auto' (the default) lets ai-core follow the user's message.
+  language?: PersonaLanguage;
 }
+
+export const PERSONA_LANGUAGES = ['auto', 'en', 'hinglish', 'hi'] as const;
+export type PersonaLanguage = (typeof PERSONA_LANGUAGES)[number];
 
 export interface PersonaResult extends Generation {
   personaSessionToken: string | null;
@@ -149,8 +176,9 @@ const REPLY_STATUSES = new Set(['answered', 'redirect', 'clarify', 'refused', 'e
 
 export async function generatePersona(env: Env, turn: PersonaTurn, timeoutMs: number, doFetch: Fetch = fetch): Promise<PersonaResult> {
   if (!isPersonaApiId(turn.persona)) throw new ProviderError(NAME, 'That persona is not available in this playground.');
-  const body: Record<string, unknown> = { persona_id: turn.persona, message: turn.message, language: 'auto' };
+  const body: Record<string, unknown> = { persona_id: turn.persona, message: turn.message, language: turn.language ?? 'auto' };
   if (turn.personaSessionToken) body.session_token = turn.personaSessionToken;
+  if (turn.birth) body.birth = turn.birth;
 
   const call = async (token: string) => post(`${base(env)}/api/v1/personas/chat`, {
     method: 'POST',
@@ -203,8 +231,44 @@ export async function generatePersona(env: Env, turn: PersonaTurn, timeoutMs: nu
     extra: {
       persona: turn.persona, status: data.status, new_session: data.new_session, redirect_to: data.redirect_to ?? null,
       language: data.language, persisted: data.persisted, sources: data.sources?.length ?? 0,
+      remedy_sources: parseRemedySources(data.remedy_sources),
     },
   };
+}
+
+// ── deleting one persona session at ai-core (user-facing "delete this conversation") ─────────────────
+const deleteSchema = z.object({ deleted: z.boolean() });
+
+/**
+ *   POST {AI_CORE_URL}/api/v1/personas/sessions/delete   X-Playground-Tester-Token: <token>
+ *        { persona_id, session_token }  ->  200 { deleted: boolean }   (false = nothing there / already expired)
+ * Idempotent at ai-core. Throws ProviderError on any other outcome (401 after one re-mint, 404 route disabled, 422, 503,
+ * network); the message is status-based and never echoes ai-core's body.
+ */
+export async function deletePersonaSession(
+  env: Env, turn: { persona: PersonaApiId; sessionId: string; sessionToken: string }, timeoutMs: number, doFetch: Fetch = fetch,
+): Promise<{ deleted: boolean }> {
+  const body = JSON.stringify({ persona_id: turn.persona, session_token: turn.sessionToken });
+  const call = (token: string) => post(`${base(env)}/api/v1/personas/sessions/delete`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Playground-Tester-Token': token }, body,
+  }, timeoutMs, doFetch);
+  let { res, raw } = await call((await obtainTesterToken(env, turn.sessionId, timeoutMs, doFetch)).token);
+  if (res.status === 401) {
+    ({ res, raw } = await call((await obtainTesterToken(env, turn.sessionId, timeoutMs, doFetch, { fresh: true })).token));
+  }
+  if (!res.ok) {
+    const why = res.status === 404 ? 'Session deletion is not enabled on the AI service.'
+      : res.status === 401 ? 'The AI service did not accept the tester sign-in.'
+        : res.status === 422 ? 'The AI service could not process the deletion request.'
+          : res.status === 503 ? 'Session deletion is temporarily unavailable on the AI service.'
+            : `The AI service returned HTTP ${res.status}.`;
+    throw new ProviderError(NAME, why, res.status);
+  }
+  try {
+    return deleteSchema.parse(JSON.parse(raw));
+  } catch {
+    throw new ProviderError(NAME, 'The AI service returned an unreadable deletion reply.');
+  }
 }
 
 function emptyGeneration(providerLatencyMs: number): Generation {

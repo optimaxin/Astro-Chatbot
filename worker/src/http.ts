@@ -16,6 +16,10 @@ export const SESSION_COOKIE = 'pg_session';
 export const fail = (status: 400 | 401 | 403 | 404 | 409 | 413 | 422 | 429 | 502 | 503, detail: string) =>
   new HTTPException(status, { message: detail });
 
+/** Like `fail`, but the JSON error body also carries a stable machine-readable `code` (and any extra fields). */
+export const failCode = (status: Parameters<typeof fail>[0], code: string, detail: string, extra: Record<string, unknown> = {}) =>
+  new HTTPException(status, { message: detail, cause: { code, ...extra } });
+
 /** True on https, including behind a TLS-terminating proxy (Render sets X-Forwarded-Proto). */
 export const isHttps = (c: Ctx) =>
   new URL(c.req.url).protocol === 'https:' || c.req.header('X-Forwarded-Proto')?.split(',')[0]?.trim() === 'https';
@@ -115,6 +119,8 @@ export function chatSchema(maxChars: number) {
     request_id: z.string().regex(ID, 'request_id is malformed'),
     conversation_id: z.string().regex(ID, 'conversation_id is malformed'),
     style: z.string().regex(/^[a-z0-9_]{1,40}$/).nullish(),
+    // persona_chat only: an explicit reply-language preference, passed to ai-core as `language` ('auto' = follow the user).
+    language: z.enum(['auto', 'en', 'hinglish', 'hi']).optional(),
     birth: birthSchema.optional(),
     provider: z.string().max(64).optional(),
     model: z.string().max(200).optional(),

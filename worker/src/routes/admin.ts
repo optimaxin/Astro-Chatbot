@@ -6,6 +6,8 @@ import { hmacHex, randomToken, safeEqual, sha256Hex, verifyPassword } from '../c
 import { buildWorkbook, FILENAME } from '../excel';
 import { clientIp, fail, isHttps, parse, readJson, type AppEnv, type Ctx } from '../http';
 import { aggregate, describeFilters, FilterError, parseFilters, type RawFilters } from '../reports';
+import { isHealthRow } from '../healthStore';
+import { purgeExpiredHealth } from '../healthPurge';
 import * as store from '../store';
 
 export const admin = new Hono<AppEnv>();
@@ -114,6 +116,11 @@ admin.get('/experiments', async (c) => {
   const { filters } = filtersFrom(c);
   const { page, pageSize } = pageParams(c, 200, 25);
   const { items, total } = await store.searchExperiments(c.get('sql'), filters, pageSize, (page - 1) * pageSize);
+  // Health rows are sensitive: any listing that returns some is audited (ids and counts only, never content).
+  const healthIds = items.filter(isHealthRow).map((r) => r.id as number);
+  if (healthIds.length) {
+    await store.audit(c.get('sql'), 'admin.health_view', clientIp(c), { view: 'list', health_rows: healthIds.length, experiment_ids: healthIds });
+  }
   return c.json({ items, total, page, page_size: pageSize });
 });
 
@@ -122,6 +129,7 @@ admin.get('/experiments/:id', async (c) => {
   const exp = Number.isInteger(id) ? await store.getExperiment(c.get('sql'), id) : null;
   if (!exp) throw fail(404, 'Experiment not found.');
   await store.audit(c.get('sql'), 'admin.view_experiment', clientIp(c), { experiment_id: id });
+  if (isHealthRow(exp)) await store.audit(c.get('sql'), 'admin.health_view', clientIp(c), { view: 'detail', experiment_id: id });
   return c.json(exp);
 });
 
@@ -142,12 +150,28 @@ admin.get('/audit-logs', async (c) => {
 admin.get('/export/excel', async (c) => {
   const { raw, filters } = filtersFrom(c);
   const sql = c.get('sql');
-  const rows = await store.allExperiments(sql, filters);
+  // Health transcripts are left out of exports unless explicitly requested (?include_health=true), and then audited.
+  const includeHealth = ['true', '1'].includes((c.req.query('include_health') ?? '').toLowerCase());
+  const rows = await store.allExperiments(sql, { ...filters, excludeHealth: !includeHealth });
   const referenceKundlis = await store.referenceKundlisForExport(sql, filters);
   const claimVerifications = await store.claimVerificationsForExport(sql, filters);
   const data = await buildWorkbook(rows, describeFilters(raw), c.get('settings').reportTimezone, referenceKundlis, claimVerifications);
   await store.audit(c.get('sql'), 'admin.export_excel', clientIp(c), {
     filters: Object.fromEntries(Object.entries(raw).filter(([, v]) => v)), rows: rows.length,
   });
+  if (includeHealth) {
+    await store.audit(c.get('sql'), 'admin.health_export', clientIp(c), { health_rows: rows.filter(isHealthRow).length, rows: rows.length });
+  }
   return new Response(data, { headers: { 'Content-Type': XLSX, 'Content-Disposition': `attachment; filename="${FILENAME}"` } });
+});
+
+// Health retention clean-up. Never scheduled, never run on startup: only this explicit, audited, CSRF-protected call.
+// Body: { dry_run?: boolean (default true), confirm?: boolean }. It executes only for { dry_run: false, confirm: true }.
+// The retention period is HEALTH_RETENTION_DAYS. The reply has counts only, never any text.
+admin.post('/health/purge', requireCsrf, async (c) => {
+  const body = parse(z.object({ dry_run: z.boolean().optional(), confirm: z.boolean().optional() }), await readJson(c));
+  const days = c.get('settings').healthRetentionDays;
+  const result = await purgeExpiredHealth(c.get('sql'), { days, dryRun: body.dry_run ?? true, confirm: body.confirm === true });
+  await store.audit(c.get('sql'), result.dry_run ? 'admin.health_purge_dry_run' : 'admin.health_purge', clientIp(c), { ...result });
+  return c.json(result);
 });

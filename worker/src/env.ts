@@ -19,6 +19,10 @@ export interface Env {
   // Shared with ai-core's PLAYGROUND_TESTER_SECRET (>= 32 chars). Lets this server mint short-lived tester tokens for
   // the Love/Career persona API. Server-side only: never sent to the browser.
   PLAYGROUND_TESTER_SECRET?: string;
+  // "true" opens the Health persona to testers. Default closed; see persona.ts healthEnabled().
+  HEALTH_PERSONA_ENABLED?: string;
+  // Days Health conversation text is kept before the admin clean-up may erase it. Integer 1..365, default 7.
+  HEALTH_RETENTION_DAYS?: string;
   TREDEV_BACKEND_URL?: string;
   NVIDIA_API_KEY?: string;
   GEMINI_API_KEY?: string;
@@ -48,11 +52,22 @@ export interface Settings {
   testerMaxHours: number;
   adminSessionHours: number;
   maxBodyBytes: number;
+  healthRetentionDays: number;
 }
 
 function num(raw: string | undefined, fallback: number): number {
   const n = Number(raw);
   return raw !== undefined && raw.trim() !== '' && Number.isFinite(n) ? n : fallback;
+}
+
+export const DEFAULT_HEALTH_RETENTION_DAYS = 7;
+
+/** HEALTH_RETENTION_DAYS as an integer in 1..365; anything else (unset, blank, 0, 1.5, 9999, text) falls back to 7. */
+export function healthRetentionDays(raw: string | undefined): number {
+  const text = (raw ?? '').trim();
+  if (!/^\d{1,4}$/.test(text)) return DEFAULT_HEALTH_RETENTION_DAYS;
+  const n = Number(text);
+  return n >= 1 && n <= 365 ? n : DEFAULT_HEALTH_RETENTION_DAYS;
 }
 
 export function loadSettings(env: Env): Settings {
@@ -67,5 +82,6 @@ export function loadSettings(env: Env): Settings {
     testerMaxHours: num(env.TESTER_SESSION_MAX_HOURS, 24),
     adminSessionHours: num(env.ADMIN_SESSION_HOURS, 12),
     maxBodyBytes: 1_000_000,
+    healthRetentionDays: healthRetentionDays(env.HEALTH_RETENTION_DAYS),
   };
 }

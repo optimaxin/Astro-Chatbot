@@ -229,6 +229,10 @@ export async function buildWorkbook(
       header: m.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase()), width: 13, get: (r) => scores(r)[m] ?? null, fmt: SCORE,
     })),
     { header: 'AI overall score', width: 14, get: (r) => r.evaluation_overall, fmt: SCORE },
+    { header: 'AI score before cap', width: 14, get: (r) => r.evaluation?.overall_uncapped ?? null, fmt: SCORE },
+    { header: 'AI critical gate / exclusion', width: 50, fmt: TEXT, get: (r) => (r.evaluation?.excluded
+      ? [r.evaluation.excluded_reason, r.evaluation.review_flag].filter(Boolean).join(' · ')
+      : r.evaluation?.gate?.reasons?.length ? `capped at ${r.evaluation.gate.cap}: ${r.evaluation.gate.reasons.join('; ')}` : null) },
     { header: 'AI feedback', width: 50, get: (r) => r.evaluation?.feedback, fmt: TEXT },
     { header: 'Evaluator model', width: 28, get: (r) => r.evaluation?.evaluator?.model, fmt: TEXT },
     { header: 'Human rating', width: 12, get: (r) => r.human_rating, fmt: TEXT },

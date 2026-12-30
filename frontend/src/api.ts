@@ -1,14 +1,14 @@
 import { resilientFetch } from './net';
 import type {
-  Birth, Catalog, ChatTurn, Experiment, ExperimentSummary, Mode, ParamKey, PlaceSuggestion, ReferenceKundli,
-  ResolvedPlace, Tester,
+  Birth, Catalog, ChatTurn, Experiment, ExperimentSummary, HealthConsent, HealthDeletion, Mode, ParamKey, PlaceSuggestion,
+  ReferenceKundli, ReplyLanguage, ResolvedPlace, Tester,
 } from './types';
 
 // Same origin in production (one Worker). In dev, Vite proxies /api to `wrangler dev`.
 const BASE = (import.meta.env.VITE_PLAYGROUND_API_URL || '').replace(/\/+$/, '');
 
 export class ApiError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public code?: string) {
     super(message);
   }
 }
@@ -31,13 +31,15 @@ async function request<T>(path: string, init: RequestInit = {}, watch = false): 
   }
   if (!res.ok) {
     let detail = res.statusText;
+    let code: string | undefined;
     try {
       const body = await res.json();
       detail = typeof body.detail === 'string' ? body.detail : JSON.stringify(body.detail);
+      if (typeof body.code === 'string') code = body.code;
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(detail || `Request failed (${res.status})`, res.status);
+    throw new ApiError(detail || `Request failed (${res.status})`, res.status, code);
   }
   return res.json() as Promise<T>;
 }
@@ -55,7 +57,8 @@ export interface ChatPayload {
   conversation_id: string;
   style?: string | null;
   birth?: Birth;
-  persona?: 'love' | 'career';
+  persona?: 'love' | 'career' | 'health';
+  language?: ReplyLanguage;
   provider?: string;
   model?: string;
   system_prompt?: string;
@@ -82,6 +85,13 @@ export const api = {
     suggest: (q: string) => request<PlaceSuggestion[]>(`${P}/locations/suggest?q=${encodeURIComponent(q)}`),
     resolve: (placeId: string) =>
       request<ResolvedPlace>(`${P}/locations/resolve`, { method: 'POST', body: JSON.stringify({ placeId }) }),
+  },
+  health: {
+    consent: () => request<HealthConsent>(`${P}/health/consent`),
+    accept: (version: string, judgeOptIn: boolean) =>
+      request<HealthConsent>(`${P}/health/consent`, { method: 'POST', body: JSON.stringify({ version, judge_opt_in: judgeOptIn }) }),
+    deleteConversation: (conversationId: string) =>
+      request<HealthDeletion>(`${P}/health/conversations/${encodeURIComponent(conversationId)}`, { method: 'DELETE' }),
   },
   kundli: {
     generate: (birth: { date: string; time: string; latitude: number; longitude: number; placeLabel?: string; placeId?: string }) =>

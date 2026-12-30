@@ -1,5 +1,6 @@
 import { providerKey, type Birth, type ModelConfig, type ProviderConfig } from './catalog';
 import type { Env } from './env';
+import { parseRemedySources } from './remedySources';
 
 export class ProviderError extends Error {
   constructor(public provider: string, public reason: string, public status: number | null = null) {
@@ -176,6 +177,8 @@ export async function generateChatbot(env: Env, turn: ChatbotTurn, timeoutMs: nu
       notices: Array.isArray(data?.notices) ? data.notices : [],
       citations: Array.isArray(data?.citations) ? data.citations : [],
       sources: Array.isArray(data?.sources) ? data.sources.length : 0,
+      // Remedies Engine attribution; an entry that does not match the expected shape is dropped, never guessed.
+      remedy_sources: parseRemedySources(data?.remedy_sources),
       chart_facts_used: Array.isArray(data?.chart_facts_used) ? data.chart_facts_used : [],
       messages: Array.isArray(data?.messages) ? data.messages : [],
       chatbot_latency_ms: asInt(data?.latency_ms),

@@ -331,6 +331,8 @@ export interface ExperimentFilters {
   tester?: string;
   session_id?: string;
   q?: string;
+  /** Leave Health persona rows out (transcript exports exclude them unless an admin explicitly asks). */
+  excludeHealth?: boolean;
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => '\\' + c);
@@ -345,6 +347,7 @@ function whereClause(sql: Sql, f: ExperimentFilters) {
   if (f.mode) parts.push(sql`mode = ${f.mode}`);
   if (f.tester) parts.push(sql`tester_name ilike ${'%' + escapeLike(f.tester) + '%'} escape '\\'`);
   if (f.session_id) parts.push(sql`session_id::text ilike ${escapeLike(f.session_id) + '%'} escape '\\'`);
+  if (f.excludeHealth) parts.push(sql`not coalesce(mode = 'persona_chat' and model_requested = 'health', false)`);
   if (f.q) {
     const needle = '%' + escapeLike(f.q) + '%';
     parts.push(sql`(user_prompt ilike ${needle} escape '\\' or response ilike ${needle} escape '\\'

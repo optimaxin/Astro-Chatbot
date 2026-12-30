@@ -81,7 +81,9 @@ describe('cost, providers and the judge', () => {
 
   it('keeps the catalogue to the three direct providers, with the NVIDIA evaluator', () => {
     expect(catalog.providers.map((p) => p.id)).toEqual(['nvidia', 'gemini', 'openrouter']);
-    expect(catalog.evaluator).toEqual({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-bolt-e4b' });
+    // Bolt was unresponsive on NVIDIA's side (verified by a direct, bypassing-both-servers call); Lightning is also
+    // independent from the chat model being judged (Super-VL), unlike re-using Super-VL itself as its own judge.
+    expect(catalog.evaluator).toEqual({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b' });
     expect(JSON.stringify(catalog)).not.toMatch(/ai-core|aicore/i);
   });
 

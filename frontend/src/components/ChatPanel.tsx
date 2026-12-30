@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import type { ChatPersona, Experiment, Mode } from '../types';
+import type { ChatPersona, Experiment, Mode, ReplyLanguage } from '../types';
 
 export interface Turn {
   key: string;
@@ -25,12 +25,24 @@ interface Props {
   onSelect: (experimentId: number) => void;
   onSend: (message: string) => void;
   onNewConversation: () => void;
+  /** Love / Career only: an explicit reply language ('auto' follows the message). */
+  language: ReplyLanguage;
+  onLanguageChange: (language: ReplyLanguage) => void;
+  /** Health only: erase this conversation everywhere it is stored (the parent calls the API and clears local state). */
+  onDeleteConversation?: () => Promise<void>;
+  /** Health only: result of the last delete, shown until the next one. */
+  deleteNotice?: { complete: boolean; message: string } | null;
+  /** Health only: reopen the consent (also where the optional AI-judge choice lives). */
+  onReviewConsent?: () => void;
 }
 
 export default function ChatPanel({
-  turns, loading, pacing, selectedId, selected, mode, persona, personaLabel, onSelect, onSend, onNewConversation,
+  turns, loading, pacing, selectedId, selected, mode, persona, personaLabel, onSelect, onSend, onNewConversation, language, onLanguageChange,
+  onDeleteConversation, deleteNotice, onReviewConsent,
 }: Props) {
   const [draft, setDraft] = useState('');
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [showRequest, setShowRequest] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -52,14 +64,47 @@ export default function ChatPanel({
       <div className="chat-toolbar">
         <span className="section-title">Conversation · {personaLabel}</span>
         <div className="toolbar-actions">
+          {mode === 'persona_chat' && (
+            <label className="lang-select" title="Reply language: Auto follows the language you write in">
+              <span>Reply language</span>
+              <select value={language} onChange={e => onLanguageChange(e.target.value as ReplyLanguage)} disabled={loading}>
+                <option value="auto">Auto</option>
+                <option value="en">English</option>
+                <option value="hinglish">Hinglish</option>
+                <option value="hi">Hindi</option>
+              </select>
+            </label>
+          )}
           <button className="btn ghost" onClick={() => setShowRequest(s => !s)} disabled={!selected}>
             {showRequest ? 'Hide request' : 'Inspect request'}
           </button>
           <button className="btn ghost" onClick={onNewConversation} disabled={loading} title="Ctrl+Shift+N">
             New conversation
           </button>
+          {persona === 'health' && onDeleteConversation && (
+            <button className="btn ghost danger" onClick={() => setConfirmingDelete(true)} disabled={loading || deleting || confirmingDelete}>
+              Delete this Health conversation
+            </button>
+          )}
         </div>
       </div>
+
+      {persona === 'health' && confirmingDelete && onDeleteConversation && (
+        <div className="notice warn delete-confirm" role="alertdialog" aria-label="Confirm deleting this Health conversation">
+          <strong>Delete this Health conversation?</strong>
+          <span>Its messages and replies are erased from the Playground and the AI service is asked to delete its copy. This cannot be undone.</span>
+          <div className="modal-actions">
+            <button className="btn ghost small" onClick={() => setConfirmingDelete(false)} disabled={deleting}>Cancel</button>
+            <button className="btn primary small" disabled={deleting} onClick={async () => {
+              setDeleting(true);
+              try { await onDeleteConversation(); } finally { setDeleting(false); setConfirmingDelete(false); }
+            }}>{deleting ? 'Deleting…' : 'Delete'}</button>
+          </div>
+        </div>
+      )}
+      {persona === 'health' && deleteNotice && (
+        <div className={`notice ${deleteNotice.complete ? '' : 'error'}`} role="status">{deleteNotice.message}</div>
+      )}
 
       {showRequest && selected?.effective_request && (
         <div className="inspector">
@@ -88,6 +133,7 @@ export default function ChatPanel({
                 : selected.effective_request.mode === 'persona_chat'
                   ? {
                     persona: selected.effective_request.persona,
+                    language: selected.effective_request.language,
                     messages: selected.effective_request.messages,
                     note: 'The persona adds its own instructions, safety policy and conversation memory. Sent by the playground server with a short-lived tester sign-in; your browser never talks to the AI service.',
                   }
@@ -96,6 +142,17 @@ export default function ChatPanel({
               2,
             )}
           </pre>
+        </div>
+      )}
+
+      {persona === 'health' && (
+        <div className="notice health-banner" role="note">
+          <strong>General health information, not medical advice.</strong>
+          <span>
+            It cannot diagnose or prescribe. In an emergency call <b>112</b> or go to the nearest emergency department.
+            Chats are stored (redacted) for evaluation: use made-up details only.
+          </span>
+          {onReviewConsent && <button className="btn ghost small" onClick={onReviewConsent}>Privacy and AI judge</button>}
         </div>
       )}
 
@@ -109,7 +166,9 @@ export default function ChatPanel({
               {mode === 'persona_chat'
                 ? (persona === 'love'
                   ? 'Ask about a relationship, as a real user would — in English, Hindi or Hinglish.'
-                  : 'Ask about a job, interview or workplace situation, as a real user would — in English, Hindi or Hinglish.')
+                  : persona === 'health'
+                    ? 'Ask about sleep, food, exercise, a lab report or a symptom, as a real user would — in English, Hindi or Hinglish.'
+                    : 'Ask about a job, interview or workplace situation, as a real user would — in English, Hindi or Hinglish.')
                 : mode === 'kundli_chatbot'
                   ? 'Check the birth details on the left, then ask a question as a website visitor would.'
                   : 'Pick a model, adjust the prompt on the left, and send a message.'}

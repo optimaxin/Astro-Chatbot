@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError, randomId, session } from './api';
 import type {
-  Birth, Catalog, ChatPersona, ChatTurn, Experiment, ExperimentSummary, ParamKey, PersonaInfo, PlaygroundConfig, Tester,
+  Catalog, ChatPersona, Experiment, ExperimentSummary, HealthConsent, ParamKey, PersonaInfo, PlaygroundConfig, Tester,
 } from './types';
 import BirthStep from './components/BirthStep';
 import PersonaTabs from './components/PersonaTabs';
@@ -13,7 +13,11 @@ import FeedbackPanel from './components/FeedbackPanel';
 import HistoryDrawer from './components/HistoryDrawer';
 import VerificationPanel from './components/VerificationPanel';
 import Welcome from './components/Welcome';
+import HealthConsentModal from './components/HealthConsentModal';
+import HealthLocked from './components/HealthLocked';
+import { deletionNotice, healthGate } from './lib/healthConsent';
 import { deliverBubbles, prefersReducedMotion, type DeliveryHandle } from './lib/bubbleDelivery';
+import { bubbleTextsFor, historyFrom, loadBirth, readTheme, saveBirth } from './lib/pageHelpers';
 
 const PARAM_KEYS: ParamKey[] = ['temperature', 'top_p', 'top_k', 'max_tokens'];
 let turnSeq = 0;
@@ -36,52 +40,16 @@ function defaultConfig(catalog: Catalog): PlaygroundConfig {
     params: { temperature: 0.7, top_p: 0.95, top_k: 40, max_tokens: 1000 },
     enabled: { temperature: true, top_p: false, top_k: false, max_tokens: true },
     autoEvaluate: true,
+    language: 'auto',
   };
 }
 
-// A multi-bubble reply is several consecutive Turn entries sharing one turnId;
-// rejoin them into one logical message before building conversation history.
-function collapseBubbles(turns: Turn[]): Turn[] {
-  const out: Turn[] = [];
-  for (const t of turns) {
-    const last = out[out.length - 1];
-    if (t.role === 'assistant' && last?.role === 'assistant' && last.turnId && t.turnId === last.turnId) {
-      out[out.length - 1] = { ...last, content: `${last.content}\n\n${t.content}` };
-    } else {
-      out.push(t);
-    }
-  }
-  return out;
-}
-
-// Only answered exchanges are sent back as history; a failed turn never reached the model.
-function historyFrom(turns: Turn[]): ChatTurn[] {
-  const collapsed = collapseBubbles(turns);
-  const out: ChatTurn[] = [];
-  collapsed.forEach((t, i) => {
-    const next = collapsed[i + 1];
-    if (t.role === 'user' && next?.role === 'assistant') {
-      out.push({ role: 'user', content: t.content }, { role: 'assistant', content: next.content });
-    }
-  });
-  return out;
-}
-
-/** The chatbot's own pre-split bubbles (ai-core's `messages`), falling back to one bubble. Direct-model replies are always one bubble. */
-function bubbleTextsFor(exp: Experiment): string[] {
-  if (exp.mode === 'kundli_chatbot') {
-    const msgs = exp.metadata?.ai_core?.messages;
-    if (msgs && msgs.length) return msgs;
-  }
-  return [exp.response ?? ''];
-}
-
-const CHAT_PERSONAS: ChatPersona[] = ['astrology', 'love', 'career'];
+const CHAT_PERSONAS: ChatPersona[] = ['astrology', 'love', 'career', 'health'];
 const FALLBACK_PERSONAS: PersonaInfo[] = [
-  { id: 'astrology', label: 'Astrology', available: true },
-  { id: 'love', label: 'Love', available: false },
-  { id: 'career', label: 'Career', available: false },
-  { id: 'health', label: 'Health', available: false, note: 'Not available for testing yet.' },
+  { id: 'astrology', label: 'Astrology', tagline: 'Kundli & Upay', available: true },
+  { id: 'love', label: 'Love', tagline: 'Relationships', available: false },
+  { id: 'career', label: 'Career', tagline: 'Professional Growth', available: false },
+  { id: 'health', label: 'Health', tagline: 'Wellness & Education', available: false, note: 'Not available for testing yet.' },
 ];
 
 interface Thread { conversationId: string; turns: Turn[] }
@@ -91,26 +59,6 @@ const freshThreads = (): Record<ChatPersona, Thread> =>
     unknown as Record<ChatPersona, Thread>;
 
 const PERSONA_STATUS_TAGS = new Set(['refused', 'emergency', 'redirect', 'clarify', 'blocked', 'unavailable']);
-
-// Birth details from onboarding, kept for this browser tab and this tester session only.
-const birthKey = (sessionId: string) => `playground.birth.${sessionId}`;
-function loadBirth(sessionId: string): { birth: Birth; placeId?: string } | null {
-  try {
-    const raw = sessionStorage.getItem(birthKey(sessionId));
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
-}
-function saveBirth(sessionId: string, birth: Birth, placeId?: string) {
-  try { sessionStorage.setItem(birthKey(sessionId), JSON.stringify({ birth, placeId })); } catch { /* storage unavailable */ }
-}
-
-function readTheme(): 'light' | 'dark' {
-  try {
-    const saved = localStorage.getItem('playground.theme');
-    if (saved === 'light' || saved === 'dark') return saved;
-  } catch { /* storage unavailable */ }
-  return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-}
 
 export default function App() {
   const [tester, setTester] = useState<Tester | null | undefined>(undefined); // undefined = still checking
@@ -129,6 +77,14 @@ export default function App() {
   const [historyLoading, setHistoryLoading] = useState(false);
   const [theme, setTheme] = useState(readTheme);
   const [pacing, setPacing] = useState(false);
+  // Health consent: loaded when the Health tab is first used; the server re-checks it on every Health message.
+  const [consent, setConsent] = useState<HealthConsent | null>(null);
+  const [consentLoadFailed, setConsentLoadFailed] = useState(false);
+  const [consentDeclined, setConsentDeclined] = useState(false);
+  const [consentReview, setConsentReview] = useState(false);
+  const [consentBusy, setConsentBusy] = useState(false);
+  const [consentError, setConsentError] = useState('');
+  const [deleteNotice, setDeleteNotice] = useState<{ complete: boolean; message: string } | null>(null);
   const deliveryRef = useRef<DeliveryHandle | null>(null);
 
   useEffect(() => () => deliveryRef.current?.cancel(), []);
@@ -148,6 +104,12 @@ export default function App() {
     setHistory([]);
     setFatal('');
     setEvalError('');
+    setConsent(null);
+    setConsentLoadFailed(false);
+    setConsentDeclined(false);
+    setConsentReview(false);
+    setConsentError('');
+    setDeleteNotice(null);
   }, []);
 
   const persona: ChatPersona = config?.persona ?? 'astrology';
@@ -183,6 +145,32 @@ export default function App() {
       .catch(err => { if (!handleAuthError(err)) setFatal(err.message); });
   }, [tester, handleAuthError]);
 
+  const healthSelected = Boolean(tester && config?.persona === 'health');
+  useEffect(() => {
+    if (!healthSelected || consent || consentLoadFailed) return;
+    api.health.consent().then(setConsent).catch(err => { if (!handleAuthError(err)) setConsentLoadFailed(true); });
+  }, [healthSelected, consent, consentLoadFailed, handleAuthError]);
+
+  const acceptConsent = async (judgeOptIn: boolean) => {
+    if (!consent) return;
+    setConsentBusy(true);
+    setConsentError('');
+    try {
+      setConsent(await api.health.accept(consent.version, judgeOptIn));
+      setConsentReview(false);
+      setConsentDeclined(false);
+    } catch (err) {
+      if (err instanceof ApiError && err.code === 'health_consent_version_mismatch') {
+        setConsent(null); // the text changed under us: reload it and ask again
+        setConsentError('The consent text was updated. Please read it again.');
+      } else if (!handleAuthError(err)) {
+        setConsentError(err instanceof Error ? err.message : 'Could not save your choice.');
+      }
+    } finally {
+      setConsentBusy(false);
+    }
+  };
+
   const remember = (e: Experiment) => setExperiments(prev => ({ ...prev, [e.id]: e }));
   const selected = selectedId != null ? experiments[selectedId] ?? null : null;
 
@@ -204,7 +192,7 @@ export default function App() {
     const target = config.persona;
     const thread = threads[target];
     const kundli = target === 'astrology' && config.mode === 'kundli_chatbot';
-    const personaApi = target === 'love' || target === 'career';
+    const personaApi = target === 'love' || target === 'career' || target === 'health';
     const params = Object.fromEntries(
       PARAM_KEYS.filter(k => config.enabled[k]).map(k => [k, config.params[k]]),
     ) as Partial<Record<ParamKey, number>>;
@@ -212,12 +200,13 @@ export default function App() {
     setTurnsFor(target, prev => [...prev, { key: turnKey(), role: 'user', content: message }]);
     setLoading(true);
     setEvalError('');
+    setDeleteNotice(null);
     // A new message while the previous reply is still revealing its bubbles: show the rest of it at once.
     deliveryRef.current?.flush();
     try {
       const base = { message, request_id: randomId('r'), conversation_id: thread.conversationId };
       const exp = await api.chat(personaApi
-        ? { ...base, mode: 'persona_chat', persona: target }
+        ? { ...base, mode: 'persona_chat', persona: target, language: config.language }
         : kundli
         ? { ...base, mode: 'kundli_chatbot', style: config.style === 'auto' ? null : config.style, birth: config.birth }
         : {
@@ -262,6 +251,11 @@ export default function App() {
       if (!handleAuthError(err)) {
         const text = err instanceof Error ? err.message : 'Request failed.';
         setTurnsFor(target, prev => [...prev, { key: turnKey(), role: 'error', content: text }]);
+        // The server says consent is missing or the version moved on: show the consent again.
+        if (err instanceof ApiError && err.code === 'health_consent_required') {
+          setConsent(prev => (prev ? { ...prev, accepted: false } : prev));
+          setConsentDeclined(false);
+        }
       }
     } finally {
       setLoading(false);
@@ -276,7 +270,33 @@ export default function App() {
     setThreads(prev => ({ ...prev, [persona]: { conversationId: randomId(`c${persona.slice(0, 3)}`), turns: [] } }));
     setSelectedId(null);
     setEvalError('');
+    setDeleteNotice(null);
   }, [persona]);
+
+  // Erases the current Health conversation on the server (Playground rows + the AI service's copy), then clears it here.
+  // If the AI service could not confirm, the conversation id is kept so pressing delete again retries.
+  const deleteHealthConversation = useCallback(async () => {
+    const thread = threads.health;
+    deliveryRef.current?.cancel();
+    deliveryRef.current = null;
+    setPacing(false);
+    try {
+      const result = await api.health.deleteConversation(thread.conversationId);
+      const notice = deletionNotice(result);
+      const ids = new Set(thread.turns.map(t => t.experimentId).filter((id): id is number => id != null));
+      setExperiments(prev => Object.fromEntries(Object.entries(prev).filter(([id]) => !ids.has(Number(id)))));
+      setHistory(prev => prev.filter(h => !ids.has(h.id)));
+      setSelectedId(prev => (prev != null && ids.has(prev) ? null : prev));
+      setThreads(prev => ({
+        ...prev, health: { conversationId: notice.complete ? randomId('che') : thread.conversationId, turns: [] },
+      }));
+      setDeleteNotice(notice);
+    } catch (err) {
+      if (!handleAuthError(err)) {
+        setDeleteNotice({ complete: false, message: err instanceof Error ? err.message : 'Could not delete the conversation.' });
+      }
+    }
+  }, [threads.health, handleAuthError]);
 
   const switchPersona = useCallback((next: ChatPersona) => {
     if (!config || next === config.persona) return;
@@ -284,6 +304,7 @@ export default function App() {
     deliveryRef.current?.flush();
     setSelectedId(null);
     setEvalError('');
+    setDeleteNotice(null);
     setConfig({ ...config, persona: next, mode: next === 'astrology' ? 'kundli_chatbot' : 'persona_chat' });
   }, [config]);
 
@@ -311,7 +332,7 @@ export default function App() {
         : [];
       const turnId = randomId('tg');
       const reopened: ChatPersona = exp.mode === 'persona_chat'
-        ? (exp.model_requested === 'career' ? 'career' : 'love')
+        ? (exp.model_requested === 'career' ? 'career' : exp.model_requested === 'health' ? 'health' : 'love')
         : 'astrology';
       // A reopened past exchange is shown read-only in a NEW conversation of its persona, so a follow-up never
       // silently continues a different conversation's memory.
@@ -389,6 +410,7 @@ export default function App() {
   }
   const personas = catalog?.personas ?? FALLBACK_PERSONAS;
   const personaLabel = personas.find(p => p.id === persona)?.label ?? 'Assistant';
+  const gate = healthGate(persona, consent, consentDeclined, consentLoadFailed);
 
   return (
     <div className="app">
@@ -415,6 +437,9 @@ export default function App() {
         <PersonaTabs personas={personas} active={persona} disabled={loading} onSelect={switchPersona} />
         <div className="layout">
           <ConfigPanel catalog={catalog} config={config} onChange={setConfig} disabled={loading} onAuthError={handleAuthError} />
+          {gate !== 'open' ? (
+            <HealthLocked gate={gate} onReview={() => { setConsentDeclined(false); setConsentLoadFailed(false); }} />
+          ) : (
           <ChatPanel
             turns={turns}
             loading={loading}
@@ -427,7 +452,13 @@ export default function App() {
             onSelect={id => { setSelectedId(id); setEvalError(''); }}
             onSend={send}
             onNewConversation={newConversation}
+            language={config.language}
+            onLanguageChange={language => setConfig({ ...config, language })}
+            onDeleteConversation={deleteHealthConversation}
+            deleteNotice={deleteNotice}
+            onReviewConsent={() => { setConsentError(''); setConsentReview(true); }}
           />
+          )}
           <aside className="panel side" aria-label="Metrics">
             <TokenMeter experiment={selected} loading={loading} />
             <EvaluationPanel
@@ -443,6 +474,13 @@ export default function App() {
         </>
       )}
 
+      {consent && (gate === 'consent' || (consentReview && persona === 'health')) && (
+        <HealthConsentModal
+          consent={consent} busy={consentBusy} error={consentError}
+          onAccept={judge => void acceptConsent(judge)}
+          onDecline={() => { setConsentReview(false); if (!consent.accepted) setConsentDeclined(true); }}
+        />
+      )}
       <HistoryDrawer open={historyOpen} items={history} loading={historyLoading}
         onClose={() => setHistoryOpen(false)} onOpen={id => void reopen(id)} />
       <footer className="privacy">

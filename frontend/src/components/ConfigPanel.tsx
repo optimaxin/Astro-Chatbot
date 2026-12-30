@@ -114,6 +114,11 @@ const PERSONA_TEXT: Record<Exclude<ChatPersona, 'astrology'>, { title: string; s
     scope: 'Jobs, interviews, resumes, salary talks, workplace situations and career moves.',
     boundaries: 'It will not guarantee outcomes, invent credentials, give legal or investment advice, or act as a general coding assistant.',
   },
+  health: {
+    title: 'Health persona',
+    scope: 'General health education, nutrition, fitness, sleep, preventive wellness, understanding reports and medicines in general terms, and supportive wellbeing.',
+    boundaries: 'It will not diagnose, prescribe, start, stop or change a medicine or dose, or replace a doctor. Pregnancy, infant and child health questions and extreme diets are referred to a clinician. For an emergency call 112.',
+  },
 };
 
 function PersonaSettings({ persona }: { persona: Exclude<ChatPersona, 'astrology'> }) {
@@ -131,6 +136,12 @@ function PersonaSettings({ persona }: { persona: Exclude<ChatPersona, 'astrology
         details are not sent. It replies in the language you write in. Emergencies and unsafe requests get a safety
         reply instead of advice: that is expected behaviour worth rating.
       </p>
+      {persona === 'health' && (
+        <p className="hint">
+          Please use made-up or non-identifying details. Every message and reply in this playground is stored for
+          evaluation, so do not type real medical records, names or phone numbers.
+        </p>
+      )}
     </section>
   );
 }

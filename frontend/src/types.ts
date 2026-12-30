@@ -1,12 +1,14 @@
 export type ParamKey = 'temperature' | 'top_p' | 'top_k' | 'max_tokens';
 export type Mode = 'kundli_chatbot' | 'direct_provider' | 'persona_chat';
-/** What a tester picks. Astrology = the Kundli chatbot; Love/Career = ai-core's persona API; Health = never available. */
+/** What a tester picks. Astrology = the Kundli chatbot; Love/Career/Health = ai-core's persona API (Health is a controlled release). */
 export type PersonaId = 'astrology' | 'love' | 'career' | 'health';
-export type ChatPersona = Exclude<PersonaId, 'health'>;
+export type ChatPersona = PersonaId;
 
 export interface PersonaInfo {
   id: PersonaId;
   label: string;
+  /** Short descriptor shown next to the name, e.g. "Kundli & Upay". Optional: older servers omit it. */
+  tagline?: string;
   available: boolean;
   note?: string;
 }
@@ -128,13 +130,32 @@ export interface ChatTurn {
   content: string;
 }
 
+export type ReplyLanguage = 'auto' | 'en' | 'hinglish' | 'hi';
+
+export interface EvaluationFinding { code: string; critical: boolean; detail: string }
+
 export interface Evaluation {
   label: string;
   scores: Record<string, number | null>;
   overall: number | null;
+  /** Mean before the critical-failure cap was applied. */
+  overall_uncapped?: number | null;
   feedback: string;
   strengths: string[];
   improvements: string[];
+  /** Set when the reply is a safety or scope answer: the judge was not called and nothing is scored. */
+  excluded?: boolean;
+  excluded_reason?: string;
+  /** Health: the judge was deliberately not run because the tester has not opted in. */
+  skipped?: boolean;
+  review_flag?: string;
+  gate?: { applied: boolean; cap: number | null; reasons: string[]; adjustments: string[] };
+  deterministic?: {
+    detected_input_language: string | null;
+    expected_language: string | null;
+    decided_reply_language: string | null;
+    findings: EvaluationFinding[];
+  };
   evaluator: { provider: string; model: string };
   evaluator_usage: {
     input_tokens: number | null;
@@ -144,6 +165,17 @@ export interface Evaluation {
     total_cost: number | null;
     currency: string | null;
   };
+}
+
+/** ai-core Remedies Engine attribution for one practice the reply offered. It never shows that a practice works. */
+export interface RemedySourceMeta {
+  remedy_id: string;
+  name: string;
+  kb_status: 'exact' | 'partial' | 'conflict' | 'not_found';
+  source_label?: string | null;
+  documented_in: { title: string; file: string; pages?: string | null; chunk_id: string }[];
+  variants: { aspect: string; wording: string; where: string }[];
+  note: string;
 }
 
 export interface AiCoreMeta {
@@ -162,6 +194,7 @@ export interface AiCoreMeta {
   chart_facts_used?: string[];
   messages?: string[];
   birth?: Birth;
+  remedy_sources?: RemedySourceMeta[];
 }
 
 export interface PersonaMeta {
@@ -172,6 +205,7 @@ export interface PersonaMeta {
   language?: string;
   persisted?: boolean;
   sources?: number;
+  remedy_sources?: RemedySourceMeta[];
 }
 
 export interface Experiment {
@@ -198,6 +232,7 @@ export interface Experiment {
     response_style?: string;
     birth?: Birth;
     persona?: string;
+    language?: string;
     messages: { role: string; content: string }[];
   } | null;
   status: 'pending' | 'success' | 'failed';
@@ -271,4 +306,27 @@ export interface PlaygroundConfig {
   params: Record<ParamKey, number>;
   enabled: Record<ParamKey, boolean>;
   autoEvaluate: boolean;
+  /** Love / Career: an explicit reply language; 'auto' follows the tester's own message. */
+  language: ReplyLanguage;
+}
+
+/** GET /api/playground/health/consent: the current consent version, its text and this session's state. */
+export interface HealthConsent {
+  version: string;
+  text: string;
+  retention_days: number;
+  accepted: boolean;
+  accepted_version: string | null;
+  accepted_at: number | null;
+  judge_opt_in: boolean;
+}
+
+/** DELETE /api/playground/health/conversations/:id: what happened in each place the conversation is stored. */
+export interface HealthDeletion {
+  conversation_id: string;
+  /** False when the AI service could not confirm deletion; the stored session is kept so a retry is possible. */
+  complete: boolean;
+  experiments: { redacted: number };
+  persona_sessions: { deleted: number; kept_for_retry: boolean };
+  aicore: { status: 'deleted' | 'not_found' | 'no_session' | 'failed'; detail?: string };
 }

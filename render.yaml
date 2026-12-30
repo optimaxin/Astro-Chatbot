@@ -29,6 +29,11 @@ services:
       - key: PLAYGROUND_TESTER_SECRET  # Love/Career persona testing: the SAME value as ai-core's PLAYGROUND_TESTER_SECRET
         # (>= 32 random chars). Server-side only. Leave empty to show Love/Career as offline; Astrology is unaffected.
         sync: false
+      - key: HEALTH_PERSONA_ENABLED  # "true" opens the Health persona to testers. Leave it unset/false until ai-core has
+        # PERSONA_HEALTH_ENABLED, PERSONA_HEALTH_CHAT_ENABLED and PERSONA_HEALTH_TESTER_CHAT_ENABLED on. Rollback: unset it.
+        value: "false"
+      - key: HEALTH_RETENTION_DAYS  # days Health conversation text is kept before the admin clean-up may erase it (1-365)
+        value: "7"
       - key: TREDEV_BACKEND_URL # public URL of the Tredev backend, no trailing slash. Used for reference Kundli
         # (POST /api/calculators/kundli-full) AND birthplace search (GET /place-suggest, /place-resolve) — the
         # playground holds no AWS key of its own; the backend's existing Amazon Location Service integration does.
